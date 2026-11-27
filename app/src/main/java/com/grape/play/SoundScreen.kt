@@ -233,7 +233,7 @@ fun MusicIdCard() {
             val ins = remember { MusicId.inputDevices(ctx) }
             val ext = remember { MusicIdCodec.pickInput(IntArray(ins.size) { ins[it].type }) >= 0 }
             if (ext) T("Trên TV: bấm nút bên dưới rồi GIỮ nút micro trên điều khiển trong suốt 10 giây ghi, đưa điều khiển lại gần nguồn nhạc. Đây là tính năng thử nghiệm: không phải điều khiển/TV nào cũng cho app dùng micro; nếu không thu được tiếng, app báo rõ và không gửi gì.", 14, C.Muted, lines = 4)
-            else T("TV này không báo micro ngoài nào cho app (micro điều khiển từ xa thường chỉ dành cho trợ lý giọng nói của hệ thống), nên rất có thể KHÔNG dùng được micro điều khiển để nhận diện nhạc. Bạn vẫn có thể thử; nếu không thu được tiếng, hãy dùng điện thoại.", 14, C.Muted, lines = 4)
+            else T("TV này không đưa âm thanh thô của micro điều khiển cho app, nên rất có thể KHÔNG dùng được để nhận diện nhạc. (Micro điều khiển vẫn dùng được cho lệnh giọng nói AI trong app, vì khi đó hệ thống chỉ trả về chữ.) Bạn vẫn có thể thử; nếu không thu được tiếng, hãy dùng điện thoại.", 14, C.Muted, lines = 4)
             T("Nguồn thu âm TV báo: ${MusicId.describeInputs(ctx)}", 13, C.Muted, lines = 3)
         }
         if (!mic) T("Thiết bị này không có micro nên không dùng được tính năng này.", 15, C.Muted, lines = 3)
