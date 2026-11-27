@@ -30,6 +30,7 @@ Android TV (ghi hãng/model/firmware/Android), remote gốc, USB DAC (ghi model)
 | E1 | UPnP/DLNA | Phát tới renderer, tắt/bật renderer | Phát được; khôi phục sau khi renderer về | §4 | NOT TESTED |
 | E2 | Google Cast | Phát tới thiết bị Cast, ngắt mạng | Phát được; lỗi rõ ràng; nhãn DSD/PCM đúng | §5 | NOT TESTED |
 | F1 | AudD | Khoá thật + micro thật; không bấm thì không ghi/gửi | Mọi mục §8 đạt; log/mạng không có hoạt động khi không thao tác; khoá lưu `enc1:` | §8 | NOT TESTED |
+| F2 | AudD bằng micro điều khiển TV (thử nghiệm) | GIỮ nút micro của điều khiển khi ghi; xem log "nguồn thu âm" | Nhận diện được, hoặc báo lỗi rõ ràng không gửi dữ liệu; ghi kết quả theo từng model TV/điều khiển | §8.13–8.14 | NOT TESTED |
 | G1 | OTA | Cài đè release ký đúng lên 3.0.5 có dữ liệu | Cùng chứng chỉ; dữ liệu đọc được sau nâng cấp; NAS/AI vẫn hoạt động | §9 | NOT TESTED |
 | G2 | Updater trong app | Với bản mới trên GitHub Releases | App phát hiện, tải, mở trình cài đặt | RELEASE_READINESS.md | NOT TESTED |
 

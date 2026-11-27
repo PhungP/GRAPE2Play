@@ -102,6 +102,8 @@ Cần khoá API AudD hợp lệ và thiết bị có micro (đa số TV KHÔNG c
 | 8.10 | Trong lúc đang phát nhạc bằng app, nhận diện | Phát nhạc không bị gián đoạn/đổi chất lượng | | |
 | 8.11 | Khoá được lưu mã hoá: `adb shell run-as com.grape.play cat shared_prefs/musicid.xml` (bản debug) | Giá trị bắt đầu bằng `enc1:`, không thấy khoá rõ | | |
 | 8.12 | Nhật ký không chứa khoá API | `adb logcat` không có chuỗi khoá | | |
+| 8.13 | **TV, micro điều khiển (thử nghiệm)**: trên TV bấm "Nghe & nhận diện", GIỮ nút micro của điều khiển, phát nhạc gần điều khiển | Hoặc nhận diện được bài, hoặc báo "Không thu được âm thanh…" kèm danh sách nguồn thu âm; **không** gửi gì khi im lặng. Ghi lại: model TV/điều khiển, dòng "nguồn thu âm" trong `adb logcat -s GRAPEPlay`, kết quả | | |
+| 8.14 | TV không có micro điều khiển dùng được | Thông báo rõ ràng, gợi ý dùng điện thoại; không crash | | |
 
 ## 9. Cài đè (OTA) từ bản đang phát hành
 **Điều kiện bắt buộc (không tự làm trong repo):**

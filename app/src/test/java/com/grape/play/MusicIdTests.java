@@ -50,5 +50,14 @@ final class MusicIdTests {
         check(MusicIdCodec.shouldRetry(0, true, 0) && MusicIdCodec.shouldRetry(503, false, 1) && MusicIdCodec.shouldRetry(502, false, 0) && MusicIdCodec.shouldRetry(504, false, 0), "MI16. thử lại: lỗi mạng và 502/503/504 khi còn lượt");
         check(!MusicIdCodec.shouldRetry(0, true, MusicIdCodec.MAX_ATTEMPTS) && !MusicIdCodec.shouldRetry(503, false, 2), "MI17. hết lượt thì không thử lại (giới hạn " + MusicIdCodec.MAX_ATTEMPTS + " lần gửi)");
         check(!MusicIdCodec.shouldRetry(400, false, 0) && !MusicIdCodec.shouldRetry(401, false, 0) && !MusicIdCodec.shouldRetry(429, false, 0) && !MusicIdCodec.shouldRetry(200, false, 0) && !MusicIdCodec.shouldRetry(500, false, 0), "MI18. không thử lại 4xx, 429 (hạn mức), 200 hay 500");
+
+        // Chọn nguồn thu âm ngoài (micro điều khiển TV)
+        check(MusicIdCodec.pickInput(null) == -1 && MusicIdCodec.pickInput(new int[0]) == -1, "MI18. không có thiết bị thu âm → -1 (dùng micro mặc định)");
+        check(MusicIdCodec.pickInput(new int[]{15}) == -1, "MI19. chỉ micro tích hợp → -1 (không ép chọn, để hệ thống quyết định)");
+        check(MusicIdCodec.pickInput(new int[]{15, MusicIdCodec.T_BLUETOOTH_SCO}) == 1, "MI20. có micro Bluetooth (điều khiển) → chọn nó");
+        check(MusicIdCodec.pickInput(new int[]{MusicIdCodec.T_WIRED_HEADSET, MusicIdCodec.T_USB_HEADSET, MusicIdCodec.T_BLE_HEADSET}) == 2, "MI21. thứ tự ưu tiên: BLE > Bluetooth > USB > có dây");
+        check(MusicIdCodec.pickInput(new int[]{25, 18, 16, 17}) == -1, "MI22. REMOTE_SUBMIX/điện thoại/tuner KHÔNG BAO GIỜ được chọn (tránh thu chính âm thanh đang phát)");
+        check(MusicIdCodec.pickInput(new int[]{25, MusicIdCodec.T_USB_DEVICE}) == 1, "MI23. bỏ qua thiết bị không hợp lệ, vẫn chọn micro USB");
+        check(MusicIdCodec.inputLabel(MusicIdCodec.T_BLE_HEADSET).contains("điều khiển") && MusicIdCodec.inputLabel(15).contains("tích hợp") && MusicIdCodec.inputLabel(99).contains("99"), "MI24. nhãn loại nguồn thu âm");
     }
 }

@@ -70,7 +70,16 @@ object MusicId {
         return stored.isNotEmpty() && SecretBox.decrypt(stored) == null
     }
 
-    fun hasMic(ctx: Context) = ctx.packageManager.hasSystemFeature(PackageManager.FEATURE_MICROPHONE)
+    /** Thiết bị thu âm hệ thống đang thấy (micro tích hợp, Bluetooth/BLE, USB…). */
+    fun inputDevices(ctx: Context): List<android.media.AudioDeviceInfo> =
+        runCatching { (ctx.getSystemService(Context.AUDIO_SERVICE) as android.media.AudioManager).getDevices(android.media.AudioManager.GET_DEVICES_INPUTS).toList() }.getOrDefault(emptyList())
+    /** Mô tả ngắn các nguồn thu âm để hiển thị/ghi nhật ký (chỉ loại thiết bị, không có thông tin cá nhân). */
+    fun describeInputs(ctx: Context): String {
+        val d = inputDevices(ctx)
+        return if (d.isEmpty()) "không thấy nguồn thu âm nào" else d.joinToString("; ") { MusicIdCodec.inputLabel(it.type) }
+    }
+    /** TV thường không khai báo micro dù micro điều khiển có thể dùng được: trên TV luôn cho thử (nếu không thu được tiếng sẽ báo rõ, không gửi gì). */
+    fun hasMic(ctx: Context) = ctx.packageManager.hasSystemFeature(PackageManager.FEATURE_MICROPHONE) || inputDevices(ctx).isNotEmpty() || Device.tv
     fun hasPermission(ctx: Context) = ContextCompat.checkSelfPermission(ctx, android.Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED
     fun fail(msg: String) { state.value = State.Failed(msg) }
     fun busy() = busy.get()
@@ -88,9 +97,9 @@ object MusicId {
         if (key.isEmpty()) { fail("Hãy nhập khoá API AudD trước."); return }
         if (!hasMic(ctx)) { fail("Thiết bị này không có micro."); return }
         if (!hasPermission(ctx)) { fail("Cần cấp quyền micro để nhận diện nhạc."); return }
-        val pcm = try { record() } catch (e: CancellationException) { state.value = State.Idle; throw e }
+        val pcm = try { record(ctx) } catch (e: CancellationException) { state.value = State.Idle; throw e }
             catch (e: Exception) { fail("Không thu được âm thanh: ${e.message ?: e.javaClass.simpleName}"); return }
-        if (MusicIdCodec.peak(pcm, pcm.size) < MIN_PEAK) { fail("Micro không thu được âm thanh (quá nhỏ hoặc micro đang tắt). Đưa micro lại gần nguồn nhạc."); return }
+        if (MusicIdCodec.peak(pcm, pcm.size) < MIN_PEAK) { fail(if (Device.tv) "Không thu được âm thanh. Trên TV: GIỮ nút micro trên điều khiển trong suốt lúc ghi và đưa điều khiển lại gần nguồn nhạc. Không phải điều khiển nào cũng cho app dùng micro — nếu vẫn không được, dùng điện thoại. (Nguồn thu âm thấy: ${describeInputs(ctx)})" else "Micro không thu được âm thanh (quá nhỏ hoặc micro đang tắt). Đưa micro lại gần nguồn nhạc."); return }
         state.value = State.Sending
         try {
             val r = post(key, MusicIdCodec.wav(pcm, pcm.size, SAMPLE_RATE))
@@ -101,13 +110,18 @@ object MusicId {
 
     // Quyền RECORD_AUDIO được kiểm bằng hasPermission() ngay trước khi gọi; thu âm cũng nằm trong try/catch Exception ở nơi gọi (SecurityException → thông báo lỗi).
     @android.annotation.SuppressLint("MissingPermission")
-    private suspend fun record(): ShortArray {
+    private suspend fun record(ctx: Context): ShortArray {
         val total = SAMPLE_RATE * SECONDS
         val min = AudioRecord.getMinBufferSize(SAMPLE_RATE, AudioFormat.CHANNEL_IN_MONO, AudioFormat.ENCODING_PCM_16BIT)
         if (min <= 0) throw IOException("thiết bị không hỗ trợ thu âm 16 kHz")
         val rec = AudioRecord(MediaRecorder.AudioSource.MIC, SAMPLE_RATE, AudioFormat.CHANNEL_IN_MONO, AudioFormat.ENCODING_PCM_16BIT, maxOf(min, 8192) * 2)
         try {
             if (rec.state != AudioRecord.STATE_INITIALIZED) throw IOException("không mở được micro")
+            // Ưu tiên micro ngoài (micro điều khiển Bluetooth/BLE, tai nghe, USB) nếu hệ thống cho thấy; không có thì dùng micro mặc định.
+            val ins = inputDevices(ctx)
+            val pi = MusicIdCodec.pickInput(IntArray(ins.size) { ins[it].type })
+            val picked = if (pi >= 0) runCatching { rec.setPreferredDevice(ins[pi]) }.getOrDefault(false) else false
+            AppLog.i("MusicId", "nguồn thu âm: ${describeInputs(ctx)}; ưu tiên: " + (if (pi >= 0) MusicIdCodec.inputLabel(ins[pi].type) + (if (picked) "" else " (không áp dụng được)") else "micro mặc định"))
             val out = ShortArray(total); var n = 0
             state.value = State.Recording(0)
             rec.startRecording()

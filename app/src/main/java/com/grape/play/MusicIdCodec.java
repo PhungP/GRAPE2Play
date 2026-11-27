@@ -95,4 +95,35 @@ public final class MusicIdCodec {
         if (attemptsDone >= MAX_ATTEMPTS) return false;
         return networkError || httpCode == 502 || httpCode == 503 || httpCode == 504;
     }
+
+    // ---------- Chọn nguồn thu âm ngoài (micro điều khiển TV, tai nghe Bluetooth/USB…) ----------
+    // Mã loại thiết bị theo android.media.AudioDeviceInfo (giữ ở đây để test được trên máy tính, không phụ thuộc Android).
+    public static final int T_WIRED_HEADSET = 3, T_BLUETOOTH_SCO = 7, T_USB_DEVICE = 11, T_USB_HEADSET = 22, T_BLE_HEADSET = 26;
+    private static final int[] EXTERNAL_PRIORITY = {T_BLE_HEADSET, T_BLUETOOTH_SCO, T_USB_HEADSET, T_USB_DEVICE, T_WIRED_HEADSET};
+
+    /**
+     * Chỉ số thiết bị thu âm NGOÀI nên ưu tiên (micro điều khiển từ xa Bluetooth/BLE thường hiện là một trong các loại này), hoặc -1 = dùng micro mặc định của hệ thống.
+     * Không bao giờ chọn REMOTE_SUBMIX/tuner/điện thoại: chỉ các loại micro ngoài có trong danh sách ưu tiên.
+     */
+    public static int pickInput(int[] types) {
+        if (types == null) return -1;
+        for (int want : EXTERNAL_PRIORITY) for (int i = 0; i < types.length; i++) if (types[i] == want) return i;
+        return -1;
+    }
+
+    /** Tên dễ hiểu của loại nguồn thu âm (dùng cho chẩn đoán trên màn hình/nhật ký). */
+    public static String inputLabel(int type) {
+        switch (type) {
+            case 15: return "micro tích hợp";
+            case T_BLE_HEADSET: return "Bluetooth LE (có thể là micro điều khiển)";
+            case T_BLUETOOTH_SCO: return "Bluetooth (micro điều khiển/tai nghe)";
+            case T_USB_HEADSET: return "tai nghe USB";
+            case T_USB_DEVICE: return "thiết bị USB";
+            case T_WIRED_HEADSET: return "tai nghe có dây";
+            case 25: return "đường trộn hệ thống (không dùng)";
+            case 18: return "điện thoại (không dùng)";
+            case 16: case 17: return "bộ thu sóng (không dùng)";
+            default: return "loại " + type;
+        }
+    }
 }
