@@ -230,9 +230,11 @@ fun MusicIdCard() {
         if (Device.tv) AuddPhoneKey(onKey = { k -> key = k })
         if (MusicId.keyUnreadable()) T("⚠ Khoá đã lưu không giải mã được (khoá bảo mật của máy đã mất). Hãy nhập lại khoá — dữ liệu cũ vẫn được giữ nguyên.", 14, C.Gold, lines = 3)
         if (Device.tv) {
-            T("Trên TV: bấm nút bên dưới rồi GIỮ nút micro trên điều khiển trong suốt 10 giây ghi, đưa điều khiển lại gần nguồn nhạc. Đây là tính năng thử nghiệm: không phải điều khiển/TV nào cũng cho app dùng micro; nếu không thu được tiếng, app báo rõ và không gửi gì.", 14, C.Muted, lines = 4)
-            val ins = remember { MusicId.describeInputs(ctx) }
-            T("Nguồn thu âm TV báo: $ins", 13, C.Muted, lines = 3)
+            val ins = remember { MusicId.inputDevices(ctx) }
+            val ext = remember { MusicIdCodec.pickInput(IntArray(ins.size) { ins[it].type }) >= 0 }
+            if (ext) T("Trên TV: bấm nút bên dưới rồi GIỮ nút micro trên điều khiển trong suốt 10 giây ghi, đưa điều khiển lại gần nguồn nhạc. Đây là tính năng thử nghiệm: không phải điều khiển/TV nào cũng cho app dùng micro; nếu không thu được tiếng, app báo rõ và không gửi gì.", 14, C.Muted, lines = 4)
+            else T("TV này không báo micro ngoài nào cho app (micro điều khiển từ xa thường chỉ dành cho trợ lý giọng nói của hệ thống), nên rất có thể KHÔNG dùng được micro điều khiển để nhận diện nhạc. Bạn vẫn có thể thử; nếu không thu được tiếng, hãy dùng điện thoại.", 14, C.Muted, lines = 4)
+            T("Nguồn thu âm TV báo: ${MusicId.describeInputs(ctx)}", 13, C.Muted, lines = 3)
         }
         if (!mic) T("Thiết bị này không có micro nên không dùng được tính năng này.", 15, C.Muted, lines = 3)
         else {
