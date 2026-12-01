@@ -2,14 +2,6 @@
 
 Mỗi mục: phiên bản mới nằm dưới phiên bản cũ. Tất cả bản dưới đây CHƯA được biên dịch hay chạy trên thiết bị bởi người soạn (môi trường không có Android SDK); chỉ phần logic thuần Java có test chạy thật (xem TEST_REPORT.md).
 
-## [Chưa phát hành] — kiểm toán Thư viện/Playlist (đợt 1)
-- Thư viện: bỏ "Duyệt thiết bị" (duyệt trực tiếp DLNA) ở TV và điện thoại. Tab Thư mục dùng cho mọi nguồn; nút Lưới/Danh sách có hiệu lực ở mọi nơi (kể cả điện thoại); nguồn từ xa chưa quét được báo rõ.
-- Danh sách phát: bỏ hàng lọc Thể loại/Ca sĩ/DSD/Hi-res (giữ Smart list, đếm DSD/Hi-res trên từng playlist).
-- Hộp "Thêm bài vào playlist": không cắt kết quả, "Chọn hết" = mọi bài khớp, giữ lựa chọn khi đổi từ khoá, tab "Đã chọn", xác nhận khi thêm nhiều.
-- Lượt nghe chỉ tính khi đã phát ≥ 30 giây (hoặc nửa bài ngắn); không tính bấm Phát rồi bỏ hoặc phát lỗi.
-- "Mới thêm": dùng ngày lần đầu thấy bài (cả nguồn từ xa), báo số bài chưa có ngày.
-- Hi-res: một định nghĩa duy nhất cho cả trợ lý AI. Chi tiết: docs/AUDIT_3.0.9_LIBRARY_UX.md.
-
 ## 2.9.0 — Thư viện nhạc (cải tiến của 2.8.0)
 Quét tăng dần theo kích thước/ngày sửa, giữ bản ghi khi ổ vắng, cache ghi an toàn, thẻ mở rộng, relink Yêu thích/Gần đây khi file đổi chỗ. Chi tiết trong README.md.
 
@@ -140,3 +132,13 @@ Repo GitHub đổi từ `PhungP/grape2play` thành `PhungP/GRAPE2Play`. Cập nh
 - **Chọn bài bất kỳ trong thư viện** vào playlist có sẵn hoặc vừa tạo: nút "＋ Thêm bài từ thư viện" (tìm, tick nhiều bài, "Chọn hết kết quả").
 - **Thư viện TV, Thư mục:** ở cấp gốc và trong thư mục đều có Phát tất cả, Xáo trộn, ＋ Hàng đợi, ＋ Danh sách, Lưới/Danh sách; kiểu Lưới nay hiện cả bài hát dạng ô có ảnh bìa (như thư mục). Màn chi tiết album/nghệ sĩ/thể loại dùng hàng nút chung, bỏ nút trùng.
 - Test SL1–SL11 (danh sách thông minh, tên trùng); PF6 cập nhật. Mới xem trên giả lập; chưa thử trên TV thật.
+
+## 3.1.0 — thư mục cho mọi nguồn, bỏ duyệt thiết bị và lọc playlist, hộp chọn bài không cắt kết quả, lượt nghe chính xác (versionCode 113)
+- Thư viện: bỏ "Duyệt thiết bị" (duyệt trực tiếp DLNA) ở TV và điện thoại. Tab Thư mục dùng cho mọi nguồn; nút Lưới/Danh sách có hiệu lực ở mọi nơi (kể cả điện thoại); nguồn từ xa chưa quét được báo rõ.
+- Danh sách phát: bỏ hàng lọc Thể loại/Ca sĩ/DSD/Hi-res (giữ Smart list, đếm DSD/Hi-res trên từng playlist).
+- Hộp "Thêm bài vào playlist": không cắt kết quả, "Chọn hết" = mọi bài khớp, giữ lựa chọn khi đổi từ khoá, tab "Đã chọn", xác nhận khi thêm nhiều.
+- Lượt nghe chỉ tính khi đã phát ≥ 30 giây (hoặc nửa bài ngắn); không tính bấm Phát rồi bỏ hoặc phát lỗi.
+- "Mới thêm": dùng ngày lần đầu thấy bài (cả nguồn từ xa), báo số bài chưa có ngày.
+- Hi-res: một định nghĩa duy nhất cho cả trợ lý AI. Chi tiết: docs/AUDIT_3.0.9_LIBRARY_UX.md.
+- Sửa tiêu điểm D-pad khi mở/đóng playlist, Smart list và hộp chọn bài; Nhân đôi / Xoá sạch bài trong playlist; Smart list hiện thẻ có số bài.
+- Test PK/PC/AD/PO (hộp chọn, lượt nghe, ngày thêm, tên bản sao, quy mô 100/1.000/10.000 bài). Mới xem trên giả lập; chưa thử trên TV thật.

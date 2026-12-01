@@ -1,3 +1,31 @@
+# GRAPE2Play 3.1.0 — Ghi chú phát hành
+
+Thư mục dùng được cho mọi nguồn nhạc, trang Danh sách phát gọn hơn, hộp chọn bài không còn cắt kết quả, và số lần nghe chính xác hơn. Ứng dụng dùng cùng applicationId `com.grape.play` và cùng khoá ký với 3.0.9.
+
+## Thư viện
+- **Tab Thư mục cho mọi nguồn** (bộ nhớ máy, USB, NAS, DLNA, đám mây). Nút **Lưới / Danh sách** có hiệu lực ở mọi nơi, kể cả điện thoại (trước đây chế độ Danh sách chỉ chạy trên TV).
+- **Đã bỏ "Duyệt thiết bị"** (duyệt trực tiếp máy chủ DLNA). Thư mục DLNA hiện từ dữ liệu đã quét và chỉ cập nhật khi bạn quét lại trong hộp "Nguồn"; nguồn từ xa chưa quét được báo rõ trên màn hình.
+
+## Danh sách phát
+- **Đã bỏ hàng lọc** Thể loại / Ca sĩ / DSD / Hi-res khỏi trang Danh sách phát. Danh sách thông minh (Hi-res, DSD…) vẫn còn.
+- **Tách rõ** "Danh sách thông minh" (tự động, không chỉnh sửa, mỗi thẻ có mục đích và số bài) và "Playlist của bạn".
+- **Nhân đôi** playlist và **Xoá sạch bài** (bấm hai lần để xác nhận).
+- **Hộp "Thêm bài từ thư viện":** không còn cắt ở 300/500 bài; "Chọn hết" chọn mọi bài khớp tìm kiếm; giữ lựa chọn khi đổi từ khoá; tab "Đã chọn" để xem lại và bỏ từng bài; lọc theo Thể loại/Nghệ sĩ; thêm từ 200 bài phải xác nhận.
+
+## Thống kê và ngày thêm
+- **Lượt nghe** chỉ tính khi bài đã phát thật ít nhất 30 giây (hoặc nửa bài ngắn), không tính bấm Phát rồi bỏ hay phát lỗi. Lượt nghe cũ giữ nguyên.
+- **"Mới thêm"** dùng ngày app thấy bài lần đầu (kể cả NAS/đám mây); bài có từ trước khi nâng cấp dùng ngày sửa file, bài từ xa cũ chưa có ngày được đếm và báo riêng.
+- Định nghĩa **Hi-res** thống nhất trong cả ứng dụng: từ 24-bit, trên 48 kHz, hoặc DSD.
+
+## Android TV
+- Sửa tiêu điểm D-pad: mở playlist, Smart list hoặc hộp chọn bài thì tiêu điểm vào đúng nút đầu; Back về đúng mục vừa mở.
+
+## Mức kiểm chứng
+- Kiểm bằng test đơn vị (hộp chọn, lượt nghe, ngày thêm, tên bản sao; quy mô 100, 1.000, 10.000 bài) và build; giao diện xem trên giả lập (bố cục TV ép trên máy ảo điện thoại, và điện thoại dọc). **Chưa thử trên TV thật**: remote/D-pad thật, nút Back, kích thước hộp thoại; chưa thử với máy chủ DLNA/NAS thật.
+- Các hạng mục phần cứng (Android TV và remote, USB DAC, HDMI, optical, Cast, UPnP, gapless, Bit-perfect) vẫn **chưa được kiểm trên thiết bị thật**; không hạng mục nào được coi là Passed.
+- Cài đè từ 3.0.9 được thiết kế để giữ nguyên dữ liệu (thêm một tệp ngày-thêm mới, không đụng playlist/lịch sử/cache).
+
+---
 # GRAPE2Play 3.0.9 — Ghi chú phát hành
 
 Trang Danh sách phát có danh sách thông minh, tạo playlist được sửa lỗi, và bạn chọn được bài bất kỳ trong thư viện để thêm vào playlist. Ứng dụng dùng cùng applicationId `com.grape.play` và cùng khoá ký với 3.0.8.

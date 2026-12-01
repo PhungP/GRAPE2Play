@@ -1,4 +1,14 @@
-# TEST REPORT — 3.0.9
+# TEST REPORT — 3.1.0
+
+## 3.1.0 — kết quả (2026-12-02)
+| Loại | Kết quả |
+|---|---|
+| Unit test lõi (`./run_core_tests.sh`) | `passed=10337 failed=0` [UNIT] (thêm PK1–PK12 hộp chọn bài/12.000 bài, PC1–PC6 lượt nghe, AD1–AD6 ngày thêm, PO1–PO3 tên bản sao, Smart list ở 100/1.000/10.000 bài) |
+| Build + JUnit Gradle | `:app:testDebugUnitTest :app:assembleDebug` BUILD SUCCESSFUL (assembleRelease: xem bước phát hành) |
+| Giả lập [EMU] | TV ép trên máy ảo điện thoại: Thư mục Lưới/Danh sách, trang Danh sách phát (không lọc), hộp chọn bài, tiêu điểm D-pad bằng phím DPAD; điện thoại dọc: Thư mục Danh sách. Ảnh: docs/screens_emulator/ |
+| **Chưa kiểm tra** | TV thật (remote, Back, kích thước hộp thoại); máy chủ DLNA/NAS thật; toàn bộ phần cứng; cài đè bằng khoá release trên thiết bị — xem docs/REAL_DEVICE_TEST_PLAN.md |
+
+---
 
 ## 3.0.9 — kết quả (2026-12-01)
 | Loại | Kết quả |
