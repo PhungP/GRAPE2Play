@@ -1,3 +1,15 @@
+# TEST REPORT — 3.0.9
+
+## 3.0.9 — kết quả (2026-12-01)
+| Loại | Kết quả |
+|---|---|
+| Unit test lõi (`./run_core_tests.sh`) | `passed=10304 failed=0` [UNIT] (thêm SL1–SL11 danh sách thông minh và tên playlist trùng; PF6 cập nhật Hi-res ≥24-bit) |
+| Build + JUnit Gradle | `:app:testDebugUnitTest :app:assembleDebug :app:assembleRelease` BUILD SUCCESSFUL |
+| Giả lập [EMU] | Trang DS phát (TV ép trên máy ảo điện thoại): 6 danh sách thông minh, "Chưa nghe bao giờ" hiện 10 bài với hàng nút; gõ tên + Enter tạo playlist và mở ra; "Thêm bài từ thư viện" thêm 11 bài |
+| **Chưa kiểm tra** | TV thật: D-pad/Back/tiêu điểm, kích thước hộp "Thêm bài", Thư mục lồng nhau (ô bài hát dạng lưới); toàn bộ phần cứng; cài đè bằng khoá release trên thiết bị — xem docs/REAL_DEVICE_TEST_PLAN.md |
+
+---
+
 # TEST REPORT — 3.0.8
 
 ## 3.0.8 — kết quả (2026-12-01)

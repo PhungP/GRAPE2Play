@@ -1,3 +1,22 @@
+# GRAPE2Play 3.0.9 — Ghi chú phát hành
+
+Trang Danh sách phát có danh sách thông minh, tạo playlist được sửa lỗi, và bạn chọn được bài bất kỳ trong thư viện để thêm vào playlist. Ứng dụng dùng cùng applicationId `com.grape.play` và cùng khoá ký với 3.0.8.
+
+## Danh sách phát
+- **Danh sách thông minh (mới):** Mới thêm, Nghe nhiều, Chưa nghe bao giờ, Hi-res, DSD, Ngẫu nhiên. Bấm vào hiện các bài thuộc các nguồn đang hiện trong Thư viện, có Phát tất cả, Xáo trộn, ＋ Hàng đợi, ＋ Danh sách. "Mới thêm" dựa vào ngày sửa file nên nguồn từ xa (NAS, đám mây) không có ngày và không xếp được; "Ngẫu nhiên" có nút "Bốc lại".
+- **Hi-res** nay là từ 24-bit trở lên, hoặc trên 48 kHz, hoặc DSD (cả ở bộ lọc playlist).
+- **Sửa lỗi tạo playlist:** Enter hoặc "Xong" trên bàn phím nay tạo playlist (trước đây chỉ có nút, nên gõ tên rồi bấm Xong thì không lưu). Tên rỗng hoặc trùng được báo rõ; tạo xong mở ngay playlist để thêm bài. Áp dụng cả cho đổi tên và hộp "Thêm vào playlist".
+- **Thêm bài từ thư viện:** nút "＋ Thêm bài từ thư viện" trong mỗi playlist (có sẵn hoặc vừa tạo): tìm theo bài, nghệ sĩ, album, thể loại; tick nhiều bài; "Chọn hết kết quả".
+
+## Thư viện (Android TV)
+- **Thư mục:** ở cấp gốc và trong thư mục đều có Phát tất cả, Xáo trộn, ＋ Hàng đợi, ＋ Danh sách, Lưới/Danh sách. Kiểu Lưới nay hiện cả bài hát dạng ô có ảnh bìa. Màn chi tiết album/nghệ sĩ/thể loại dùng hàng nút chung.
+
+## Mức kiểm chứng
+- Kiểm bằng test đơn vị (danh sách thông minh, tên playlist trùng, bộ lọc) và build; giao diện được xem trên giả lập (bố cục TV trên máy ảo điện thoại): danh sách thông minh, tạo playlist bằng Enter, thêm bài vào playlist. **Chưa thử trên TV thật**: điều khiển/D-pad, nút Back, tiêu điểm, kích thước hộp "Thêm bài" và Thư mục lồng nhau chưa được kiểm.
+- Các hạng mục phần cứng (Android TV và remote, USB DAC, HDMI, optical, Cast, UPnP, gapless, Bit-perfect) vẫn **chưa được kiểm trên thiết bị thật**; không hạng mục nào được coi là Passed.
+- Cài đè từ 3.0.8 được thiết kế để giữ nguyên dữ liệu (playlist hiện có không đổi); điện thoại/máy tính bảng giữ giao diện cũ.
+
+---
 # GRAPE2Play 3.0.8 — Ghi chú phát hành
 
 Thư viện trên TV được sắp lại gọn hơn và có trang Danh sách phát riêng. Ứng dụng dùng cùng applicationId `com.grape.play` và cùng khoá ký với 3.0.7.
