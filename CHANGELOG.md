@@ -3,6 +3,8 @@
 Mỗi mục: phiên bản mới nằm dưới phiên bản cũ. Tất cả bản dưới đây CHƯA được biên dịch hay chạy trên thiết bị bởi người soạn (môi trường không có Android SDK); chỉ phần logic thuần Java có test chạy thật (xem TEST_REPORT.md).
 
 ## [Chưa phát hành] — kiểm toán Thư viện/Playlist (đợt 1)
+- Thư viện: bỏ "Duyệt thiết bị" (duyệt trực tiếp DLNA) ở TV và điện thoại. Tab Thư mục dùng cho mọi nguồn; nút Lưới/Danh sách có hiệu lực ở mọi nơi (kể cả điện thoại); nguồn từ xa chưa quét được báo rõ.
+- Danh sách phát: bỏ hàng lọc Thể loại/Ca sĩ/DSD/Hi-res (giữ Smart list, đếm DSD/Hi-res trên từng playlist).
 - Hộp "Thêm bài vào playlist": không cắt kết quả, "Chọn hết" = mọi bài khớp, giữ lựa chọn khi đổi từ khoá, tab "Đã chọn", xác nhận khi thêm nhiều.
 - Lượt nghe chỉ tính khi đã phát ≥ 30 giây (hoặc nửa bài ngắn); không tính bấm Phát rồi bỏ hoặc phát lỗi.
 - "Mới thêm": dùng ngày lần đầu thấy bài (cả nguồn từ xa), báo số bài chưa có ngày.

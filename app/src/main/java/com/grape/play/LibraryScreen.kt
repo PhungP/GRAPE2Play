@@ -35,7 +35,6 @@ fun LibraryScreen(hasPerm: Boolean, askPerm: () -> Unit, onNav: (Screen) -> Unit
     val ctx = LocalContext.current.applicationContext
     var tab by LibNav.tab
     var sel by remember { mutableStateOf<Group?>(null) }
-    var live by LibNav.live // duyệt trực tiếp máy chủ DLNA
     var grid by LibNav.grid
     var folderScope by remember { mutableStateOf<List<Track>?>(null) }
     DisposableEffect(Unit) { onDispose { LibNav.persist() } }
@@ -45,8 +44,6 @@ fun LibraryScreen(hasPerm: Boolean, askPerm: () -> Unit, onNav: (Screen) -> Unit
     val baseIds = remember(sources) { listOf("local") + sources.map { it.id } }
     val visibleIds = baseIds.filter { it !in hidden }
     val onlySource = visibleIds.singleOrNull()?.let { SourceStore.get(it) }
-    val dlnaLive = live && onlySource?.type == "dlna"
-    LaunchedEffect(onlySource?.id) { if (onlySource?.type != "dlna") live = false }
     val srcLabel = when {
         visibleIds.size == baseIds.size -> "Tất cả"
         visibleIds.isEmpty() -> "Chưa chọn nguồn"
@@ -68,7 +65,7 @@ fun LibraryScreen(hasPerm: Boolean, askPerm: () -> Unit, onNav: (Screen) -> Unit
     }
     val groupTab = tab == Tab.ALBUM || tab == Tab.ARTIST || tab == Tab.GENRE || tab == Tab.FOLDER
 
-    BackHandler { if (sel != null) sel = null else if (live) live = false else onNav(Screen.NOW) }
+    BackHandler { if (sel != null) sel = null else onNav(Screen.NOW) }
 
     Row(Modifier.fillMaxSize().pageBg()) {
         Rail(Screen.LIB, onNav, onAdd, onOut)
@@ -84,11 +81,10 @@ fun LibraryScreen(hasPerm: Boolean, askPerm: () -> Unit, onNav: (Screen) -> Unit
                 items(Tab.tv) { tb ->
                     Focusable({ tab = tb; sel = null }, selected = tb == tab) { T(tb.label, 22, if (tb == tab) C.Gold else C.Muted, Modifier.padding(14.dp, 8.dp), serif = true, bold = tb == tab) }
                 }
-                if (onlySource?.type == "dlna") item { Focusable({ live = !live }, selected = live) { T(if (live) "Xem thư viện đã quét" else "📂 Duyệt thiết bị", 16, C.Gold, Modifier.padding(12.dp, 7.dp)) } }
                 item { Focusable({ Overlay.aiStart = "menu"; Overlay.ai.value = true }) { T("✨ AI", 15, C.Gold, Modifier.padding(12.dp, 7.dp), bold = true) } }
             }
             // ---- hàng nút: phát tất cả, xáo trộn, thêm vào hàng đợi / danh sách, kiểu xem
-            if (!dlnaLive && (scope.isNotEmpty() || groupTab)) Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+            if (scope.isNotEmpty() || groupTab) Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
                 if (scope.isNotEmpty()) {
                     Focusable({ Playback.play(scope, 0, false); onNav(Screen.NOW) }) { T("▶ Phát tất cả", 16, C.Gold, Modifier.padding(12.dp, 6.dp)) }
                     Focusable({ Playback.playShuffled(scope); onNav(Screen.NOW) }) { T("⤮ Xáo trộn", 16, C.Gold, Modifier.padding(12.dp, 6.dp)) }
@@ -101,7 +97,6 @@ fun LibraryScreen(hasPerm: Boolean, askPerm: () -> Unit, onNav: (Screen) -> Unit
             }
             Box(Modifier.weight(1f).fillMaxWidth()) {
                 when {
-                    dlnaLive -> DlnaBrowser(onlySource!!, onNav)
                     !hasPerm && rawTracks.isEmpty() -> Column(verticalArrangement = Arrangement.spacedBy(16.dp)) {
                         T("GRAPEPlay cần quyền đọc bộ nhớ để tìm nhạc trên TV/USB.", 26)
                         Focusable(askPerm, Modifier.width(300.dp)) { T("Cấp quyền", 22, C.Gold, Modifier.padding(18.dp, 12.dp)) }
@@ -113,7 +108,7 @@ fun LibraryScreen(hasPerm: Boolean, askPerm: () -> Unit, onNav: (Screen) -> Unit
                     tab == Tab.SEARCH -> SearchView(all, cur, 4.dp, onNav)
                     visibleIds.isEmpty() -> T("Chưa chọn nguồn nào. Bấm “Nguồn” ở đầu trang để tick nguồn muốn hiện.", 24, C.Muted, lines = 2)
                     all.isEmpty() -> T(if (scanning) "Đang quét nhạc…" else "Không tìm thấy nhạc trong các nguồn đã chọn. Cắm USB rồi quét lại (trong hộp “Nguồn”), hoặc thêm nguồn ở menu “Nguồn nhạc”.", 24, C.Muted, lines = 3)
-                    tab == Tab.FOLDER -> FolderBrowser(all, onNav, onScope = { folderScope = it }, grid = grid)
+                    tab == Tab.FOLDER -> FolderBrowser(all, onNav, onScope = { folderScope = it }, grid = grid, wanted = visibleIds.filter { it != "local" })
                     sel != null -> Detail(sel!!, onNav)
                     tab == Tab.SONG -> SongList(all, cur, 4.dp, onNav)
                     grid -> LazyVerticalGrid(GridCells.Fixed(6), horizontalArrangement = Arrangement.spacedBy(18.dp), verticalArrangement = Arrangement.spacedBy(18.dp)) {

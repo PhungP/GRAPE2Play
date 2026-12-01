@@ -165,7 +165,7 @@ fun HistoryView(all: List<Track>, cur: Track?, spacing: Dp, onNav: (Screen) -> U
 // ------------------------------------------------------------------ Playlist
 @OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
 @Composable
-fun PlaylistsView(all: List<Track>, cur: Track?, spacing: Dp, onNav: (Screen) -> Unit, filter: PlaylistFilter.Q = PlaylistFilter.Q.NONE, smart: Boolean = false) {
+fun PlaylistsView(all: List<Track>, cur: Track?, spacing: Dp, onNav: (Screen) -> Unit, smart: Boolean = false) {
     val pls = UserPlaylists.list
     var selAt by remember { mutableStateOf<Long?>(null) }
     var smartId by remember { mutableStateOf<String?>(null) }
@@ -180,7 +180,6 @@ fun PlaylistsView(all: List<Track>, cur: Track?, spacing: Dp, onNav: (Screen) ->
     LaunchedEffect(selAt, smartId) { if (selAt != null) lastAt = selAt; if (smartId != null) lastSmart = smartId; if (selAt == null && smartId == null && (lastAt != null || lastSmart != null)) { delay(150); runCatching { if (lastSmart != null && lastAt == null) cardReq.requestFocus() else listReq.requestFocus() } } }
     BackHandler(enabled = sel != null || smartId != null) { if (smartId != null) smartId = null else selAt = null }
     val byPath = remember(all) { HashMap<String, Track>(all.size * 2).also { m -> for (t in all) m.putIfAbsent(t.path, t) } }
-    fun matches(t: Track) = PlaylistFilter.trackMatches(filter, t.genre, t.artist, t.ext, t.bits, t.sr)
     if (smartId != null) {
         SmartListView(smartId!!, all, cur, spacing, onNav) { smartId = null }
     } else if (sel == null) {
@@ -193,16 +192,14 @@ fun PlaylistsView(all: List<Track>, cur: Track?, spacing: Dp, onNav: (Screen) ->
             val p = UserPlaylists.create(n)
             name = ""; msg = "✓ Đã tạo “${p.name}”. Bấm “＋ Thêm bài từ thư viện” để chọn bài."; selAt = p.at
         }
-        // Với mỗi playlist: số bài DSD / Hi-res / khớp bộ lọc (tính ở một lượt; bài không còn trong thư viện bỏ qua).
-        class Info(val p: UserPlaylists.P, val dsd: Int, val hires: Int, val match: Int, val show: Boolean)
-        val infos = remember(pls.toList(), byPath, filter) {
+        // Với mỗi playlist: số bài DSD / Hi-res (một lượt; bài không còn trong thư viện bỏ qua).
+        class Info(val p: UserPlaylists.P, val dsd: Int, val hires: Int)
+        val shownInfos = remember(pls.toList(), byPath) {
             pls.toList().map { p ->
                 val ts = p.paths.mapNotNull { byPath[it] }
-                val m = BooleanArray(ts.size) { matches(ts[it]) }
-                Info(p, ts.count { PlaylistFilter.isDsd(it.ext) }, ts.count { PlaylistFilter.isHiRes(it.bits, it.sr, it.ext) }, PlaylistFilter.countMatches(filter, m), PlaylistFilter.playlistMatches(filter, m))
+                Info(p, ts.count { PlaylistFilter.isDsd(it.ext) }, ts.count { PlaylistFilter.isHiRes(it.bits, it.sr, it.ext) })
             }
         }
-        val shownInfos = infos.filter { it.show }
         Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
             if (smart) {
                 // Smart list: do app tính, không chỉnh sửa/xoá được; mỗi thẻ ghi mục đích, số bài (động) và hành động.
@@ -232,8 +229,6 @@ fun PlaylistsView(all: List<Track>, cur: Track?, spacing: Dp, onNav: (Screen) ->
             Focusable({ create() }) { T("＋ Tạo playlist", 16, C.Gold, Modifier.padding(14.dp, 8.dp), bold = true) }
             if (msg.isNotEmpty()) T(msg, 15, C.Gold, lines = 3)
             if (pls.isEmpty()) T("Chưa có playlist. Đặt tên rồi bấm “Tạo playlist”, hoặc giữ nút OK trên một bài → “Thêm vào playlist…”.", 15, C.Muted, lines = 3)
-            if (!filter.isEmpty() && pls.isNotEmpty()) T("Đang lọc: hiện ${shownInfos.size}/${pls.size} playlist có bài khớp.", 14, C.Muted, lines = 2)
-            if (!filter.isEmpty() && shownInfos.isEmpty() && pls.isNotEmpty()) T("Không có playlist nào có bài khớp bộ lọc này.", 16, C.Muted, lines = 2)
             LazyColumn(verticalArrangement = Arrangement.spacedBy(spacing)) {
                 itemsIndexed(shownInfos) { _, f ->
                     val p = f.p
@@ -241,7 +236,7 @@ fun PlaylistsView(all: List<Track>, cur: Track?, spacing: Dp, onNav: (Screen) ->
                         Row(Modifier.padding(14.dp, 10.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                             Column(Modifier.weight(1f)) {
                                 T(p.name, 20, lines = 1)
-                                T("${p.paths.size} bài" + (if (f.match >= 0) " · ${f.match} bài khớp" else ""), 14, C.Muted)
+                                T("${p.paths.size} bài", 14, C.Muted)
                             }
                             if (f.dsd > 0) T("DSD ${f.dsd}", 13, C.PlumSoft, bold = true)
                             if (f.hires > 0) T("Hi-res ${f.hires}", 13, C.Gold, bold = true)
@@ -258,7 +253,7 @@ fun PlaylistsView(all: List<Track>, cur: Track?, spacing: Dp, onNav: (Screen) ->
         val firstBtn = remember(sel.at) { FocusRequester() }
         LaunchedEffect(sel.at) { delay(150); runCatching { firstBtn.requestFocus() } }
         val allRows = remember(sel, byPath) { sel.paths.mapIndexedNotNull { i, p -> byPath[p]?.let { i to it } } }
-        val rows = remember(allRows, filter) { if (filter.isEmpty()) allRows else allRows.filter { matches(it.second) } }
+        val rows = allRows
         val missing = sel.paths.size - allRows.size
         fun doRename() {
             val n = newName.trim()
@@ -268,7 +263,7 @@ fun PlaylistsView(all: List<Track>, cur: Track?, spacing: Dp, onNav: (Screen) ->
         }
         Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
             T(sel.name, 24, serif = true, lines = 1)
-            T("${sel.paths.size} bài" + (if (missing > 0) " · $missing bài hiện không có trong thư viện (được giữ lại)" else "") + (if (!filter.isEmpty()) " · đang xem ${rows.size}/${sel.paths.size} bài khớp bộ lọc (lọc chỉ để xem, playlist không đổi)" else ""), 14, C.Muted, lines = 2)
+            T("${sel.paths.size} bài" + (if (missing > 0) " · $missing bài hiện không có trong thư viện (được giữ lại)" else ""), 14, C.Muted, lines = 2)
             FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                 Focusable({ selAt = null; msg = "" }) { T("◀ Danh sách", 15, C.Gold, Modifier.padding(12.dp, 6.dp)) }
                 Focusable({ picking = true }, requester = if (rows.isEmpty()) firstBtn else null) { T("＋ Thêm bài từ thư viện", 15, C.Gold, Modifier.padding(12.dp, 6.dp), bold = true) }

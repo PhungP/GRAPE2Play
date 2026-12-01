@@ -201,18 +201,16 @@ private fun MobileLibrary(hasPerm: Boolean, askPerm: () -> Unit, onNav: (Screen)
     var tab by LibNav.tab
     var sel by remember { mutableStateOf<Group?>(null) }
     var srcFilter by LibNav.src
-    var live by LibNav.live
+    var grid by LibNav.grid
     val order by SourceOrder.order
     DisposableEffect(Unit) { onDispose { LibNav.persist() } }
     var showVis by remember { mutableStateOf(false) }
-    LaunchedEffect(hidden) { if (srcFilter != null && srcFilter in hidden) { srcFilter = null; sel = null; live = false } }
-    val srcSource = srcFilter?.let { SourceStore.get(it) }
-    val dlnaLive = live && srcSource?.type == "dlna"
+    LaunchedEffect(hidden) { if (srcFilter != null && srcFilter in hidden) { srcFilter = null; sel = null } }
     val all = remember(allTracks, srcFilter) { if (srcFilter == null) allTracks else allTracks.filter { it.src == srcFilter } }
     val groups = remember(all, tab) { Library.groups(tab, all) }
     val cur = queue.getOrNull(idx)
 
-    BackHandler(sel != null || live) { if (sel != null) sel = null else live = false }
+    BackHandler(sel != null) { sel = null }
 
     Column(Modifier.fillMaxSize().padding(horizontal = 14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
         Row(Modifier.padding(top = 6.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -237,20 +235,17 @@ private fun MobileLibrary(hasPerm: Boolean, askPerm: () -> Unit, onNav: (Screen)
             item {
                 Box(Modifier.clip(RoundedCornerShape(8.dp)).clickable { Overlay.aiStart = "menu"; Overlay.ai.value = true }.padding(horizontal = 10.dp, vertical = 8.dp)) { T("✨ AI", 15, C.Gold, bold = true) }
             }
-            if (srcSource?.type == "dlna") item {
-                Box(Modifier.clip(RoundedCornerShape(8.dp)).clickable { live = !live }.padding(horizontal = 10.dp, vertical = 8.dp)) {
-                    T(if (live) "Xem thư viện đã quét" else "Duyệt thiết bị", 15, C.Gold)
-                }
-            }
         }
-        T(if (status.isNotEmpty()) "${all.size} bài · $status" else "${all.size} bài", 13, C.Muted, lines = 2)
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Box(Modifier.weight(1f)) { T(if (status.isNotEmpty()) "${all.size} bài · $status" else "${all.size} bài", 13, C.Muted, lines = 2) }
+            if (tab == Tab.FOLDER) Box(Modifier.clip(RoundedCornerShape(8.dp)).clickable { grid = !grid }.padding(horizontal = 10.dp, vertical = 6.dp)) { T(if (grid) "▦ Lưới  |  ☰ Danh sách" else "☰ Danh sách  |  ▦ Lưới", 14, C.Gold) }
+        }
         if (all.isNotEmpty() && !tab.custom) Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
             MButton("⤮ Trộn & phát", Modifier.weight(1f)) { Playback.playMixed(all); onNav(Screen.NOW) }
             MButton("🎲 Ngẫu nhiên", Modifier.weight(1f)) { Playback.playShuffled(all); onNav(Screen.NOW) }
         }
         Box(Modifier.weight(1f).fillMaxWidth()) {
             when {
-                dlnaLive -> DlnaBrowser(srcSource!!, onNav)
                 !hasPerm && allTracks.isEmpty() -> Column(verticalArrangement = Arrangement.spacedBy(14.dp)) {
                     T("GRAPEPlay cần quyền đọc nhạc trên máy để tìm bài hát.", 20, lines = 3)
                     MButton("Cấp quyền", onClick = askPerm)
@@ -262,7 +257,7 @@ private fun MobileLibrary(hasPerm: Boolean, askPerm: () -> Unit, onNav: (Screen)
                 tab == Tab.HISTORY -> HistoryView(allTracks, cur, 2.dp, onNav)
                 tab == Tab.RECENT -> RecentView(allTracks, cur, 2.dp, onNav)
                 all.isEmpty() -> T(if (scanning) "Đang quét nhạc…" else "Không tìm thấy nhạc. Bấm làm mới để quét lại, hoặc thêm nguồn NAS bằng dấu +.", 18, C.Muted, lines = 4)
-                tab == Tab.FOLDER -> FolderBrowser(all, onNav)
+                tab == Tab.FOLDER -> FolderBrowser(all, onNav, grid = grid, wanted = (if (srcFilter != null) listOf(srcFilter!!) else sources.map { it.id }.filter { it !in hidden }))
                 sel != null -> MDetail(sel!!, cur, onNav)
                 tab == Tab.SONG -> SongList(all, cur, 2.dp, onNav)
                 else -> LazyVerticalGrid(GridCells.Adaptive(150.dp), horizontalArrangement = Arrangement.spacedBy(10.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {

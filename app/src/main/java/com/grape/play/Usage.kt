@@ -25,15 +25,13 @@ import java.text.SimpleDateFormat
 import java.util.Calendar
 import java.util.Locale
 
-/** Nhớ nơi người dùng đang đứng trong Thư viện (tab, nguồn, thư mục, thư mục DLNA) để quay lại đúng chỗ từ màn Đang phát. */
+/** Nhớ nơi người dùng đang đứng trong Thư viện (tab, nguồn, thư mục) để quay lại đúng chỗ từ màn Đang phát. */
 object LibNav {
     val tab = mutableStateOf(Tab.FOLDER)
     val src = mutableStateOf<String?>(null)
-    val live = mutableStateOf(false)
     /** Cách xem của Thư viện TV: true = lưới, false = danh sách (nhớ giữa các lần mở). */
     val grid = mutableStateOf(true)
     val crumbs = mutableStateOf<List<String>>(emptyList())
-    val dlna = HashMap<String, MutableState<List<Pair<String, String>>>>()
     private lateinit var sp: SharedPreferences
 
     fun init(ctx: Context) {
@@ -41,7 +39,6 @@ object LibNav {
         sp = ctx.applicationContext.getSharedPreferences("libnav", Context.MODE_PRIVATE)
         tab.value = runCatching { Tab.valueOf(sp.getString("tab", "FOLDER") ?: "FOLDER") }.getOrDefault(Tab.FOLDER)
         src.value = sp.getString("src", null)
-        live.value = sp.getBoolean("live", false)
         grid.value = sp.getBoolean("grid", true)
         val a = runCatching { JSONArray(sp.getString("crumbs", "[]") ?: "[]") }.getOrDefault(JSONArray())
         crumbs.value = (0 until a.length()).map { a.getString(it) }
@@ -49,10 +46,10 @@ object LibNav {
     fun persist() {
         if (!::sp.isInitialized) return
         val a = JSONArray(); crumbs.value.forEach { a.put(it) }
-        sp.edit().putString("tab", tab.value.name).putString("src", src.value).putBoolean("live", live.value).putBoolean("grid", grid.value).putString("crumbs", a.toString()).apply()
+        sp.edit().putString("tab", tab.value.name).putString("src", src.value).putBoolean("grid", grid.value).putString("crumbs", a.toString()).apply()
     }
-    fun pickSource(id: String?) { src.value = id; crumbs.value = emptyList(); live.value = id?.let { SourceStore.get(it)?.type == "dlna" } == true }
-    fun openFolder(c: List<String>) { tab.value = Tab.FOLDER; src.value = null; live.value = false; crumbs.value = c }
+    fun pickSource(id: String?) { src.value = id; crumbs.value = emptyList() }
+    fun openFolder(c: List<String>) { tab.value = Tab.FOLDER; src.value = null; crumbs.value = c }
 }
 
 /** Thứ tự ưu tiên hiển thị các nguồn (chip ở Thư viện, thư mục gốc). Người dùng đổi bằng nút ▲ ▼ trong hộp thoại "Nguồn hiển thị". */

@@ -37,10 +37,15 @@ Trạng thái: **đợt 1** (sửa lỗi dữ liệu/logic đã xác nhận). Ch
 ## Ảnh emulator (đợt 2) — docs/screens_emulator/
 Emulator Medium_Phone_API_37.0, ngang, ép bố cục TV tạm thời (đã hoàn tác, không nằm trong mã). **Đây không phải kiểm thử TV thật** (không D-pad, không remote, hộp thoại emulator hiển thị chữ lớn hơn TV).
 01 Thư viện › Thư mục · 02 Trang Playlist (Smart list + Playlist của bạn) · 03 Chi tiết playlist (Nhân đôi / Xoá sạch bài) · 04 Hộp chọn bài · 05 Hộp chọn bài sau "Chọn hết" (24 bài = 35 trừ 11 đã có).
-Phát hiện khi chụp: hộp chọn bài chỉ hiện ~4 dòng vì hai hàng điều khiển → đã gộp thành một hàng (~5,5 dòng); ảnh 04 là sau khi sửa. Playlist thử trên emulator tăng 11 → 13 bài (Alpha Song A/B) trong lúc tôi bấm toạ độ mù; chưa xác định chính xác thao tác nào, dữ liệu chỉ là nhạc thử trên emulator.
+Phát hiện khi chụp: hộp chọn bài chỉ hiện ~4 dòng vì hai hàng điều khiển → đã gộp thành một hàng (~5,5 dòng); ảnh 04 là sau khi sửa. Playlist thử trên emulator tăng 11 → 13 bài (Alpha Song A/B) trong lúc tôi bấm toạ độ mù. Đã thử tái hiện: chọn 1 bài rồi bấm ngoài hộp/Huỷ thì số bài giữ nguyên (13), đóng/mở hộp nhiều lần cũng không đổi; thêm bài chỉ xảy ra qua nút "＋ Thêm N bài". Không tái hiện được ngoài việc một cú bấm mù trúng nút đó; không thấy lỗi trong mã (`UserPlaylists.addTracks` chỉ được gọi từ nút đó và menu 'Thêm vào playlist…').
 
 ## Đợt 3 — tiêu điểm D-pad (emulator, phím DPAD thật qua adb; KHÔNG phải remote TV)
 - Lỗi xác nhận: mở một playlist/Smart list bằng OK thì mục vừa bấm biến mất khỏi màn hình và tiêu điểm rơi về cột menu trái (phím kế tiếp trượt trong menu).
 - Đã sửa trong `ManageUi.kt`: vào playlist → tiêu điểm ở "▶ Phát" (hoặc "＋ Thêm bài" nếu trống); vào Smart list → "▶ Phát tất cả"; Back → quay về đúng playlist/thẻ vừa mở.
 - Kiểm trên emulator: Rail → phải → xuống → OK mở playlist, tiêu điểm vào "Phát"; Back quay lại, tiêu điểm đúng "Playlist cu". Smart list và các màn khác chưa kiểm bằng D-pad.
 - Quan sát chưa kết luận: sau khi vào trang bằng chạm rồi bấm D-pad, tiêu điểm nằm ở menu trái (do chạm không đặt tiêu điểm); cần thử trên TV thật với điều khiển thật.
+
+## Đợt 3b — tiêu điểm hộp chọn bài (emulator, DPAD thật)
+- Lỗi xác nhận: mở hộp chọn bài không có tiêu điểm nhìn thấy; phím xuống đầu tiên nhảy vào ô tìm kiếm, OK mở bàn phím.
+- Đã sửa: mở hộp → tiêu điểm vào dòng kết quả chọn được đầu tiên. Kiểm bằng phím DPAD: OK trên Playlist → trái → OK mở hộp, tiêu điểm ở "Beta Tune A"; OK tích chọn ("Đã chọn (1)", "Thêm 1 bài").
+- Lưu ý khi thử: nếu mở bằng chạm chuột (chế độ cảm ứng) thì yêu cầu tiêu điểm không có hiệu lực; trên TV thật không có chế độ cảm ứng nên không ảnh hưởng, nhưng chưa kiểm trên TV thật.

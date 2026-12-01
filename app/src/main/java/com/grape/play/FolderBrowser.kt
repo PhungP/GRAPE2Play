@@ -181,7 +181,7 @@ internal fun FolderTile(name: String, count: Int, cover: Track?, unit: String = 
 
 /** Duyệt theo cây thư mục thật: ổ/nguồn ▸ thư mục ▸ thư mục con ▸ bài hát. Thư mục hiện dạng ô có ảnh bìa; bài hát nằm ngay trong thư mục hiện thành danh sách bên dưới. */
 @Composable
-fun FolderBrowser(all: List<Track>, onNav: (Screen) -> Unit, onScope: ((List<Track>) -> Unit)? = null, grid: Boolean = true) {
+fun FolderBrowser(all: List<Track>, onNav: (Screen) -> Unit, onScope: ((List<Track>) -> Unit)? = null, grid: Boolean = true, wanted: List<String> = emptyList()) {
     val compact = LocalCompact.current
     val root = remember(all) { build(all) }
     var crumbs by LibNav.crumbs
@@ -204,12 +204,18 @@ fun FolderBrowser(all: List<Track>, onNav: (Screen) -> Unit, onScope: ((List<Tra
                 if (!compact) Focusable({ Playback.playShuffled(node.all()); onNav(Screen.NOW) }) { T("🎲 Ngẫu nhiên", 18, C.Gold, Modifier.padding(16.dp, 8.dp)) }
             }
         }
-        if (crumbs.isEmpty()) UnplayedHint(all)
-        if (!grid && !compact) LazyColumn(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+        if (crumbs.isEmpty()) {
+            // Nguồn từ xa (NAS/DLNA/đám mây) đang hiện nhưng chưa có bài nào = chưa quét: nói rõ thay vì để trống.
+            val have = remember(all) { all.mapTo(HashSet()) { it.src } }
+            val unscanned = wanted.filter { it !in have }.mapNotNull { SourceStore.get(it)?.name }
+            if (unscanned.isNotEmpty()) T("Chưa có bài từ: ${unscanned.joinToString(", ")}. Bấm quét ở hộp Nguồn để lấy thư mục của nguồn này.", if (compact) 13 else 15, C.Muted, lines = 3)
+            UnplayedHint(all)
+        }
+        if (!grid) LazyColumn(verticalArrangement = Arrangement.spacedBy(4.dp)) {
             listItems(dirs, key = { "d:" + it.name }) { d ->
                 Focusable({ crumbs = crumbs + d.name }, Modifier.fillMaxWidth(), RoundedCornerShape(10.dp)) {
                     Row(Modifier.padding(14.dp, 9.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(14.dp)) {
-                        T("📁", 20); T(d.name, 19, bold = true, modifier = Modifier.weight(1f), lines = 1); T("${d.count} bài", 14, C.Muted)
+                        T("📁", if (compact) 17 else 20); T(d.name, if (compact) 16 else 19, bold = true, modifier = Modifier.weight(1f), lines = 1); T("${d.count} bài", if (compact) 12 else 14, C.Muted)
                     }
                 }
             }
