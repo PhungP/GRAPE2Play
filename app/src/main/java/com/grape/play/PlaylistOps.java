@@ -39,4 +39,15 @@ public final class PlaylistOps {
         for (String n : existing) { if (n == null) continue; String x = n.trim().toLowerCase(java.util.Locale.ROOT); if (x.equals(c) && !(e != null && x.equals(e))) return true; }
         return false;
     }
+
+    /** Tên cho bản sao: "X (bản sao)", "X (bản sao 2)"… chưa trùng tên nào, tối đa [MAX_NAME] ký tự. */
+    public static String copyName(java.util.List<String> existing, String base) {
+        String b = cleanName(base);
+        for (int i = 1; ; i++) {
+            String suffix = i == 1 ? " (bản sao)" : " (bản sao " + i + ")";
+            String stem = b.length() + suffix.length() > MAX_NAME ? b.substring(0, MAX_NAME - suffix.length()) : b;
+            String c = stem + suffix;
+            if (!nameTaken(existing, c, null)) return c;
+        }
+    }
 }

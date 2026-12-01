@@ -45,7 +45,10 @@ public final class SmartLists {
         int[] out = new int[n]; for (int i = 0; i < n; i++) out[i] = idx.get(i); return out;
     }
 
-    /** 100 bài mới nhất theo ngày sửa file. Bài chưa biết ngày (nguồn từ xa: mtime = 0) không xếp được nên bị bỏ qua. */
+    /** Số bài chưa biết ngày thêm (không xếp được vào "Mới thêm"): để báo cho người dùng thay vì loại âm thầm. */
+    public static int undated(T[] a) { int n = 0; for (T t : a) if (t.mtime <= 0) n++; return n; }
+
+    /** 100 bài mới nhất theo ngày thêm ([T.mtime] = ngày hiệu lực, xem [AddedDate]). Bài chưa biết ngày (0) không xếp được; số này được báo qua [undated]. */
     public static int[] added(final T[] a) {
         List<Integer> idx = new ArrayList<>(); for (int i = 0; i < a.length; i++) if (a[i].mtime > 0) idx.add(i);
         return sortedBy(a, idx, (x, y) -> { int c = Long.compare(a[y].mtime, a[x].mtime); return c != 0 ? c : lc(a[x].path).compareTo(lc(a[y].path)); }, ADDED_MAX);

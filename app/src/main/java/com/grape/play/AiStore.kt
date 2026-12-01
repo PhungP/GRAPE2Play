@@ -36,6 +36,13 @@ object UserPlaylists {
     private fun replace(p: P, np: P): P { val i = list.indexOf(p); if (i < 0) return p; list[i] = np; save(); return np }
     @Synchronized fun rename(p: P, name: String): P = replace(p, P(PlaylistOps.cleanName(name), p.paths, p.at))
     @Synchronized fun addTracks(p: P, tracks: List<Track>): P = replace(p, P(p.name, PlaylistOps.addDistinct(p.paths, tracks.map { it.path }), p.at))
+    /** Nhân đôi: playlist mới cùng bài, tên "… (bản sao)"; playlist gốc không đổi. */
+    @Synchronized fun duplicate(p: P): P {
+        val np = P(PlaylistOps.copyName(list.map { it.name }, p.name), p.paths, System.currentTimeMillis())
+        list.add(0, np); save(); return np
+    }
+    /** Xoá sạch bài (giữ playlist). Người gọi phải hỏi xác nhận. */
+    @Synchronized fun clear(p: P): P = replace(p, P(p.name, emptyList(), p.at))
     @Synchronized fun removeAt(p: P, i: Int): P = replace(p, P(p.name, PlaylistOps.removeAt(p.paths, i), p.at))
     @Synchronized fun moveTrack(p: P, from: Int, to: Int): P = replace(p, P(p.name, PlaylistOps.move(p.paths, from, to), p.at))
     /** File bị di chuyển/đổi tên (đối chiếu an toàn ở [Library.relink]): playlist trỏ tới đường dẫn mới, không xoá bài nào. */

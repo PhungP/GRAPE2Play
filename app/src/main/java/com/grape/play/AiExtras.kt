@@ -138,7 +138,7 @@ object AiTestSet {
 
     suspend fun run(lib: List<Track>, focus: String): List<Item> = aiHeavy { runNow(lib, focus) }
 
-    private fun hiRes(e: AiIndex.Alb) = e.value.any { it.bits > 16 || it.sr > 48000 || it.ext == "dsf" || it.ext == "dff" }
+    private fun hiRes(e: AiIndex.Alb) = e.value.any { PlaylistFilter.isHiRes(it.bits, it.sr, it.ext) }
 
     private suspend fun runNow(lib: List<Track>, focus: String): List<Item> {
         val snap = AiIndex.get(lib)

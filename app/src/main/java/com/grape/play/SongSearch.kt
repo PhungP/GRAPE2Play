@@ -16,12 +16,15 @@ object SongSearch {
     private var idx: SearchIndex? = null
     private const val MAX_RESULTS = 500
 
-    @Synchronized fun search(all: List<Track>, q: String): List<Track> {
+    @Synchronized fun search(all: List<Track>, q: String): List<Track> = search(all, q, MAX_RESULTS)
+    /** Không giới hạn số kết quả (hộp chọn bài: "chọn hết kết quả" phải là MỌI bài khớp). */
+    @Synchronized fun searchAll(all: List<Track>, q: String): List<Track> = search(all, q, Int.MAX_VALUE)
+    private fun search(all: List<Track>, q: String, limit: Int): List<Track> {
         if (src !== all || idx == null) {
             idx = SearchIndex(all.map { arrayOf(it.title, it.artist, it.album, it.albumArtist + " " + it.genre + " " + it.composer) })
             src = all
         }
-        return idx!!.search(q, MAX_RESULTS).map { all[it] }
+        return idx!!.search(q, limit).map { all[it] }
     }
 }
 

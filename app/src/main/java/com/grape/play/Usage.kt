@@ -92,7 +92,6 @@ object UsageStats {
     val days = HashMap<String, Long>()
     val rev = mutableStateOf(0)
     private lateinit var sp: SharedPreferences
-    private var lastPath = ""; private var lastAt = 0L
     private val fmtDay = SimpleDateFormat("yyyy-MM-dd", Locale.US)
     private var ticks = 0
 
@@ -107,16 +106,21 @@ object UsageStats {
         CoroutineScope(Dispatchers.Default).launch {
             while (true) {
                 delay(5000)
-                if (Playback.playing.value) { addTime(5000); ticks++; if (ticks % 12 == 0) save() }
+                if (Playback.playing.value) {
+                    addTime(5000); ticks++; if (ticks % 12 == 0) save()
+                    countListen(5000)   // chỉ thời gian thật sự đang phát mới tính vào "đã nghe"
+                }
             }
         }
     }
     fun dayKey(ms: Long = System.currentTimeMillis()) = fmtDay.format(java.util.Date(ms))
     @Synchronized private fun addTime(ms: Long) { val k = dayKey(); days[k] = (days[k] ?: 0L) + ms; rev.value = rev.value + 1 }
-    @Synchronized fun played(path: String) {
+    private val counter = PlayCount()
+    /** Bài mới bắt đầu phát: đặt lại bộ đếm. Chưa tính lượt nghe ở đây (xem [PlayCount]). */
+    @Synchronized fun started(path: String, durationMs: Long) { counter.start(path, durationMs) }
+    @Synchronized private fun countListen(ms: Long) { counter.listen(ms)?.let { played(it) } }
+    @Synchronized private fun played(path: String) {
         val now = System.currentTimeMillis()
-        if (path == lastPath && now - lastAt < 8000) return
-        lastPath = path; lastAt = now
         val r = tracks.getOrPut(path) { Rec(0, 0) }; r.plays++; r.last = now
         rev.value = rev.value + 1; save()
     }

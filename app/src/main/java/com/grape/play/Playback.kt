@@ -298,7 +298,7 @@ object Playback {
         Themes.init(appCtx)
         Covers.init(appCtx)
         Favorites.init(appCtx)
-        Recents.init(appCtx); PlayHistory.init(appCtx); UsageStats.init(appCtx); Ai.init(appCtx); MusicId.init(appCtx); UserPlaylists.init(appCtx); TagFix.init(appCtx); AiDj.init(appCtx); AiSaver.init(appCtx); LibNav.init(appCtx); SourceOrder.init(appCtx)
+        Recents.init(appCtx); PlayHistory.init(appCtx); UsageStats.init(appCtx); FirstSeen.init(appCtx); Ai.init(appCtx); MusicId.init(appCtx); UserPlaylists.init(appCtx); TagFix.init(appCtx); AiDj.init(appCtx); AiSaver.init(appCtx); LibNav.init(appCtx); SourceOrder.init(appCtx)
         TvHome.init(appCtx)
         BackgroundAccess.init(appCtx)
         exo = build()
@@ -412,7 +412,7 @@ object Playback {
     /** Bài [t] bắt đầu được nghe: ghi vào "phát gần đây", làm mới hàng trên trang chủ TV và đọc thông số kỹ thuật của file ở luồng nền. */
     private fun startProbe(t: Track) {
         info.value = null
-        Recents.add(t.path); UsageStats.played(t.path); PlayHistory.add(t.path); TvHome.schedule(appCtx, 30_000)
+        Recents.add(t.path); UsageStats.started(t.path, t.durationMs); PlayHistory.add(t.path); TvHome.schedule(appCtx, 30_000)
         probeJob?.cancel()
         probeJob = ioScope.launch { info.value = Probe.probe(t) }
     }

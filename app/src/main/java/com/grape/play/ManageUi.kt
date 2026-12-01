@@ -199,15 +199,28 @@ fun PlaylistsView(all: List<Track>, cur: Track?, spacing: Dp, onNav: (Screen) ->
         val shownInfos = infos.filter { it.show }
         Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
             if (smart) {
-                T("DANH SÁCH THÔNG MINH", 13, C.Muted, spaced = true)
-                FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                    SMART_LISTS.forEach { (id, title, _) ->
-                        Focusable({ smartId = id }, shape = RoundedCornerShape(12.dp)) { T(title, 17, C.Gold, Modifier.padding(16.dp, 9.dp), bold = true) }
+                // Smart list: do app tính, không chỉnh sửa/xoá được; mỗi thẻ ghi mục đích, số bài (động) và hành động.
+                val counts by produceState<Map<String, Int>>(emptyMap(), all, UsageStats.rev.value / 4, FirstSeen.rev.value) {
+                    val plays = IntArray(all.size) { UsageStats.plays(all[it].path) }
+                    value = withContext(Dispatchers.Default) {
+                        val arr = Array(all.size) { i -> val t = all[i]; SmartLists.T(t.artist, t.album, t.no, t.path, t.ext, t.bits, t.sr, AddedDate.effective(FirstSeen.get(t.path), t.mtime), plays[i]) }
+                        SMART_LISTS.associate { (id, _, _) -> id to SmartLists.compute(id, arr, 1L).size }
                     }
                 }
-                T("Tính từ các nguồn đang hiện trong Thư viện; bấm vào để xem bài, phát, xáo trộn hay thêm vào hàng đợi/playlist.", 13, C.Muted, lines = 2)
+                T("DANH SÁCH THÔNG MINH · tự động, không chỉnh sửa", 13, C.Muted, spaced = true)
+                FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    SMART_LISTS.forEach { (id, title, desc) ->
+                        Focusable({ smartId = id }, Modifier.width(250.dp), shape = RoundedCornerShape(12.dp)) {
+                            Column(Modifier.padding(14.dp, 9.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                                T(title, 17, C.Gold, bold = true, lines = 1)
+                                T(desc.substringBefore(";").substringBefore(" (").take(70), 12, C.Muted, lines = 2)
+                                T((counts[id]?.let { "$it bài" } ?: "…") + " · cập nhật tự động", 12, C.Text, lines = 1)
+                            }
+                        }
+                    }
+                }
                 Spacer(Modifier.height(4.dp))
-                T("PLAYLIST CỦA BẠN", 13, C.Muted, spaced = true)
+                T("PLAYLIST CỦA BẠN · ${pls.size}", 13, C.Muted, spaced = true)
             }
             DevField("Tạo playlist mới — tên", name, onDone = { create() }) { name = it; msg = "" }
             Focusable({ create() }) { T("＋ Tạo playlist", 16, C.Gold, Modifier.padding(14.dp, 8.dp), bold = true) }
@@ -235,6 +248,7 @@ fun PlaylistsView(all: List<Track>, cur: Track?, spacing: Dp, onNav: (Screen) ->
         var rename by remember(sel.at) { mutableStateOf(false) }
         var newName by remember(sel.at) { mutableStateOf(sel.name) }
         var confirmDel by remember(sel.at) { mutableStateOf(false) }
+        var confirmClear by remember(sel.at) { mutableStateOf(false) }
         val allRows = remember(sel, byPath) { sel.paths.mapIndexedNotNull { i, p -> byPath[p]?.let { i to it } } }
         val rows = remember(allRows, filter) { if (filter.isEmpty()) allRows else allRows.filter { matches(it.second) } }
         val missing = sel.paths.size - allRows.size
@@ -246,7 +260,7 @@ fun PlaylistsView(all: List<Track>, cur: Track?, spacing: Dp, onNav: (Screen) ->
         }
         Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
             T(sel.name, 24, serif = true, lines = 1)
-            T("${sel.paths.size} bài" + (if (missing > 0) " · $missing bài hiện không có trong thư viện (được giữ lại)" else "") + (if (!filter.isEmpty()) " · đang lọc: ${rows.size} bài khớp" else ""), 14, C.Muted, lines = 2)
+            T("${sel.paths.size} bài" + (if (missing > 0) " · $missing bài hiện không có trong thư viện (được giữ lại)" else "") + (if (!filter.isEmpty()) " · đang xem ${rows.size}/${sel.paths.size} bài khớp bộ lọc (lọc chỉ để xem, playlist không đổi)" else ""), 14, C.Muted, lines = 2)
             FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                 Focusable({ selAt = null; msg = "" }) { T("◀ Danh sách", 15, C.Gold, Modifier.padding(12.dp, 6.dp)) }
                 Focusable({ picking = true }) { T("＋ Thêm bài từ thư viện", 15, C.Gold, Modifier.padding(12.dp, 6.dp), bold = true) }
@@ -256,6 +270,10 @@ fun PlaylistsView(all: List<Track>, cur: Track?, spacing: Dp, onNav: (Screen) ->
                     Focusable({ val q = Playback.queue.value; val ts = rows.map { it.second }; if (q.isEmpty()) Playback.play(ts, 0, false) else Playback.append(ts) }) { T("➕ Vào hàng đợi", 15, C.Gold, Modifier.padding(12.dp, 6.dp)) }
                 }
                 Focusable({ rename = !rename }) { T("Đổi tên", 15, C.Gold, Modifier.padding(12.dp, 6.dp)) }
+                Focusable({ val np = UserPlaylists.duplicate(sel); selAt = np.at; msg = "✓ Đã nhân đôi thành “${np.name}”." }) { T("Nhân đôi", 15, C.Gold, Modifier.padding(12.dp, 6.dp)) }
+                if (sel.paths.isNotEmpty()) Focusable({ if (confirmClear) { UserPlaylists.clear(sel); confirmClear = false; msg = "✓ Đã xoá sạch bài (playlist vẫn còn)." } else confirmClear = true }) {
+                    T(if (confirmClear) "Bấm lần nữa để xoá sạch ${sel.paths.size} bài" else "Xoá sạch bài", 15, C.Gold, Modifier.padding(12.dp, 6.dp))
+                }
                 Focusable({ if (confirmDel) { UserPlaylists.remove(sel); selAt = null } else confirmDel = true }) {
                     T(if (confirmDel) "Bấm lần nữa để xoá" else "Xoá playlist", 15, C.Gold, Modifier.padding(12.dp, 6.dp))
                 }
@@ -278,8 +296,8 @@ fun PlaylistsView(all: List<Track>, cur: Track?, spacing: Dp, onNav: (Screen) ->
 
 /** (mã, tên, mô tả) của các danh sách thông minh, đúng thứ tự hiển thị. */
 val SMART_LISTS = listOf(
-    Triple(SmartLists.ADDED, "Mới thêm", "100 bài mới nhất theo ngày sửa file (nguồn từ xa không có ngày nên không xếp được)"),
-    Triple(SmartLists.TOP, "Nghe nhiều", "100 bài nghe nhiều nhất, theo số lần nghe"),
+    Triple(SmartLists.ADDED, "Mới thêm", "100 bài mới nhất theo ngày app thấy bài lần đầu (kể cả NAS/đám mây); bài có từ trước khi nâng cấp dùng ngày sửa file, nguồn từ xa cũ chưa có ngày"),
+    Triple(SmartLists.TOP, "Nghe nhiều", "100 bài nghe nhiều nhất; một lượt nghe = phát ít nhất 30 giây (hoặc nửa bài ngắn)"),
     Triple(SmartLists.UNPLAYED, "Chưa nghe bao giờ", "Mọi bài chưa phát lần nào"),
     Triple(SmartLists.HIRES, "Hi-res", "Từ 24-bit trở lên, trên 48 kHz, hoặc DSD"),
     Triple(SmartLists.DSD, "DSD", "File DSF và DFF"),
@@ -294,11 +312,12 @@ fun SmartListView(id: String, all: List<Track>, cur: Track?, spacing: Dp, onNav:
     var seed by remember(id) { mutableStateOf(System.nanoTime()) }
     val rev by UsageStats.rev
     // Số lần nghe đọc ở luồng chính (bản đồ của UsageStats không an toàn đa luồng); việc lọc/sắp xếp chạy nền.
+    val seenRev by FirstSeen.rev
     val plays = remember(all, rev / 4, id) { IntArray(all.size) { UsageStats.plays(all[it].path) } }
-    val list by produceState<List<Track>?>(null, all, id, seed, plays) {
+    val list by produceState<List<Track>?>(null, all, id, seed, plays, seenRev) {
         value = null
         value = withContext(Dispatchers.Default) {
-            val arr = Array(all.size) { i -> val t = all[i]; SmartLists.T(t.artist, t.album, t.no, t.path, t.ext, t.bits, t.sr, t.mtime, plays[i]) }
+            val arr = Array(all.size) { i -> val t = all[i]; SmartLists.T(t.artist, t.album, t.no, t.path, t.ext, t.bits, t.sr, AddedDate.effective(FirstSeen.get(t.path), t.mtime), plays[i]) }
             SmartLists.compute(id, arr, seed).map { all[it] }
         }
     }
@@ -306,6 +325,10 @@ fun SmartListView(id: String, all: List<Track>, cur: Track?, spacing: Dp, onNav:
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
         T(info.second, 24, serif = true, lines = 1)
         T(info.third + (if (l != null) " · ${l.size} bài" else ""), 14, C.Muted, lines = 2)
+        if (id == SmartLists.ADDED) {
+            val undated = remember(all, seenRev) { all.count { AddedDate.effective(FirstSeen.get(it.path), it.mtime) <= 0 } }
+            if (undated > 0) T("$undated bài chưa có ngày thêm (nguồn từ xa có sẵn từ trước) nên không nằm trong danh sách này; vẫn có ở Thư viện.", 13, C.Muted, lines = 2)
+        }
         FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
             Focusable({ onBack() }) { T("◀ Danh sách", 15, C.Gold, Modifier.padding(12.dp, 6.dp)) }
             if (!l.isNullOrEmpty()) {
@@ -319,7 +342,7 @@ fun SmartListView(id: String, all: List<Track>, cur: Track?, spacing: Dp, onNav:
         when {
             l == null -> T("Đang tính…", 15, C.Muted)
             l.isEmpty() -> T(when (id) {
-                SmartLists.ADDED -> "Chưa có bài nào có ngày sửa file (nguồn từ xa như NAS/đám mây không có ngày)."
+                SmartLists.ADDED -> "Chưa có bài nào có ngày thêm. Bài thêm vào thư viện từ giờ sẽ được xếp ở đây."
                 SmartLists.TOP -> "Chưa có bài nào đã nghe. Nghe vài bài rồi quay lại."
                 SmartLists.UNPLAYED -> "Bạn đã nghe hết mọi bài trong các nguồn đang hiện."
                 SmartLists.DSD -> "Không có file DSD (DSF/DFF) trong các nguồn đang hiện."

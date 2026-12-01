@@ -40,6 +40,7 @@ object Library {
         var n = 0; for (v in lists.values) n += v.size
         val all = ArrayList<Track>(n); for (v in lists.values) all.addAll(v)
         tracks.value = TagFix.apply(all)
+        if (cacheLoaded.value) FirstSeen.observe(all)
     }
     @Synchronized private fun publish(id: String, l: List<Track>) { if (lists[id] === l) return; lists[id] = l; rebuild() }
     @Synchronized private fun drop(id: String) { lists.remove(id); rebuild() }
@@ -125,6 +126,7 @@ object Library {
                 for (id in listOf("local") + SourceStore.list.value.map { it.id })
                     readCache(ctx, id)?.let { publish(id, it) }
                 cacheLoaded.value = true
+                FirstSeen.observe(tracks.value)   // bài trong cache = "có sẵn" lúc nâng cấp; bài quét thêm sau đó mới có ngày thật
             }
         }
     }
