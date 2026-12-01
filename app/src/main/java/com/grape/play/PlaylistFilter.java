@@ -7,7 +7,7 @@ import java.util.Locale;
 /**
  * Lọc playlist theo thể loại / ca sĩ / DSD / Hi-res (thuần Java, có test). Một bài "khớp" khi thoả MỌI điều kiện đang bật;
  * một playlist "khớp" khi chứa ít nhất một bài khớp (bộ lọc rỗng = khớp tất cả, kể cả playlist rỗng).
- * Hi-res theo định nghĩa chung của app: trên 16-bit hoặc trên 48 kHz (DSD, với tần số rất cao, cũng được tính là Hi-res).
+ * Hi-res (cùng quy tắc với Kutit): từ 24-bit trở lên, hoặc trên 48 kHz, hoặc DSD.
  */
 public final class PlaylistFilter {
     private PlaylistFilter() {}
@@ -22,7 +22,7 @@ public final class PlaylistFilter {
     }
 
     public static boolean isDsd(String ext) { return "dsf".equals(ext) || "dff".equals(ext); }
-    public static boolean isHiRes(int bits, int sampleRate, String ext) { return bits > 16 || sampleRate > 48000 || isDsd(ext); }
+    public static boolean isHiRes(int bits, int sampleRate, String ext) { return bits >= 24 || sampleRate > 48000 || isDsd(ext); }
 
     private static boolean same(String a, String b) { return a != null && a.trim().toLowerCase(Locale.ROOT).equals(b.toLowerCase(Locale.ROOT)); }
 

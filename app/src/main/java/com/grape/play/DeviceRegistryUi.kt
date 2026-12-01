@@ -66,7 +66,7 @@ fun devLevelText(l: DevLevel): String = when (l) {
  * bấm vào mới mở ô soạn thảo (và hiện bàn phím). [startOpen] = true cho các form nhập liệu chủ đích.
  */
 @Composable
-internal fun DevField(label: String, value: String, startOpen: Boolean = false, onChange: (String) -> Unit) {
+internal fun DevField(label: String, value: String, startOpen: Boolean = false, onDone: (() -> Unit)? = null, onChange: (String) -> Unit) {
     var open by remember { mutableStateOf(startOpen) }
     val req = remember { FocusRequester() }
     if (!open) {
@@ -83,6 +83,9 @@ internal fun DevField(label: String, value: String, startOpen: Boolean = false, 
             BasicTextField(
                 value, onChange, singleLine = true,
                 textStyle = TextStyle(color = C.Text, fontSize = 17.sp), cursorBrush = SolidColor(C.Gold),
+                // Enter / "Xong" trên bàn phím = xác nhận (nếu form cung cấp [onDone]); không có thì chỉ đóng bàn phím như trước.
+                keyboardOptions = androidx.compose.foundation.text.KeyboardOptions(imeAction = androidx.compose.ui.text.input.ImeAction.Done),
+                keyboardActions = androidx.compose.foundation.text.KeyboardActions(onDone = { onDone?.invoke() }),
                 modifier = Modifier.fillMaxWidth().focusRequester(req).onFocusChanged { f = it.isFocused },
             )
         }

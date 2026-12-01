@@ -7,6 +7,7 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.*
+import kotlinx.coroutines.withContext
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -56,8 +57,8 @@ fun PlaylistsScreen(onNav: (Screen) -> Unit, onOut: () -> Unit = {}) {
                 Focusable({ dsd = !dsd }, selected = dsd, shape = RoundedCornerShape(20.dp)) { T(if (dsd) "☑ DSD" else "☐ DSD", 16, if (dsd) C.Gold else C.Text, Modifier.padding(14.dp, 7.dp)) }
                 Focusable({ hires = !hires }, selected = hires, shape = RoundedCornerShape(20.dp)) { T(if (hires) "☑ Hi-res" else "☐ Hi-res", 16, if (hires) C.Gold else C.Text, Modifier.padding(14.dp, 7.dp)) }
             }
-            T("Hi-res = trên 16-bit hoặc trên 48 kHz (gồm cả DSD). Playlist hiện khi có ít nhất một bài khớp.", 13, C.Muted, lines = 2)
-            Box(Modifier.weight(1f).fillMaxWidth()) { PlaylistsView(all, cur, 4.dp, onNav, filter) }
+            T("Lọc playlist của bạn. Hi-res = từ 24-bit trở lên, trên 48 kHz hoặc DSD. Playlist hiện khi có ít nhất một bài khớp.", 13, C.Muted, lines = 2)
+            Box(Modifier.weight(1f).fillMaxWidth()) { PlaylistsView(all, cur, 4.dp, onNav, filter, smart = true) }
             if (cur != null) Focusable({ onNav(Screen.NOW) }, Modifier.fillMaxWidth(), RoundedCornerShape(12.dp)) {
                 Row(Modifier.background(C.Panel).padding(14.dp, 10.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(20.dp)) {
                     CoverImage(cur, Modifier.size(48.dp), 4)
@@ -92,6 +93,54 @@ private fun ValuePickDialog(title: String, values: List<String>, current: String
                 }
             }
             Focusable(onClose, Modifier.align(Alignment.CenterHorizontally)) { T("Đóng", 14, C.Gold, Modifier.padding(18.dp, 6.dp)) }
+        }
+    }
+}
+
+/**
+ * Chọn bài bất kỳ trong thư viện để thêm vào một playlist (có sẵn hoặc vừa tạo). Tìm theo bài/nghệ sĩ/album/thể loại, tick nhiều bài,
+ * "Chọn hết kết quả" để chọn cả kết quả tìm. Bài đã có trong playlist hiện "✓ đã có" và không chọn lại được.
+ */
+@Composable
+fun TrackPickerDialog(all: List<Track>, already: Set<String>, playlistName: String, onAdd: (List<Track>) -> Unit, onClose: () -> Unit) {
+    var q by remember { mutableStateOf("") }
+    val picked = remember { mutableStateListOf<String>() }
+    val byPath = remember(all) { HashMap<String, Track>(all.size * 2).also { m -> for (t in all) m.putIfAbsent(t.path, t) } }
+    val base = remember(all) { all.sortedBy { it.title.lowercase() } }
+    val shown by produceState(base.take(300), base, q) {
+        if (q.isBlank()) value = base.take(300)
+        else { kotlinx.coroutines.delay(200); value = withContext(kotlinx.coroutines.Dispatchers.Default) { SongSearch.search(all, q).take(500) } }
+    }
+    Dialog(onDismissRequest = onClose, properties = DialogProperties(usePlatformDefaultWidth = false)) {
+        Column(
+            Modifier.dlgFrac(0.82f).dlgHFrac(0.94f).clip(RoundedCornerShape(14.dp)).background(C.Dlg).border(1.dp, C.Line, RoundedCornerShape(14.dp)).padding(14.dp, 10.dp),
+            verticalArrangement = Arrangement.spacedBy(3.dp),
+        ) {
+            T("THÊM BÀI VÀO “${playlistName.uppercase()}”", 10, C.Muted, spaced = true, lines = 1)
+            DevField("Tìm bài, nghệ sĩ, album, thể loại", q) { q = it }
+            T(if (q.isBlank()) "Hiện ${shown.size} bài đầu theo tên (trong ${all.size} bài). Gõ để tìm." else "${shown.size} kết quả", 11, C.Muted, lines = 1)
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+                Focusable({ shown.forEach { if (it.path !in already && it.path !in picked) picked.add(it.path) } }) { T("☑ Chọn hết kết quả", 12, C.Gold, Modifier.padding(10.dp, 4.dp)) }
+                Focusable({ picked.clear() }) { T("☐ Bỏ chọn hết", 12, C.Gold, Modifier.padding(10.dp, 4.dp)) }
+                T("Đã chọn ${picked.size} bài", 12, C.Text, Modifier.weight(1f), bold = true)
+            }
+            LazyColumn(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                items(shown, key = { it.path }) { t ->
+                    val has = t.path in already
+                    val on = t.path in picked
+                    Focusable({ if (!has) { if (on) picked.remove(t.path) else picked.add(t.path) } }, Modifier.fillMaxWidth(), RoundedCornerShape(8.dp), selected = on) {
+                        Row(Modifier.padding(10.dp, 3.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            T(if (has) "✓" else if (on) "☑" else "☐", 15, if (has) C.Muted else if (on) C.Gold else C.Muted)
+                            Column(Modifier.weight(1f)) { T(t.title, 13, if (has) C.Muted else C.Text, lines = 1); T("${t.artist} · ${t.album}", 10, C.Muted, lines = 1) }
+                            if (has) T("đã có", 10, C.Muted)
+                        }
+                    }
+                }
+            }
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp, Alignment.CenterHorizontally)) {
+                Focusable({ val ts = picked.mapNotNull { byPath[it] }; if (ts.isNotEmpty()) onAdd(ts); onClose() }) { T(if (picked.isEmpty()) "Đóng" else "＋ Thêm ${picked.size} bài", 13, C.Gold, Modifier.padding(16.dp, 5.dp), bold = true) }
+                if (picked.isNotEmpty()) Focusable(onClose) { T("Huỷ", 13, C.Muted, Modifier.padding(16.dp, 5.dp)) }
+            }
         }
     }
 }

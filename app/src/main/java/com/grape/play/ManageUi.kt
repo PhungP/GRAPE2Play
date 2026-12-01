@@ -4,6 +4,8 @@ import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -92,6 +94,7 @@ private fun PlaylistPickDialog(ts: List<Track>) {
     val first = remember(ts) { FocusRequester() }
     LaunchedEffect(ts) { delay(150); runCatching { first.requestFocus() } }
     var name by remember(ts) { mutableStateOf("") }
+    var msg by remember(ts) { mutableStateOf("") }
     val lists = UserPlaylists.list
     fun close() { TrackMenu.pickPlaylist.value = null }
     Frame(onDismiss = ::close) {
@@ -100,8 +103,15 @@ private fun PlaylistPickDialog(ts: List<Track>) {
         lists.forEachIndexed { i, p ->
             MenuItem("${p.name}  ·  ${p.paths.size} bài", if (i == 0) first else null) { UserPlaylists.addTracks(p, ts); close() }
         }
-        DevField("Playlist mới — tên", name, startOpen = lists.isEmpty()) { name = it }
-        MenuItem("＋  Tạo playlist “${PlaylistOps.cleanName(name)}” và thêm ${if (ts.size == 1) "bài" else "${ts.size} bài"}", if (lists.isEmpty()) first else null, C.Gold) { UserPlaylists.create(name, ts); close() }
+        fun createNew() {
+            val n = name.trim()
+            if (n.isEmpty()) msg = "Hãy nhập tên playlist mới."
+            else if (PlaylistOps.nameTaken(lists.map { it.name }, n, null)) msg = "Đã có playlist tên “$n” — hãy chọn nó ở trên hoặc đặt tên khác."
+            else { UserPlaylists.create(n, ts); close() }
+        }
+        DevField("Playlist mới — tên", name, startOpen = lists.isEmpty(), onDone = { createNew() }) { name = it; msg = "" }
+        if (msg.isNotEmpty()) T(msg, 14, C.Gold, lines = 3)
+        MenuItem("＋  Tạo playlist “${name.trim()}” và thêm ${if (ts.size == 1) "bài" else "${ts.size} bài"}", if (lists.isEmpty()) first else null, C.Gold) { createNew() }
         MenuItem("Đóng", color = C.Muted) { close() }
     }
 }
@@ -155,15 +165,28 @@ fun HistoryView(all: List<Track>, cur: Track?, spacing: Dp, onNav: (Screen) -> U
 // ------------------------------------------------------------------ Playlist
 @OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
 @Composable
-fun PlaylistsView(all: List<Track>, cur: Track?, spacing: Dp, onNav: (Screen) -> Unit, filter: PlaylistFilter.Q = PlaylistFilter.Q.NONE) {
+fun PlaylistsView(all: List<Track>, cur: Track?, spacing: Dp, onNav: (Screen) -> Unit, filter: PlaylistFilter.Q = PlaylistFilter.Q.NONE, smart: Boolean = false) {
     val pls = UserPlaylists.list
     var selAt by remember { mutableStateOf<Long?>(null) }
+    var smartId by remember { mutableStateOf<String?>(null) }
+    var msg by remember { mutableStateOf("") }
+    var picking by remember { mutableStateOf(false) }
     val sel = selAt?.let { a -> pls.firstOrNull { it.at == a } }
-    BackHandler(enabled = sel != null) { selAt = null }
+    BackHandler(enabled = sel != null || smartId != null) { if (smartId != null) smartId = null else selAt = null }
     val byPath = remember(all) { HashMap<String, Track>(all.size * 2).also { m -> for (t in all) m.putIfAbsent(t.path, t) } }
     fun matches(t: Track) = PlaylistFilter.trackMatches(filter, t.genre, t.artist, t.ext, t.bits, t.sr)
-    if (sel == null) {
+    if (smartId != null) {
+        SmartListView(smartId!!, all, cur, spacing, onNav) { smartId = null }
+    } else if (sel == null) {
         var name by remember { mutableStateOf("") }
+        // Tạo playlist: kiểm tên (không rỗng, không trùng), lưu, rồi mở ngay playlist mới để thêm bài. Enter/"Xong" trên bàn phím cũng tạo.
+        fun create() {
+            val n = name.trim()
+            if (n.isEmpty()) { msg = "Hãy nhập tên playlist rồi bấm “Tạo playlist”."; return }
+            if (PlaylistOps.nameTaken(pls.map { it.name }, n, null)) { msg = "Đã có playlist tên “$n”. Hãy đặt tên khác."; return }
+            val p = UserPlaylists.create(n)
+            name = ""; msg = "✓ Đã tạo “${p.name}”. Bấm “＋ Thêm bài từ thư viện” để chọn bài."; selAt = p.at
+        }
         // Với mỗi playlist: số bài DSD / Hi-res / khớp bộ lọc (tính ở một lượt; bài không còn trong thư viện bỏ qua).
         class Info(val p: UserPlaylists.P, val dsd: Int, val hires: Int, val match: Int, val show: Boolean)
         val infos = remember(pls.toList(), byPath, filter) {
@@ -175,15 +198,27 @@ fun PlaylistsView(all: List<Track>, cur: Track?, spacing: Dp, onNav: (Screen) ->
         }
         val shownInfos = infos.filter { it.show }
         Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            DevField("Tạo playlist mới — tên", name) { name = it }
-            Focusable({ UserPlaylists.create(name); name = "" }) { T("＋ Tạo playlist rỗng", 16, C.Gold, Modifier.padding(14.dp, 8.dp), bold = true) }
-            if (pls.isEmpty()) T("Chưa có playlist. Tạo ở đây, hoặc giữ nút OK trên một bài → “Thêm vào playlist…”.", 15, C.Muted, lines = 3)
+            if (smart) {
+                T("DANH SÁCH THÔNG MINH", 13, C.Muted, spaced = true)
+                FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                    SMART_LISTS.forEach { (id, title, _) ->
+                        Focusable({ smartId = id }, shape = RoundedCornerShape(12.dp)) { T(title, 17, C.Gold, Modifier.padding(16.dp, 9.dp), bold = true) }
+                    }
+                }
+                T("Tính từ các nguồn đang hiện trong Thư viện; bấm vào để xem bài, phát, xáo trộn hay thêm vào hàng đợi/playlist.", 13, C.Muted, lines = 2)
+                Spacer(Modifier.height(4.dp))
+                T("PLAYLIST CỦA BẠN", 13, C.Muted, spaced = true)
+            }
+            DevField("Tạo playlist mới — tên", name, onDone = { create() }) { name = it; msg = "" }
+            Focusable({ create() }) { T("＋ Tạo playlist", 16, C.Gold, Modifier.padding(14.dp, 8.dp), bold = true) }
+            if (msg.isNotEmpty()) T(msg, 15, C.Gold, lines = 3)
+            if (pls.isEmpty()) T("Chưa có playlist. Đặt tên rồi bấm “Tạo playlist”, hoặc giữ nút OK trên một bài → “Thêm vào playlist…”.", 15, C.Muted, lines = 3)
             if (!filter.isEmpty() && pls.isNotEmpty()) T("Đang lọc: hiện ${shownInfos.size}/${pls.size} playlist có bài khớp.", 14, C.Muted, lines = 2)
             if (!filter.isEmpty() && shownInfos.isEmpty() && pls.isNotEmpty()) T("Không có playlist nào có bài khớp bộ lọc này.", 16, C.Muted, lines = 2)
             LazyColumn(verticalArrangement = Arrangement.spacedBy(spacing)) {
                 itemsIndexed(shownInfos) { _, f ->
                     val p = f.p
-                    Focusable({ selAt = p.at }, Modifier.fillMaxWidth()) {
+                    Focusable({ selAt = p.at; msg = "" }, Modifier.fillMaxWidth()) {
                         Row(Modifier.padding(14.dp, 10.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                             Column(Modifier.weight(1f)) {
                                 T(p.name, 20, lines = 1)
@@ -203,11 +238,18 @@ fun PlaylistsView(all: List<Track>, cur: Track?, spacing: Dp, onNav: (Screen) ->
         val allRows = remember(sel, byPath) { sel.paths.mapIndexedNotNull { i, p -> byPath[p]?.let { i to it } } }
         val rows = remember(allRows, filter) { if (filter.isEmpty()) allRows else allRows.filter { matches(it.second) } }
         val missing = sel.paths.size - allRows.size
+        fun doRename() {
+            val n = newName.trim()
+            if (n.isEmpty()) { msg = "Tên không được để trống."; return }
+            if (PlaylistOps.nameTaken(pls.map { it.name }, n, sel.name)) { msg = "Đã có playlist tên “$n”. Hãy đặt tên khác."; return }
+            UserPlaylists.rename(sel, n); rename = false; msg = "✓ Đã đổi tên."
+        }
         Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
             T(sel.name, 24, serif = true, lines = 1)
             T("${sel.paths.size} bài" + (if (missing > 0) " · $missing bài hiện không có trong thư viện (được giữ lại)" else "") + (if (!filter.isEmpty()) " · đang lọc: ${rows.size} bài khớp" else ""), 14, C.Muted, lines = 2)
             FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                Focusable({ selAt = null }) { T("◀ Danh sách", 15, C.Gold, Modifier.padding(12.dp, 6.dp)) }
+                Focusable({ selAt = null; msg = "" }) { T("◀ Danh sách", 15, C.Gold, Modifier.padding(12.dp, 6.dp)) }
+                Focusable({ picking = true }) { T("＋ Thêm bài từ thư viện", 15, C.Gold, Modifier.padding(12.dp, 6.dp), bold = true) }
                 if (rows.isNotEmpty()) {
                     Focusable({ Playback.play(rows.map { it.second }, 0, false); onNav(Screen.NOW) }) { T("▶ Phát", 15, C.Gold, Modifier.padding(12.dp, 6.dp)) }
                     Focusable({ Playback.playMixed(rows.map { it.second }); onNav(Screen.NOW) }) { T("⤮ Trộn", 15, C.Gold, Modifier.padding(12.dp, 6.dp)) }
@@ -218,15 +260,74 @@ fun PlaylistsView(all: List<Track>, cur: Track?, spacing: Dp, onNav: (Screen) ->
                     T(if (confirmDel) "Bấm lần nữa để xoá" else "Xoá playlist", 15, C.Gold, Modifier.padding(12.dp, 6.dp))
                 }
             }
+            if (msg.isNotEmpty()) T(msg, 15, C.Gold, lines = 3)
             if (rename) {
-                DevField("Tên playlist", newName, startOpen = true) { newName = it }
-                Focusable({ UserPlaylists.rename(sel, newName); rename = false }) { T("Lưu tên", 15, C.Gold, Modifier.padding(14.dp, 6.dp), bold = true) }
+                DevField("Tên playlist", newName, startOpen = true, onDone = { doRename() }) { newName = it }
+                Focusable({ doRename() }) { T("Lưu tên", 15, C.Gold, Modifier.padding(14.dp, 6.dp), bold = true) }
             }
-            if (rows.isEmpty()) T("Playlist đang trống. Giữ nút OK trên một bài → “Thêm vào playlist…”.", 15, C.Muted, lines = 3)
+            if (rows.isEmpty()) T("Playlist đang trống. Bấm “＋ Thêm bài từ thư viện”, hoặc giữ nút OK trên một bài → “Thêm vào playlist…”.", 15, C.Muted, lines = 3)
             LazyColumn(verticalArrangement = Arrangement.spacedBy(spacing)) {
                 itemsIndexed(rows) { n, (pi, t) ->
                     TrackRow(n, t, t.path == cur?.path, menu = TrackMenu.Ctx.InPlaylist(sel.at, pi)) { Playback.play(rows.map { it.second }, n, false); onNav(Screen.NOW) }
                 }
+            }
+        }
+        if (picking) TrackPickerDialog(all, sel.paths.toSet(), sel.name, { list -> UserPlaylists.addTracks(sel, list); msg = "✓ Đã thêm ${list.size} bài vào “${sel.name}”." }) { picking = false }
+    }
+}
+
+/** (mã, tên, mô tả) của các danh sách thông minh, đúng thứ tự hiển thị. */
+val SMART_LISTS = listOf(
+    Triple(SmartLists.ADDED, "Mới thêm", "100 bài mới nhất theo ngày sửa file (nguồn từ xa không có ngày nên không xếp được)"),
+    Triple(SmartLists.TOP, "Nghe nhiều", "100 bài nghe nhiều nhất, theo số lần nghe"),
+    Triple(SmartLists.UNPLAYED, "Chưa nghe bao giờ", "Mọi bài chưa phát lần nào"),
+    Triple(SmartLists.HIRES, "Hi-res", "Từ 24-bit trở lên, trên 48 kHz, hoặc DSD"),
+    Triple(SmartLists.DSD, "DSD", "File DSF và DFF"),
+    Triple(SmartLists.RANDOM, "Ngẫu nhiên", "50 bài ngẫu nhiên, đổi mỗi lần mở (hoặc bấm “Bốc lại”)"),
+)
+
+/** Một danh sách thông minh: tính tại chỗ từ các nguồn đang hiện, có Phát tất cả / Xáo trộn / ＋ Hàng đợi / ＋ Danh sách như danh sách thường. */
+@OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
+@Composable
+fun SmartListView(id: String, all: List<Track>, cur: Track?, spacing: Dp, onNav: (Screen) -> Unit, onBack: () -> Unit) {
+    val info = SMART_LISTS.first { it.first == id }
+    var seed by remember(id) { mutableStateOf(System.nanoTime()) }
+    val rev by UsageStats.rev
+    // Số lần nghe đọc ở luồng chính (bản đồ của UsageStats không an toàn đa luồng); việc lọc/sắp xếp chạy nền.
+    val plays = remember(all, rev / 4, id) { IntArray(all.size) { UsageStats.plays(all[it].path) } }
+    val list by produceState<List<Track>?>(null, all, id, seed, plays) {
+        value = null
+        value = withContext(Dispatchers.Default) {
+            val arr = Array(all.size) { i -> val t = all[i]; SmartLists.T(t.artist, t.album, t.no, t.path, t.ext, t.bits, t.sr, t.mtime, plays[i]) }
+            SmartLists.compute(id, arr, seed).map { all[it] }
+        }
+    }
+    val l = list
+    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        T(info.second, 24, serif = true, lines = 1)
+        T(info.third + (if (l != null) " · ${l.size} bài" else ""), 14, C.Muted, lines = 2)
+        FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+            Focusable({ onBack() }) { T("◀ Danh sách", 15, C.Gold, Modifier.padding(12.dp, 6.dp)) }
+            if (!l.isNullOrEmpty()) {
+                Focusable({ Playback.play(l, 0, false); onNav(Screen.NOW) }) { T("▶ Phát tất cả", 15, C.Gold, Modifier.padding(12.dp, 6.dp)) }
+                Focusable({ Playback.playShuffled(l); onNav(Screen.NOW) }) { T("⤮ Xáo trộn", 15, C.Gold, Modifier.padding(12.dp, 6.dp)) }
+                Focusable({ if (Playback.queue.value.isEmpty()) Playback.play(l, 0, false) else Playback.append(l) }) { T("＋ Hàng đợi", 15, C.Gold, Modifier.padding(12.dp, 6.dp)) }
+                Focusable({ TrackMenu.pickPlaylist.value = l }) { T("＋ Danh sách", 15, C.Gold, Modifier.padding(12.dp, 6.dp)) }
+            }
+            if (id == SmartLists.RANDOM) Focusable({ seed = System.nanoTime() }) { T("🎲 Bốc lại", 15, C.Gold, Modifier.padding(12.dp, 6.dp)) }
+        }
+        when {
+            l == null -> T("Đang tính…", 15, C.Muted)
+            l.isEmpty() -> T(when (id) {
+                SmartLists.ADDED -> "Chưa có bài nào có ngày sửa file (nguồn từ xa như NAS/đám mây không có ngày)."
+                SmartLists.TOP -> "Chưa có bài nào đã nghe. Nghe vài bài rồi quay lại."
+                SmartLists.UNPLAYED -> "Bạn đã nghe hết mọi bài trong các nguồn đang hiện."
+                SmartLists.DSD -> "Không có file DSD (DSF/DFF) trong các nguồn đang hiện."
+                SmartLists.HIRES -> "Không có bài Hi-res trong các nguồn đang hiện."
+                else -> "Chưa có bài nào."
+            }, 16, C.Muted, lines = 2)
+            else -> LazyColumn(verticalArrangement = Arrangement.spacedBy(spacing)) {
+                itemsIndexed(l) { n, t -> TrackRow(n, t, t.path == cur?.path) { Playback.play(l, n, false); onNav(Screen.NOW) } }
             }
         }
     }

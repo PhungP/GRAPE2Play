@@ -31,4 +31,12 @@ public final class PlaylistOps {
         for (String p : cur) { String q = m.containsKey(p) ? m.get(p) : p; if (seen.add(q)) out.add(q); }
         return out;
     }
+
+    /** Tên đã được dùng bởi một playlist khác (so sánh không phân biệt hoa thường, bỏ khoảng trắng đầu/cuối). [except] = tên đang đổi (bỏ qua chính nó), có thể null. */
+    public static boolean nameTaken(java.util.List<String> existing, String candidate, String except) {
+        String c = candidate == null ? "" : candidate.trim().toLowerCase(java.util.Locale.ROOT);
+        String e = except == null ? null : except.trim().toLowerCase(java.util.Locale.ROOT);
+        for (String n : existing) { if (n == null) continue; String x = n.trim().toLowerCase(java.util.Locale.ROOT); if (x.equals(c) && !(e != null && x.equals(e))) return true; }
+        return false;
+    }
 }

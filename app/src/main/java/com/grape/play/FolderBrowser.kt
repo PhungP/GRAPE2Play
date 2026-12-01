@@ -221,8 +221,11 @@ fun FolderBrowser(all: List<Track>, onNav: (Screen) -> Unit, onScope: ((List<Tra
             verticalArrangement = Arrangement.spacedBy(if (compact) 10.dp else 18.dp),
         ) {
             items(dirs, key = { "d:" + it.name }) { d -> FolderTile(d.name, d.count, d.first()) { crumbs = crumbs + d.name } }
-            itemsIndexed(direct, span = { _, _ -> GridItemSpan(maxLineSpan) }) { i, t ->
+            // TV, kiểu Lưới: bài hát cũng là ô có ảnh bìa (như thư mục); điện thoại giữ dòng ngang.
+            if (compact) itemsIndexed(direct, span = { _, _ -> GridItemSpan(maxLineSpan) }) { i, t ->
                 TrackRow(i, t, t.path == cur?.path) { Playback.play(direct, i, false); onNav(Screen.NOW) }
+            } else itemsIndexed(direct) { i, t ->
+                TrackTile(t, t.path == cur?.path) { Playback.play(direct, i, false); onNav(Screen.NOW) }
             }
         }
     }

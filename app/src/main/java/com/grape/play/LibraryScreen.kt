@@ -137,6 +137,18 @@ fun LibraryScreen(hasPerm: Boolean, askPerm: () -> Unit, onNav: (Screen) -> Unit
     }
 }
 
+/** Một bài hát dạng ô có ảnh bìa (Thư mục, kiểu Lưới). Giữ nút OK để mở menu bài hát như ở danh sách. */
+@Composable
+fun TrackTile(t: Track, current: Boolean, onClick: () -> Unit) {
+    Focusable(onClick, Modifier.fillMaxWidth(), RoundedCornerShape(12.dp), selected = current, onLong = { TrackMenu.open(t, TrackMenu.Ctx.Library) }) {
+        Column(Modifier.padding(8.dp)) {
+            Box(Modifier.fillMaxWidth().aspectRatio(1f)) { CoverImage(t, Modifier.fillMaxSize(), 8) }
+            Spacer(Modifier.height(8.dp))
+            T(t.title, 17, bold = true, lines = 2); T(t.artist, 13, C.Muted, lines = 1)
+        }
+    }
+}
+
 /** Một nhóm (album / nghệ sĩ / thể loại) dạng dòng, dùng cho kiểu xem "Danh sách". */
 @Composable
 fun GroupRow(g: Group, onClick: () -> Unit) {
@@ -182,10 +194,7 @@ private fun Detail(g: Group, onNav: (Screen) -> Unit) {
             CoverImage(g.tracks.first(), Modifier.size(180.dp))
             Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
                 T(g.title, 44, serif = true); T(g.subtitle, 20, C.Gold)
-                Row(horizontalArrangement = Arrangement.spacedBy(12.dp), modifier = Modifier.padding(top = 10.dp)) {
-                    Focusable({ Playback.play(g.tracks, 0, false); onNav(Screen.NOW) }) { T("▶ Phát tuần tự", 20, C.Gold, Modifier.padding(18.dp, 10.dp)) }
-                    Focusable({ Playback.playShuffled(g.tracks); onNav(Screen.NOW) }) { T("⤮ Phát ngẫu nhiên", 20, C.Gold, Modifier.padding(18.dp, 10.dp)) }
-                }
+                T("${g.tracks.size} bài · dùng hàng nút phía trên để phát, xáo trộn, thêm vào hàng đợi hoặc danh sách", 14, C.Muted, lines = 2)
             }
         }
         LazyColumn(verticalArrangement = Arrangement.spacedBy(4.dp)) {

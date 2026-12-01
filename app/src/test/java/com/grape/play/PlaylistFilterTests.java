@@ -18,8 +18,8 @@ final class PlaylistFilterTests {
         PlaylistFilter.Q art = new PlaylistFilter.Q("", "Ngọc Lan", false, false);
         check(PlaylistFilter.trackMatches(art, "x", "ngọc lan", "flac", 16, 44100) && !PlaylistFilter.trackMatches(art, "x", "Ngọc Lan & Đón Hồ", "flac", 16, 44100), "PF4. ca sĩ: khớp chính xác tên (không khớp một phần)");
         check(PlaylistFilter.isDsd("dsf") && PlaylistFilter.isDsd("dff") && !PlaylistFilter.isDsd("flac") && !PlaylistFilter.isDsd(""), "PF5. nhận diện DSD theo đuôi dsf/dff");
-        check(!PlaylistFilter.isHiRes(16, 44100, "flac") && !PlaylistFilter.isHiRes(16, 48000, "flac") && PlaylistFilter.isHiRes(24, 44100, "flac") && PlaylistFilter.isHiRes(16, 96000, "wav") && PlaylistFilter.isHiRes(1, 2822400, "dsf") && PlaylistFilter.isHiRes(0, 0, "dff") && !PlaylistFilter.isHiRes(0, 0, "mp3"),
-            "PF6. Hi-res: >16 bit hoặc >48 kHz hoặc DSD; CD 16/44,1 và 16/48 KHÔNG phải; thiếu thông tin (0/0) không phải");
+        check(!PlaylistFilter.isHiRes(16, 44100, "flac") && !PlaylistFilter.isHiRes(16, 48000, "flac") && !PlaylistFilter.isHiRes(20, 48000, "flac") && PlaylistFilter.isHiRes(24, 44100, "flac") && PlaylistFilter.isHiRes(16, 96000, "wav") && PlaylistFilter.isHiRes(1, 2822400, "dsf") && PlaylistFilter.isHiRes(0, 0, "dff") && !PlaylistFilter.isHiRes(0, 0, "mp3"),
+            "PF6. Hi-res: ≥24 bit hoặc >48 kHz hoặc DSD; CD 16/44,1, 16/48 và 20-bit/48 KHÔNG phải; thiếu thông tin (0/0) không phải");
         PlaylistFilter.Q dsd = new PlaylistFilter.Q("", "", true, false), hr = new PlaylistFilter.Q("", "", false, true);
         check(PlaylistFilter.trackMatches(dsd, "", "", "dsf", 1, 2822400) && !PlaylistFilter.trackMatches(dsd, "", "", "flac", 24, 96000) && PlaylistFilter.trackMatches(hr, "", "", "flac", 24, 96000) && PlaylistFilter.trackMatches(hr, "", "", "dsf", 1, 2822400),
             "PF7. bật DSD chỉ nhận DSD; bật Hi-res nhận FLAC 24/96 và DSD");
