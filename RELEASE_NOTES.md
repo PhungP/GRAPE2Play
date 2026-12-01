@@ -1,3 +1,25 @@
+# GRAPE2Play 3.0.8 — Ghi chú phát hành
+
+Thư viện trên TV được sắp lại gọn hơn và có trang Danh sách phát riêng. Ứng dụng dùng cùng applicationId `com.grape.play` và cùng khoá ký với 3.0.7.
+
+## Thư viện (Android TV)
+- **Hộp "Nguồn: … ▾":** tick một hoặc nhiều nguồn muốn hiện (bộ nhớ TV & USB, từng Google Drive, WiiM, NAS…), đổi thứ tự ưu tiên và "Quét lại" ngay trong hộp. Nút "+ Thêm nguồn" đã bỏ khỏi Thư viện (vẫn có ở menu "Nguồn nhạc").
+- **Tab:** Album, Nghệ sĩ, Bài hát, Thư mục, Thể loại, Yêu thích, Lịch sử, Thói quen, Tìm. Các tab Nghệ sĩ album, Năm, Mới thêm không còn trên TV (dữ liệu không bị xoá).
+- **Hàng nút:** Phát tất cả, Xáo trộn, ＋ Hàng đợi, ＋ Danh sách, và nút xem Lưới/Danh sách (được nhớ). Thao tác trên nội dung đang xem (cả thư viện, nhóm, thư mục hiện tại, Yêu thích hoặc Lịch sử). "Trộn & phát" gộp vào "Xáo trộn".
+- **Bỏ nút "Lên một cấp"** trên TV: dùng nút Back của điều khiển để lên một cấp thư mục.
+
+## Danh sách phát (mới)
+- Mục "DS phát" trong menu: tạo, mở, đổi tên, xoá playlist; lọc theo thể loại, ca sĩ, DSD và Hi-res (trên 16-bit hoặc trên 48 kHz, gồm cả DSD). Playlist hiện khi có ít nhất một bài khớp; bên trong playlist chỉ hiện bài khớp.
+
+## Nhận diện nhạc (AudD) trên TV — thử nghiệm
+- Trên TV luôn cho thử nhận diện; app ưu tiên micro ngoài (Bluetooth, USB, có dây) nếu hệ thống báo và hiện danh sách nguồn thu âm. Trên TV Mibox 4 chỉ thấy "Built-In Mic": micro điều khiển rất có thể không dùng được (chỉ dành cho trợ lý giọng nói của hệ thống, vẫn dùng được cho lệnh giọng nói AI trong app). Không thu được tiếng thì app báo rõ và không gửi gì.
+
+## Mức kiểm chứng
+- Các thay đổi này được kiểm bằng test đơn vị (logic lọc playlist, chọn nguồn thu âm) và build; giao diện Thư viện/Danh sách phát được xem trên giả lập (bố cục TV trên máy ảo điện thoại). **Chưa thử trên TV thật**: điều khiển/D-pad, nút Back, tiêu điểm và độ vừa của menu chưa được kiểm. Micro điều khiển cho AudD chưa thử ghi thật.
+- Các hạng mục phần cứng (Android TV và remote, USB DAC, HDMI, optical, Cast, UPnP, gapless, Bit-perfect) vẫn **chưa được kiểm trên thiết bị thật**; không hạng mục nào được coi là Passed.
+- Cài đè từ 3.0.7 được thiết kế để giữ nguyên dữ liệu; điện thoại/máy tính bảng giữ nguyên giao diện cũ.
+
+---
 # GRAPE2Play 3.0.7 — Ghi chú phát hành
 
 Nhập khoá AudD bằng điện thoại ngay trên TV, và ảnh bìa không còn tự tải từ mạng. Ứng dụng dùng cùng applicationId `com.grape.play` và cùng khoá ký với 3.0.6.

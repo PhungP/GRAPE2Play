@@ -1,3 +1,15 @@
+# TEST REPORT — 3.0.8
+
+## 3.0.8 — kết quả (2026-12-01)
+| Loại | Kết quả |
+|---|---|
+| Unit test lõi (`./run_core_tests.sh`) | `passed=10293 failed=0` [UNIT] (thêm PF1–PF11 lọc playlist, MI18–MI24 chọn nguồn thu âm) |
+| Build + JUnit Gradle | `:app:testDebugUnitTest :app:assembleDebug :app:assembleRelease` BUILD SUCCESSFUL |
+| Giả lập [EMU] | Màn Thư viện TV (ép bố cục TV trên máy ảo điện thoại): hộp nguồn tick được, tab, hàng nút, không còn "Lên một cấp"; trang DS phát và bộ lọc DSD hoạt động |
+| **Chưa kiểm tra** | TV thật: D-pad/điều khiển, nút Back, tiêu điểm, độ vừa 9 mục menu 1080p; micro điều khiển ghi thật cho AudD; toàn bộ phần cứng; cài đè bằng khoá release trên thiết bị — xem docs/REAL_DEVICE_TEST_PLAN.md |
+
+---
+
 # TEST REPORT — 3.0.7
 
 ## 3.0.7 — kết quả (2026-11-27)
