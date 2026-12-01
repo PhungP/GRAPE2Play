@@ -172,6 +172,12 @@ fun PlaylistsView(all: List<Track>, cur: Track?, spacing: Dp, onNav: (Screen) ->
     var msg by remember { mutableStateOf("") }
     var picking by remember { mutableStateOf(false) }
     val sel = selAt?.let { a -> pls.firstOrNull { it.at == a } }
+    // Tiêu điểm D-pad: mở playlist/smart list → vào nút đầu của màn mới; quay lại → về đúng mục vừa mở (không rơi về cột menu).
+    var lastAt by remember { mutableStateOf<Long?>(null) }
+    var lastSmart by remember { mutableStateOf<String?>(null) }
+    val listReq = remember { FocusRequester() }
+    val cardReq = remember { FocusRequester() }
+    LaunchedEffect(selAt, smartId) { if (selAt != null) lastAt = selAt; if (smartId != null) lastSmart = smartId; if (selAt == null && smartId == null && (lastAt != null || lastSmart != null)) { delay(150); runCatching { if (lastSmart != null && lastAt == null) cardReq.requestFocus() else listReq.requestFocus() } } }
     BackHandler(enabled = sel != null || smartId != null) { if (smartId != null) smartId = null else selAt = null }
     val byPath = remember(all) { HashMap<String, Track>(all.size * 2).also { m -> for (t in all) m.putIfAbsent(t.path, t) } }
     fun matches(t: Track) = PlaylistFilter.trackMatches(filter, t.genre, t.artist, t.ext, t.bits, t.sr)
@@ -210,7 +216,7 @@ fun PlaylistsView(all: List<Track>, cur: Track?, spacing: Dp, onNav: (Screen) ->
                 T("DANH SÁCH THÔNG MINH · tự động, không chỉnh sửa", 13, C.Muted, spaced = true)
                 FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     SMART_LISTS.forEach { (id, title, desc) ->
-                        Focusable({ smartId = id }, Modifier.width(250.dp), shape = RoundedCornerShape(12.dp)) {
+                        Focusable({ smartId = id; lastAt = null }, Modifier.width(250.dp), shape = RoundedCornerShape(12.dp), requester = if (id == lastSmart) cardReq else null) {
                             Column(Modifier.padding(14.dp, 9.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
                                 T(title, 17, C.Gold, bold = true, lines = 1)
                                 T(desc.substringBefore(";").substringBefore(" (").take(70), 12, C.Muted, lines = 2)
@@ -231,7 +237,7 @@ fun PlaylistsView(all: List<Track>, cur: Track?, spacing: Dp, onNav: (Screen) ->
             LazyColumn(verticalArrangement = Arrangement.spacedBy(spacing)) {
                 itemsIndexed(shownInfos) { _, f ->
                     val p = f.p
-                    Focusable({ selAt = p.at; msg = "" }, Modifier.fillMaxWidth()) {
+                    Focusable({ selAt = p.at; lastSmart = null; msg = "" }, Modifier.fillMaxWidth(), requester = if (p.at == lastAt) listReq else null) {
                         Row(Modifier.padding(14.dp, 10.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                             Column(Modifier.weight(1f)) {
                                 T(p.name, 20, lines = 1)
@@ -249,6 +255,8 @@ fun PlaylistsView(all: List<Track>, cur: Track?, spacing: Dp, onNav: (Screen) ->
         var newName by remember(sel.at) { mutableStateOf(sel.name) }
         var confirmDel by remember(sel.at) { mutableStateOf(false) }
         var confirmClear by remember(sel.at) { mutableStateOf(false) }
+        val firstBtn = remember(sel.at) { FocusRequester() }
+        LaunchedEffect(sel.at) { delay(150); runCatching { firstBtn.requestFocus() } }
         val allRows = remember(sel, byPath) { sel.paths.mapIndexedNotNull { i, p -> byPath[p]?.let { i to it } } }
         val rows = remember(allRows, filter) { if (filter.isEmpty()) allRows else allRows.filter { matches(it.second) } }
         val missing = sel.paths.size - allRows.size
@@ -263,9 +271,9 @@ fun PlaylistsView(all: List<Track>, cur: Track?, spacing: Dp, onNav: (Screen) ->
             T("${sel.paths.size} bài" + (if (missing > 0) " · $missing bài hiện không có trong thư viện (được giữ lại)" else "") + (if (!filter.isEmpty()) " · đang xem ${rows.size}/${sel.paths.size} bài khớp bộ lọc (lọc chỉ để xem, playlist không đổi)" else ""), 14, C.Muted, lines = 2)
             FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                 Focusable({ selAt = null; msg = "" }) { T("◀ Danh sách", 15, C.Gold, Modifier.padding(12.dp, 6.dp)) }
-                Focusable({ picking = true }) { T("＋ Thêm bài từ thư viện", 15, C.Gold, Modifier.padding(12.dp, 6.dp), bold = true) }
+                Focusable({ picking = true }, requester = if (rows.isEmpty()) firstBtn else null) { T("＋ Thêm bài từ thư viện", 15, C.Gold, Modifier.padding(12.dp, 6.dp), bold = true) }
                 if (rows.isNotEmpty()) {
-                    Focusable({ Playback.play(rows.map { it.second }, 0, false); onNav(Screen.NOW) }) { T("▶ Phát", 15, C.Gold, Modifier.padding(12.dp, 6.dp)) }
+                    Focusable({ Playback.play(rows.map { it.second }, 0, false); onNav(Screen.NOW) }, requester = firstBtn) { T("▶ Phát", 15, C.Gold, Modifier.padding(12.dp, 6.dp)) }
                     Focusable({ Playback.playMixed(rows.map { it.second }); onNav(Screen.NOW) }) { T("⤮ Trộn", 15, C.Gold, Modifier.padding(12.dp, 6.dp)) }
                     Focusable({ val q = Playback.queue.value; val ts = rows.map { it.second }; if (q.isEmpty()) Playback.play(ts, 0, false) else Playback.append(ts) }) { T("➕ Vào hàng đợi", 15, C.Gold, Modifier.padding(12.dp, 6.dp)) }
                 }
@@ -322,6 +330,8 @@ fun SmartListView(id: String, all: List<Track>, cur: Track?, spacing: Dp, onNav:
         }
     }
     val l = list
+    val playReq = remember(id) { FocusRequester() }
+    LaunchedEffect(id, l != null) { if (l != null) { delay(150); runCatching { playReq.requestFocus() } } }
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
         T(info.second, 24, serif = true, lines = 1)
         T(info.third + (if (l != null) " · ${l.size} bài" else ""), 14, C.Muted, lines = 2)
@@ -332,7 +342,7 @@ fun SmartListView(id: String, all: List<Track>, cur: Track?, spacing: Dp, onNav:
         FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
             Focusable({ onBack() }) { T("◀ Danh sách", 15, C.Gold, Modifier.padding(12.dp, 6.dp)) }
             if (!l.isNullOrEmpty()) {
-                Focusable({ Playback.play(l, 0, false); onNav(Screen.NOW) }) { T("▶ Phát tất cả", 15, C.Gold, Modifier.padding(12.dp, 6.dp)) }
+                Focusable({ Playback.play(l, 0, false); onNav(Screen.NOW) }, requester = playReq) { T("▶ Phát tất cả", 15, C.Gold, Modifier.padding(12.dp, 6.dp)) }
                 Focusable({ Playback.playShuffled(l); onNav(Screen.NOW) }) { T("⤮ Xáo trộn", 15, C.Gold, Modifier.padding(12.dp, 6.dp)) }
                 Focusable({ if (Playback.queue.value.isEmpty()) Playback.play(l, 0, false) else Playback.append(l) }) { T("＋ Hàng đợi", 15, C.Gold, Modifier.padding(12.dp, 6.dp)) }
                 Focusable({ TrackMenu.pickPlaylist.value = l }) { T("＋ Danh sách", 15, C.Gold, Modifier.padding(12.dp, 6.dp)) }
