@@ -478,6 +478,6 @@ object Library {
         }
         Tab.ALBUMARTIST -> all.groupBy { it.albumArtist.ifEmpty { it.artist } }.map { (k, v) -> Group(k, k, "${v.map { it.album }.distinct().size} album · ${v.size} bài", sorted(v)) }.sortedBy { it.title.lowercase() }
         Tab.YEAR -> all.groupBy { it.year }.map { (y, v) -> Group(y.toString(), if (y > 0) y.toString() else "Không rõ năm", "${v.map { it.album }.distinct().size} album · ${v.size} bài", sorted(v)) }.sortedByDescending { it.key.toInt().let { y -> if (y > 0) y else -1 } }
-        Tab.SONG, Tab.FAV, Tab.HABIT, Tab.RECENT, Tab.HISTORY, Tab.PLAYLIST -> emptyList()
+        Tab.SONG, Tab.FAV, Tab.HABIT, Tab.RECENT, Tab.HISTORY, Tab.PLAYLIST, Tab.SEARCH -> emptyList()
     }.sortedBy { it.title.lowercase() }
 }

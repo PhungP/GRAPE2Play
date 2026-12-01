@@ -24,7 +24,8 @@ import androidx.compose.ui.unit.dp
 fun LibraryScreen(hasPerm: Boolean, askPerm: () -> Unit, onNav: (Screen) -> Unit, onAdd: () -> Unit, onOut: () -> Unit) {
     val rawTracks by Library.tracks.collectAsState()
     val hidden by SourceVisibility.hidden
-    val allTracks = remember(rawTracks, hidden) { if (hidden.isEmpty()) rawTracks else rawTracks.filter { it.src !in hidden } }
+    // Nguồn nào được tick (không nằm trong tập "ẩn") thì hiện trong thư viện; có thể chọn một hoặc nhiều nguồn.
+    val all = remember(rawTracks, hidden) { if (hidden.isEmpty()) rawTracks else rawTracks.filter { it.src !in hidden } }
     val scanning by Library.scanning.collectAsState()
     val status by Library.status.collectAsState()
     val sources by SourceStore.list.collectAsState()
@@ -34,72 +35,96 @@ fun LibraryScreen(hasPerm: Boolean, askPerm: () -> Unit, onNav: (Screen) -> Unit
     val ctx = LocalContext.current.applicationContext
     var tab by LibNav.tab
     var sel by remember { mutableStateOf<Group?>(null) }
-    var srcFilter by LibNav.src
     var live by LibNav.live // duyệt trực tiếp máy chủ DLNA
-    val order by SourceOrder.order
+    var grid by LibNav.grid
+    var folderScope by remember { mutableStateOf<List<Track>?>(null) }
     DisposableEffect(Unit) { onDispose { LibNav.persist() } }
     var showVis by remember { mutableStateOf(false) }
-    LaunchedEffect(hidden) { if (srcFilter != null && srcFilter in hidden) { srcFilter = null; sel = null; live = false } }
-    val srcSource = srcFilter?.let { SourceStore.get(it) }
-    val dlnaLive = live && srcSource?.type == "dlna"
-    val all = remember(allTracks, srcFilter) { if (srcFilter == null) allTracks else allTracks.filter { it.src == srcFilter } }
+    // Tab đã gỡ khỏi Thư viện TV (Nghệ sĩ album, Năm, Mới thêm, Playlist) → về Album.
+    LaunchedEffect(tab) { if (tab !in Tab.tv) { tab = Tab.ALBUM; sel = null } }
+    val baseIds = remember(sources) { listOf("local") + sources.map { it.id } }
+    val visibleIds = baseIds.filter { it !in hidden }
+    val onlySource = visibleIds.singleOrNull()?.let { SourceStore.get(it) }
+    val dlnaLive = live && onlySource?.type == "dlna"
+    LaunchedEffect(onlySource?.id) { if (onlySource?.type != "dlna") live = false }
+    val srcLabel = when {
+        visibleIds.size == baseIds.size -> "Tất cả"
+        visibleIds.isEmpty() -> "Chưa chọn nguồn"
+        visibleIds.size == 1 -> if (visibleIds[0] == "local") "Bộ nhớ TV & USB" else (onlySource?.name ?: "1 nguồn")
+        else -> "${visibleIds.size}/${baseIds.size} nguồn"
+    }
     val groups = remember(all, tab) { Library.groups(tab, all) }
     val cur = queue.getOrNull(idx)
+    val favPaths by Favorites.paths
+    val hist by PlayHistory.entries.collectAsState()
+    // Phạm vi của hàng nút: đang xem một nhóm → nhóm đó; Thư mục → thư mục hiện tại; Yêu thích/Lịch sử → danh sách đó; còn lại → toàn bộ nguồn đang tick.
+    val scope: List<Track> = when {
+        sel != null -> sel!!.tracks
+        tab == Tab.FOLDER -> folderScope ?: all
+        tab == Tab.FAV -> remember(all, favPaths) { Favorites.tracks(all) }
+        tab == Tab.HISTORY -> remember(all, hist) { PlayHistory.resolve(all).map { it.first } }
+        tab == Tab.HABIT || tab == Tab.SEARCH -> emptyList()
+        else -> all
+    }
+    val groupTab = tab == Tab.ALBUM || tab == Tab.ARTIST || tab == Tab.GENRE || tab == Tab.FOLDER
 
     BackHandler { if (sel != null) sel = null else if (live) live = false else onNav(Screen.NOW) }
 
     Row(Modifier.fillMaxSize().pageBg()) {
         Rail(Screen.LIB, onNav, onAdd, onOut)
         Column(Modifier.weight(1f).fillMaxHeight().padding(horizontal = 40.dp, vertical = 28.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
-            // ---- đầu trang: tên app + lọc theo nguồn (mỗi tài khoản đám mây là một nguồn)
+            // ---- đầu trang: một hộp chọn nguồn (tick một hoặc nhiều nguồn); thêm nguồn ở menu "Nguồn nhạc"
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                LazyRow(Modifier.weight(1f), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
-                    item { Chip("Tất cả", srcFilter == null) { LibNav.pickSource(null); sel = null } }
-                    items(SourceOrder.chips(sources, hidden).also { order.size }, key = { it.first }) { (id, label) -> Chip(label, srcFilter == id) { LibNav.pickSource(id); sel = null } }
-                    item { Focusable({ showVis = true }) { T("⚙ Nguồn hiển thị", 16, C.Gold, Modifier.padding(12.dp, 7.dp)) } }
-                    item { Focusable(onAdd) { T("+ Thêm nguồn", 16, C.Gold, Modifier.padding(12.dp, 7.dp)) } }
-                }
+                Focusable({ showVis = true }, shape = RoundedCornerShape(20.dp)) { T("Nguồn: $srcLabel  ▾", 17, C.Gold, Modifier.padding(16.dp, 8.dp), bold = true) }
                 if (scanning) Focusable({ Library.cancelScan() }) { T("Dừng quét", 16, C.Gold, Modifier.padding(12.dp, 7.dp)) }
+                T(if (status.isNotEmpty()) "${all.size} bài · $status" else "${all.size} bài", 15, C.Muted, Modifier.weight(1f).widthIn(max = 760.dp), lines = 2)
             }
-            // ---- tab + thống kê
-            Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
-                LazyRow(Modifier.weight(1f), horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
-                    items(Tab.values().toList()) { tb ->
-                        Focusable({ tab = tb; sel = null }, selected = tb == tab) { T(tb.label, 22, if (tb == tab) C.Gold else C.Muted, Modifier.padding(14.dp, 8.dp), serif = true, bold = tb == tab) }
-                    }
-                    if (srcSource?.type == "dlna") item { Focusable({ live = !live }, selected = live) { T(if (live) "Xem thư viện đã quét" else "📂 Duyệt thiết bị", 16, C.Gold, Modifier.padding(12.dp, 7.dp)) } }
-                    item { Focusable({ Overlay.aiStart = "menu"; Overlay.ai.value = true }) { T("✨ AI", 15, C.Gold, Modifier.padding(12.dp, 7.dp), bold = true) } }
+            // ---- tab
+            LazyRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
+                items(Tab.tv) { tb ->
+                    Focusable({ tab = tb; sel = null }, selected = tb == tab) { T(tb.label, 22, if (tb == tab) C.Gold else C.Muted, Modifier.padding(14.dp, 8.dp), serif = true, bold = tb == tab) }
                 }
-                if (all.isNotEmpty() && !tab.custom) {
-                    Focusable({ Playback.playMixed(all); onNav(Screen.NOW) }) { T("⤮ Trộn & phát", 15, C.Gold, Modifier.padding(12.dp, 6.dp)) }
-                    if (!scanning) Focusable({ Library.rescanAllAsync(ctx) }) { T("⟳ Quét lại", 15, C.Gold, Modifier.padding(12.dp, 6.dp)) }
-                    Focusable({ Playback.playShuffled(all); onNav(Screen.NOW) }) { T("🎲 Ngẫu nhiên", 15, C.Gold, Modifier.padding(12.dp, 6.dp)) }
+                if (onlySource?.type == "dlna") item { Focusable({ live = !live }, selected = live) { T(if (live) "Xem thư viện đã quét" else "📂 Duyệt thiết bị", 16, C.Gold, Modifier.padding(12.dp, 7.dp)) } }
+                item { Focusable({ Overlay.aiStart = "menu"; Overlay.ai.value = true }) { T("✨ AI", 15, C.Gold, Modifier.padding(12.dp, 7.dp), bold = true) } }
+            }
+            // ---- hàng nút: phát tất cả, xáo trộn, thêm vào hàng đợi / danh sách, kiểu xem
+            if (!dlnaLive && (scope.isNotEmpty() || groupTab)) Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+                if (scope.isNotEmpty()) {
+                    Focusable({ Playback.play(scope, 0, false); onNav(Screen.NOW) }) { T("▶ Phát tất cả", 16, C.Gold, Modifier.padding(12.dp, 6.dp)) }
+                    Focusable({ Playback.playShuffled(scope); onNav(Screen.NOW) }) { T("⤮ Xáo trộn", 16, C.Gold, Modifier.padding(12.dp, 6.dp)) }
+                    Focusable({ if (queue.isEmpty()) Playback.play(scope, 0, false) else Playback.append(scope) }) { T("＋ Hàng đợi", 16, C.Gold, Modifier.padding(12.dp, 6.dp)) }
+                    Focusable({ TrackMenu.pickPlaylist.value = scope }) { T("＋ Danh sách", 16, C.Gold, Modifier.padding(12.dp, 6.dp)) }
+                    T("${scope.size} bài", 14, C.Muted)
                 }
-                T(if (status.isNotEmpty()) "${all.size} bài · $status" else "${all.size} bài", 15, C.Muted, Modifier.widthIn(max = 620.dp), lines = 2)
+                Spacer(Modifier.weight(1f))
+                if (groupTab && sel == null) Focusable({ grid = !grid }) { T(if (grid) "▦ Lưới  |  ☰ Danh sách" else "☰ Danh sách  |  ▦ Lưới", 16, C.Gold, Modifier.padding(12.dp, 6.dp)) }
             }
             Box(Modifier.weight(1f).fillMaxWidth()) {
                 when {
-                    dlnaLive -> DlnaBrowser(srcSource!!, onNav)
-                    !hasPerm && allTracks.isEmpty() -> Column(verticalArrangement = Arrangement.spacedBy(16.dp)) {
+                    dlnaLive -> DlnaBrowser(onlySource!!, onNav)
+                    !hasPerm && rawTracks.isEmpty() -> Column(verticalArrangement = Arrangement.spacedBy(16.dp)) {
                         T("GRAPEPlay cần quyền đọc bộ nhớ để tìm nhạc trên TV/USB.", 26)
                         Focusable(askPerm, Modifier.width(300.dp)) { T("Cấp quyền", 22, C.Gold, Modifier.padding(18.dp, 12.dp)) }
-                        T("Hoặc bấm “+ Thêm nguồn” để dùng nhạc từ NAS.", 18, C.Muted)
+                        T("Hoặc thêm nguồn NAS ở menu “Nguồn nhạc”.", 18, C.Muted)
                     }
-                    tab == Tab.FAV -> FavoritesView(allTracks, cur, onNav)
-                    tab == Tab.HABIT -> HabitView(allTracks, onNav)
-                    tab == Tab.PLAYLIST -> PlaylistsView(allTracks, cur, 4.dp, onNav)
-                    tab == Tab.HISTORY -> HistoryView(allTracks, cur, 4.dp, onNav)
-                    tab == Tab.RECENT -> RecentView(allTracks, cur, 4.dp, onNav)
-                    all.isEmpty() -> T(if (scanning) "Đang quét nhạc…" else "Không tìm thấy nhạc. Cắm USB rồi bấm “Quét lại”, hoặc thêm nguồn NAS.", 24, C.Muted)
-                    tab == Tab.FOLDER -> FolderBrowser(all, onNav)
+                    tab == Tab.FAV -> FavoritesView(all, cur, onNav)
+                    tab == Tab.HABIT -> HabitView(all, onNav)
+                    tab == Tab.HISTORY -> HistoryView(all, cur, 4.dp, onNav)
+                    tab == Tab.SEARCH -> SearchView(all, cur, 4.dp, onNav)
+                    visibleIds.isEmpty() -> T("Chưa chọn nguồn nào. Bấm “Nguồn” ở đầu trang để tick nguồn muốn hiện.", 24, C.Muted, lines = 2)
+                    all.isEmpty() -> T(if (scanning) "Đang quét nhạc…" else "Không tìm thấy nhạc trong các nguồn đã chọn. Cắm USB rồi quét lại (trong hộp “Nguồn”), hoặc thêm nguồn ở menu “Nguồn nhạc”.", 24, C.Muted, lines = 3)
+                    tab == Tab.FOLDER -> FolderBrowser(all, onNav, onScope = { folderScope = it }, grid = grid)
                     sel != null -> Detail(sel!!, onNav)
                     tab == Tab.SONG -> SongList(all, cur, 4.dp, onNav)
-                    else -> LazyVerticalGrid(GridCells.Fixed(6), horizontalArrangement = Arrangement.spacedBy(18.dp), verticalArrangement = Arrangement.spacedBy(18.dp)) {
+                    grid -> LazyVerticalGrid(GridCells.Fixed(6), horizontalArrangement = Arrangement.spacedBy(18.dp), verticalArrangement = Arrangement.spacedBy(18.dp)) {
                         items(groups, key = { it.key }) { g -> AlbumTile(g) { sel = g } }
+                    }
+                    else -> LazyColumn(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                        items(groups, key = { it.key }) { g -> GroupRow(g) { sel = g } }
                     }
                 }
             }
-            if (showVis) SourceVisibilityDialog(sources) { showVis = false }
+            if (showVis) SourcePickerDialog(sources, scanning, { Library.rescanAllAsync(ctx) }) { showVis = false }
             if (cur != null) Focusable({ onNav(Screen.NOW) }, Modifier.fillMaxWidth(), RoundedCornerShape(12.dp)) {
                 Row(Modifier.background(C.Panel).padding(14.dp, 10.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(20.dp)) {
                     CoverImage(cur, Modifier.size(56.dp), 4)
@@ -108,6 +133,19 @@ fun LibraryScreen(hasPerm: Boolean, askPerm: () -> Unit, onNav: (Screen) -> Unit
                     T("Mở màn hình Đang phát ▸", 16, C.Gold)
                 }
             }
+        }
+    }
+}
+
+/** Một nhóm (album / nghệ sĩ / thể loại) dạng dòng, dùng cho kiểu xem "Danh sách". */
+@Composable
+fun GroupRow(g: Group, onClick: () -> Unit) {
+    val first = g.tracks.first()
+    Focusable(onClick, Modifier.fillMaxWidth(), RoundedCornerShape(10.dp)) {
+        Row(Modifier.padding(10.dp, 6.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(14.dp)) {
+            CoverImage(first, Modifier.size(44.dp), 4)
+            Column(Modifier.weight(1f)) { T(g.title, 19, bold = true, lines = 1); T(g.subtitle, 14, C.Muted, lines = 1) }
+            T(formatBadge(first), 13, C.Gold, bold = true)
         }
     }
 }

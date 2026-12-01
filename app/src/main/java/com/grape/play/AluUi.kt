@@ -175,6 +175,7 @@ internal fun AluRail(cur: Screen, onNav: (Screen) -> Unit, remoteActive: Boolean
             Column(Modifier.weight(1f).fillMaxWidth(), verticalArrangement = Arrangement.SpaceEvenly) {
                 AluMenuItem(Icons.Outlined.MusicNote, "Đang phát", cur == Screen.NOW) { onNav(Screen.NOW) }
                 AluMenuItem(Icons.Outlined.GridView, "Thư viện", cur == Screen.LIB) { onNav(Screen.LIB) }
+                AluMenuItem(Icons.Outlined.PlaylistPlay, "Danh sách phát", cur == Screen.PLAYLISTS) { onNav(Screen.PLAYLISTS) }
                 AluMenuItem(Icons.Outlined.CloudQueue, "Nguồn nhạc", cur == Screen.SOURCES) { onNav(Screen.SOURCES) }
                 AluMenuItem(Icons.Outlined.Cast, "Đầu ra", cur == Screen.OUTPUT, highlight = remoteActive) { onNav(Screen.OUTPUT) }
                 AluMenuItem(Icons.Outlined.Equalizer, "Phổ tần", false) { Overlay.spectrum.value = true }

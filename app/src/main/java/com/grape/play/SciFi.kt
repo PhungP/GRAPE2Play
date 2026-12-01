@@ -421,6 +421,7 @@ internal fun SciFiNow(onNav: (Screen) -> Unit, onOut: () -> Unit) {
                     S("// NAVIGATION", 11, C.Gold, Modifier.padding(bottom = 6.dp), spaced = true)
                     SfMenuItem("Đang phát", true) { onNav(Screen.NOW) }
                     SfMenuItem("Thư viện", false) { onNav(Screen.LIB) }
+                    SfMenuItem("Danh sách phát", false) { onNav(Screen.PLAYLISTS) }
                     SfMenuItem("Nguồn nhạc", false) { onNav(Screen.SOURCES) }
                     SfMenuItem("Đầu ra", false, remote != null) { onNav(Screen.OUTPUT) }
                     SfMenuItem("Phổ tần", false) { Overlay.spectrum.value = true }

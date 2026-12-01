@@ -26,13 +26,19 @@ data class AudioInfo(val sampleRate: Int, val bits: Int, val channels: Int, val 
 data class Group(val key: String, val title: String, val subtitle: String, val tracks: List<Track>)
 enum class Tab(val label: String) {
     FOLDER("Thư mục"), ALBUM("Album"), ARTIST("Nghệ sĩ"), ALBUMARTIST("Nghệ sĩ album"), YEAR("Năm"), GENRE("Thể loại"), SONG("Bài hát"),
-    RECENT("Mới thêm"), HISTORY("Lịch sử"), PLAYLIST("Playlist"), FAV("Yêu thích"), HABIT("Thói quen");
+    RECENT("Mới thêm"), HISTORY("Lịch sử"), PLAYLIST("Playlist"), FAV("Yêu thích"), HABIT("Thói quen"), SEARCH("Tìm");
     /** Tab hiển thị danh sách/khung riêng (không phải lưới nhóm album) — không dùng nút "Trộn & phát tất cả". */
-    val custom: Boolean get() = this == FAV || this == HABIT || this == PLAYLIST || this == HISTORY || this == RECENT
+    val custom: Boolean get() = this == FAV || this == HABIT || this == PLAYLIST || this == HISTORY || this == RECENT || this == SEARCH
+    companion object {
+        /** Các tab của Thư viện trên TV, đúng thứ tự hiển thị. Playlist có trang riêng trong menu. */
+        val tv: List<Tab> = listOf(ALBUM, ARTIST, SONG, FOLDER, GENRE, FAV, HISTORY, HABIT, SEARCH)
+        /** Điện thoại/máy tính bảng: giữ nguyên danh sách cũ (không có tab "Tìm" riêng — ô tìm nằm trong "Bài hát"). */
+        val phone: List<Tab> = values().filter { it != SEARCH }
+    }
 }
 /** Thiết bị đang chạy: TV hay điện thoại/máy tính bảng (đặt ở MainActivity). */
 object Device { @Volatile var tv = true }
-enum class Screen { NOW, LIB, SOUND, SOURCES, OUTPUT }
+enum class Screen { NOW, LIB, PLAYLISTS, SOUND, SOURCES, OUTPUT }
 
 fun fmt(ms: Long): String { val s = (ms / 1000).coerceAtLeast(0); return "%02d:%02d".format(s / 60, s % 60) }
 fun khz(sr: Int) = if (sr <= 0) "—" else if (sr % 1000 == 0) "${sr / 1000} kHz" else "%.1f kHz".format(sr / 1000.0)

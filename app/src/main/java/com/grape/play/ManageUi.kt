@@ -28,7 +28,8 @@ object TrackMenu {
     }
     class Target(val t: Track, val ctx: Ctx)
     val target = mutableStateOf<Target?>(null)
-    val pickPlaylist = mutableStateOf<Track?>(null)
+    /** Các bài cần thêm vào playlist (một bài từ menu bài hát, hoặc cả nhóm từ nút "＋ Danh sách"). */
+    val pickPlaylist = mutableStateOf<List<Track>?>(null)
     fun open(t: Track, ctx: Ctx = Ctx.Library) { target.value = Target(t, ctx) }
 }
 
@@ -81,26 +82,26 @@ private fun TrackMenuDialog(tg: TrackMenu.Target) {
                 }
             }
         }
-        MenuItem("📂  Thêm vào playlist…") { close(); TrackMenu.pickPlaylist.value = t }
+        MenuItem("📂  Thêm vào playlist…") { close(); TrackMenu.pickPlaylist.value = listOf(t) }
         MenuItem("Đóng", color = C.Muted) { close() }
     }
 }
 
 @Composable
-private fun PlaylistPickDialog(t: Track) {
-    val first = remember(t) { FocusRequester() }
-    LaunchedEffect(t) { delay(150); runCatching { first.requestFocus() } }
-    var name by remember(t) { mutableStateOf("") }
+private fun PlaylistPickDialog(ts: List<Track>) {
+    val first = remember(ts) { FocusRequester() }
+    LaunchedEffect(ts) { delay(150); runCatching { first.requestFocus() } }
+    var name by remember(ts) { mutableStateOf("") }
     val lists = UserPlaylists.list
     fun close() { TrackMenu.pickPlaylist.value = null }
     Frame(onDismiss = ::close) {
         T("Thêm vào playlist", 20, serif = true)
-        T(t.title, 14, C.Muted, lines = 1)
+        T(if (ts.size == 1) ts[0].title else "${ts.size} bài", 14, C.Muted, lines = 1)
         lists.forEachIndexed { i, p ->
-            MenuItem("${p.name}  ·  ${p.paths.size} bài", if (i == 0) first else null) { UserPlaylists.addTracks(p, listOf(t)); close() }
+            MenuItem("${p.name}  ·  ${p.paths.size} bài", if (i == 0) first else null) { UserPlaylists.addTracks(p, ts); close() }
         }
         DevField("Playlist mới — tên", name, startOpen = lists.isEmpty()) { name = it }
-        MenuItem("＋  Tạo playlist “${PlaylistOps.cleanName(name)}” và thêm bài", if (lists.isEmpty()) first else null, C.Gold) { UserPlaylists.create(name, listOf(t)); close() }
+        MenuItem("＋  Tạo playlist “${PlaylistOps.cleanName(name)}” và thêm ${if (ts.size == 1) "bài" else "${ts.size} bài"}", if (lists.isEmpty()) first else null, C.Gold) { UserPlaylists.create(name, ts); close() }
         MenuItem("Đóng", color = C.Muted) { close() }
     }
 }
@@ -154,22 +155,43 @@ fun HistoryView(all: List<Track>, cur: Track?, spacing: Dp, onNav: (Screen) -> U
 // ------------------------------------------------------------------ Playlist
 @OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
 @Composable
-fun PlaylistsView(all: List<Track>, cur: Track?, spacing: Dp, onNav: (Screen) -> Unit) {
+fun PlaylistsView(all: List<Track>, cur: Track?, spacing: Dp, onNav: (Screen) -> Unit, filter: PlaylistFilter.Q = PlaylistFilter.Q.NONE) {
     val pls = UserPlaylists.list
     var selAt by remember { mutableStateOf<Long?>(null) }
     val sel = selAt?.let { a -> pls.firstOrNull { it.at == a } }
     BackHandler(enabled = sel != null) { selAt = null }
     val byPath = remember(all) { HashMap<String, Track>(all.size * 2).also { m -> for (t in all) m.putIfAbsent(t.path, t) } }
+    fun matches(t: Track) = PlaylistFilter.trackMatches(filter, t.genre, t.artist, t.ext, t.bits, t.sr)
     if (sel == null) {
         var name by remember { mutableStateOf("") }
+        // Với mỗi playlist: số bài DSD / Hi-res / khớp bộ lọc (tính ở một lượt; bài không còn trong thư viện bỏ qua).
+        class Info(val p: UserPlaylists.P, val dsd: Int, val hires: Int, val match: Int, val show: Boolean)
+        val infos = remember(pls.toList(), byPath, filter) {
+            pls.toList().map { p ->
+                val ts = p.paths.mapNotNull { byPath[it] }
+                val m = BooleanArray(ts.size) { matches(ts[it]) }
+                Info(p, ts.count { PlaylistFilter.isDsd(it.ext) }, ts.count { PlaylistFilter.isHiRes(it.bits, it.sr, it.ext) }, PlaylistFilter.countMatches(filter, m), PlaylistFilter.playlistMatches(filter, m))
+            }
+        }
+        val shownInfos = infos.filter { it.show }
         Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
             DevField("Tạo playlist mới — tên", name) { name = it }
             Focusable({ UserPlaylists.create(name); name = "" }) { T("＋ Tạo playlist rỗng", 16, C.Gold, Modifier.padding(14.dp, 8.dp), bold = true) }
             if (pls.isEmpty()) T("Chưa có playlist. Tạo ở đây, hoặc giữ nút OK trên một bài → “Thêm vào playlist…”.", 15, C.Muted, lines = 3)
+            if (!filter.isEmpty() && pls.isNotEmpty()) T("Đang lọc: hiện ${shownInfos.size}/${pls.size} playlist có bài khớp.", 14, C.Muted, lines = 2)
+            if (!filter.isEmpty() && shownInfos.isEmpty() && pls.isNotEmpty()) T("Không có playlist nào có bài khớp bộ lọc này.", 16, C.Muted, lines = 2)
             LazyColumn(verticalArrangement = Arrangement.spacedBy(spacing)) {
-                itemsIndexed(pls.toList()) { _, p ->
+                itemsIndexed(shownInfos) { _, f ->
+                    val p = f.p
                     Focusable({ selAt = p.at }, Modifier.fillMaxWidth()) {
-                        Column(Modifier.padding(14.dp, 10.dp)) { T(p.name, 20, lines = 1); T("${p.paths.size} bài", 14, C.Muted) }
+                        Row(Modifier.padding(14.dp, 10.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                            Column(Modifier.weight(1f)) {
+                                T(p.name, 20, lines = 1)
+                                T("${p.paths.size} bài" + (if (f.match >= 0) " · ${f.match} bài khớp" else ""), 14, C.Muted)
+                            }
+                            if (f.dsd > 0) T("DSD ${f.dsd}", 13, C.PlumSoft, bold = true)
+                            if (f.hires > 0) T("Hi-res ${f.hires}", 13, C.Gold, bold = true)
+                        }
                     }
                 }
             }
@@ -178,11 +200,12 @@ fun PlaylistsView(all: List<Track>, cur: Track?, spacing: Dp, onNav: (Screen) ->
         var rename by remember(sel.at) { mutableStateOf(false) }
         var newName by remember(sel.at) { mutableStateOf(sel.name) }
         var confirmDel by remember(sel.at) { mutableStateOf(false) }
-        val rows = remember(sel, byPath) { sel.paths.mapIndexedNotNull { i, p -> byPath[p]?.let { i to it } } }
-        val missing = sel.paths.size - rows.size
+        val allRows = remember(sel, byPath) { sel.paths.mapIndexedNotNull { i, p -> byPath[p]?.let { i to it } } }
+        val rows = remember(allRows, filter) { if (filter.isEmpty()) allRows else allRows.filter { matches(it.second) } }
+        val missing = sel.paths.size - allRows.size
         Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
             T(sel.name, 24, serif = true, lines = 1)
-            T("${sel.paths.size} bài" + (if (missing > 0) " · $missing bài hiện không có trong thư viện (được giữ lại)" else ""), 14, C.Muted, lines = 2)
+            T("${sel.paths.size} bài" + (if (missing > 0) " · $missing bài hiện không có trong thư viện (được giữ lại)" else "") + (if (!filter.isEmpty()) " · đang lọc: ${rows.size} bài khớp" else ""), 14, C.Muted, lines = 2)
             FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                 Focusable({ selAt = null }) { T("◀ Danh sách", 15, C.Gold, Modifier.padding(12.dp, 6.dp)) }
                 if (rows.isNotEmpty()) {

@@ -4,6 +4,9 @@ import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items as listItems
+import androidx.compose.foundation.lazy.itemsIndexed as listItemsIndexed
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.GridItemSpan
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
@@ -178,7 +181,7 @@ internal fun FolderTile(name: String, count: Int, cover: Track?, unit: String = 
 
 /** Duyệt theo cây thư mục thật: ổ/nguồn ▸ thư mục ▸ thư mục con ▸ bài hát. Thư mục hiện dạng ô có ảnh bìa; bài hát nằm ngay trong thư mục hiện thành danh sách bên dưới. */
 @Composable
-fun FolderBrowser(all: List<Track>, onNav: (Screen) -> Unit) {
+fun FolderBrowser(all: List<Track>, onNav: (Screen) -> Unit, onScope: ((List<Track>) -> Unit)? = null, grid: Boolean = true) {
     val compact = LocalCompact.current
     val root = remember(all) { build(all) }
     var crumbs by LibNav.crumbs
@@ -188,18 +191,30 @@ fun FolderBrowser(all: List<Track>, onNav: (Screen) -> Unit) {
     val direct = remember(node) { node.tracks.sortedWith(compareBy({ if (it.no > 0) it.no else Int.MAX_VALUE }, { it.path.lowercase() })) }
     val dirs = remember(node, crumbs, SourceOrder.order.value) { if (crumbs.isEmpty()) node.dirs.values.sortedBy { SourceOrder.rankOfName(it.name) } else node.dirs.values.toList() }
     val cur = Playback.queue.collectAsState().value.getOrNull(Playback.index.collectAsState().value)
+    // TV: hàng nút của Thư viện thao tác trên thư mục đang mở; nút Back của điều khiển đi lên một cấp (đã có BackHandler ở trên).
+    if (onScope != null) LaunchedEffect(node) { onScope(node.all()) }
 
     Column(verticalArrangement = Arrangement.spacedBy(14.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
             T(if (crumbs.isEmpty()) "Tất cả ổ & nguồn" else crumbs.joinToString("  ›  "), if (compact) 18 else 24, C.Gold, Modifier.weight(1f), lines = 2)
-            if (crumbs.isNotEmpty()) Focusable({ crumbs = crumbs.dropLast(1) }) { T("◂ Lên một cấp", if (compact) 15 else 18, C.Text, Modifier.padding(16.dp, 8.dp)) }
-            if (node.count > 0 && crumbs.isNotEmpty()) {
+            if (compact && crumbs.isNotEmpty()) Focusable({ crumbs = crumbs.dropLast(1) }) { T("◂ Lên một cấp", if (compact) 15 else 18, C.Text, Modifier.padding(16.dp, 8.dp)) }
+            if (onScope == null && node.count > 0 && crumbs.isNotEmpty()) {
                 Focusable({ Playback.play(node.all(), 0, false); onNav(Screen.NOW) }) { T("▶ Phát cả thư mục", if (compact) 15 else 18, C.Gold, Modifier.padding(16.dp, 8.dp)) }
                 Focusable({ Playback.playMixed(node.all()); onNav(Screen.NOW) }) { T("⤮ Trộn", if (compact) 15 else 18, C.Gold, Modifier.padding(16.dp, 8.dp)) }
                 if (!compact) Focusable({ Playback.playShuffled(node.all()); onNav(Screen.NOW) }) { T("🎲 Ngẫu nhiên", 18, C.Gold, Modifier.padding(16.dp, 8.dp)) }
             }
         }
         if (crumbs.isEmpty()) UnplayedHint(all)
+        if (!grid && !compact) LazyColumn(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+            listItems(dirs, key = { "d:" + it.name }) { d ->
+                Focusable({ crumbs = crumbs + d.name }, Modifier.fillMaxWidth(), RoundedCornerShape(10.dp)) {
+                    Row(Modifier.padding(14.dp, 9.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(14.dp)) {
+                        T("📁", 20); T(d.name, 19, bold = true, modifier = Modifier.weight(1f), lines = 1); T("${d.count} bài", 14, C.Muted)
+                    }
+                }
+            }
+            listItemsIndexed(direct) { i, t -> TrackRow(i, t, t.path == cur?.path) { Playback.play(direct, i, false); onNav(Screen.NOW) } }
+        } else
         LazyVerticalGrid(
             if (compact) GridCells.Adaptive(130.dp) else GridCells.Fixed(6),
             horizontalArrangement = Arrangement.spacedBy(if (compact) 10.dp else 18.dp),

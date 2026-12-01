@@ -70,7 +70,7 @@ fun MobileApp(hasPerm: Boolean, askPerm: () -> Unit, screen: Screen, onNav: (Scr
 
     @Composable fun Page(m: Modifier) = Box(m) {
         when (screen) {
-            Screen.LIB -> MobileLibrary(hasPerm, askPerm, onNav, onAdd, onOut)
+            Screen.LIB, Screen.PLAYLISTS -> MobileLibrary(hasPerm, askPerm, onNav, onAdd, onOut)
             Screen.NOW -> MobileNow(onOut)
             Screen.SOUND -> MobileSettings(onOut)
             Screen.SOURCES -> SourcesPage(onNav)
@@ -229,7 +229,7 @@ private fun MobileLibrary(hasPerm: Boolean, askPerm: () -> Unit, onNav: (Screen)
             items(SourceOrder.chips(sources, hidden).also { order.size }, key = { it.first }) { (id, label) -> MChip(label, srcFilter == id) { LibNav.pickSource(id); sel = null } }
         }
         LazyRow(horizontalArrangement = Arrangement.spacedBy(2.dp), verticalAlignment = Alignment.CenterVertically) {
-            items(Tab.values().toList()) { tb ->
+            items(Tab.phone) { tb ->
                 Box(Modifier.clip(RoundedCornerShape(8.dp)).clickable { tab = tb; sel = null }.padding(horizontal = 10.dp, vertical = 6.dp)) {
                     T(tb.label, 22, if (tb == tab) C.Gold else C.Muted, serif = true, bold = tb == tab)
                 }

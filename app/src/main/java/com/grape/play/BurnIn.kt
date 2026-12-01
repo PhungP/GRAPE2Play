@@ -83,6 +83,11 @@ object SourceVisibility {
         hidden.value = sp.getStringSet("hidden", emptySet())?.toSet() ?: emptySet()
     }
     fun isVisible(id: String) = id !in hidden.value
+    /** Đặt cả bộ nguồn bị ẩn một lần (dùng cho "Tất cả nguồn" trong hộp chọn nguồn). */
+    fun setHidden(ids: Set<String>) {
+        hidden.value = ids
+        if (::sp.isInitialized) sp.edit().putStringSet("hidden", ids).apply()
+    }
     fun toggle(id: String) {
         hidden.value = if (id in hidden.value) hidden.value - id else hidden.value + id
         if (::sp.isInitialized) sp.edit().putStringSet("hidden", hidden.value).apply()

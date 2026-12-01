@@ -143,6 +143,7 @@ class MainActivity : ComponentActivity() {
                             Screen.NOW -> if (Themes.style.value == 0 || Themes.style.value == 4 || GlassTheme.on || Themes.style.value in 5..15) NowPlaying({ screen = it }, { screen = Screen.SOURCES }, { screen = Screen.OUTPUT }, alu = Themes.style.value == 4, sf = Themes.style.value in 5..15)
                                 else SymNow(Themes.style.value, { screen = it }) { screen = Screen.OUTPUT }
                             Screen.LIB -> LibraryScreen(perm, { req.launch(storagePerm) }, { screen = it }, { screen = Screen.SOURCES }, { screen = Screen.OUTPUT })
+                            Screen.PLAYLISTS -> PlaylistsScreen({ screen = it }, { Overlay.exit.value = true })
                             Screen.SOUND -> SoundScreen({ screen = it }, { screen = Screen.SOURCES }, { screen = Screen.OUTPUT })
                             Screen.SOURCES -> SourcesPage { screen = it }
                             Screen.OUTPUT -> OutputPage { screen = it }

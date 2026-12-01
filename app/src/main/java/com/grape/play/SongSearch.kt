@@ -42,3 +42,21 @@ fun SongList(all: List<Track>, cur: Track?, spacing: Dp, onNav: (Screen) -> Unit
         }
     }
 }
+
+/** Tab "Tìm" (TV): ô tìm và kết quả (bài, nghệ sĩ, album, thể loại, nhạc sĩ). Ô trống = chưa hiện gì. */
+@Composable
+fun SearchView(all: List<Track>, cur: Track?, spacing: Dp, onNav: (Screen) -> Unit) {
+    var q by remember { mutableStateOf("") }
+    val shown by produceState(emptyList<Track>(), all, q) {
+        if (q.isBlank()) value = emptyList()
+        else { delay(200); value = withContext(Dispatchers.Default) { SongSearch.search(all, q) } }
+    }
+    Column {
+        DevField("Tìm bài, nghệ sĩ, album, thể loại", q, startOpen = true) { q = it }
+        if (q.isBlank()) T("Gõ (hoặc nói) để tìm trong các nguồn đang chọn.", 16, C.Muted)
+        else T("${shown.size} kết quả", 14, C.Muted)
+        LazyColumn(verticalArrangement = Arrangement.spacedBy(spacing)) {
+            itemsIndexed(shown) { i, t -> TrackRow(i, t, t.path == cur?.path) { Playback.play(shown, i); onNav(Screen.NOW) } }
+        }
+    }
+}
