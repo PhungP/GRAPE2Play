@@ -98,7 +98,7 @@ object Lang {
         "File DSD không có phổ tần kiểu Spek" to "DSD files have no Spek-style spectrogram",
         "• DSD là luồng 1-bit tốc độ hàng triệu mẫu/giây (DSD64 = 2,8224 MHz), không phải PCM nên không thể FFT trực tiếp như FLAC/WAV.\n• Nhiễu lượng tử của DSD được đẩy dồn lên dải siêu âm, nên biểu đồ sẽ chỉ thấy toàn nhiễu và không phản ánh chất lượng nhạc.\n• Khi phát, app chuyển DSD sang PCM qua bộ lọc; phổ lúc đó là kết quả của bộ lọc chứ không phải của file gốc."
             to "• DSD is a 1-bit stream at millions of samples per second (DSD64 = 2.8224 MHz), not PCM, so it cannot be FFT-analyzed directly like FLAC/WAV.\n• DSD quantization noise is pushed into the ultrasonic range, so the chart would show mostly noise and say nothing about the music.\n• During playback the app converts DSD to PCM through a filter; any spectrum would reflect that filter, not the original file.",
-        "LIMITED EDITION" to "LIMITED EDITION", "NHÀ PHÁT TRIỂN" to "DEVELOPER",
+        "LIMITED EDITION" to "LIMITED EDITION", "NHÀ PHÁT TRIỂN" to "DEVELOPER", "BẢN QUYỀN" to "COPYRIGHT",
         "Phân tích phổ tần số" to "Spectrum analyzer", "Dải hiển thị" to "Range", "Toàn dải" to "Full range", "Giữ đỉnh" to "Peak hold",
         "Chưa có bài nào đang phát — hãy phát một bài để xem phổ." to "Nothing is playing — start a track to see the spectrum.",
         "Đang stream ra thiết bị khác nên app không có dữ liệu âm thanh để phân tích." to "Streaming to another device, so the app has no audio data to analyze.",

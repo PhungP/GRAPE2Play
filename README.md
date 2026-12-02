@@ -520,3 +520,7 @@ Model mặc định: `gemini-flash-latest` (đổi trong Ai.kt nếu muốn). G�
 - `LibraryProvider`: `content://com.grape.play.library/albums` (≤12 album: `_id, title, artist, cover`).
 - Mở thẳng thư viện khi launcher gửi extra `grape_open = library`.
 - Giả định, giới hạn và cách kiểm tra trên TV: LAUNCHER_INTEGRATION.md.
+
+---
+
+Bản quyền © 2026 Phan Kim Phụng. Bảo lưu mọi quyền (xem [LICENSE](LICENSE)). GitHub: https://github.com/PhungP
