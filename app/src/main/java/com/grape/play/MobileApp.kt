@@ -450,7 +450,6 @@ private fun MobileSettings(onOut: () -> Unit) {
             DsdCard()
             MobileEq()
             BackgroundCard()
-            MusicIdCard()
             AiCard()
             LanguageCard()
             UpdateCard()

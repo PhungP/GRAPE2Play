@@ -32,6 +32,9 @@ final class SmartListsTests {
         check(Arrays.equals(SmartLists.compute("dsd", a, 0), new int[]{2}) && Arrays.equals(SmartLists.compute("top", a, 0), new int[]{4, 1, 2}), "SL9. compute theo mã danh sách");
         boolean bad = false; try { SmartLists.compute("nope", a, 0); } catch (IllegalArgumentException e) { bad = true; }
         check(bad, "SL10. mã danh sách lạ → lỗi rõ ràng");
+        boolean same = true; for (SmartLists.T[] arr : new SmartLists.T[][]{a, big, new SmartLists.T[0]})
+            for (String id : new String[]{"added", "top", "unplayed", "hires", "dsd", "random"}) same &= SmartLists.count(id, arr) == SmartLists.compute(id, arr, 3).length;
+        check(same, "SL12. count() = compute().length cho mọi danh sách (số trên thẻ không cần sắp xếp)");
         check(PlaylistOps.nameTaken(Arrays.asList("Jazz", " Nhạc Trịnh "), "jazz", null) && PlaylistOps.nameTaken(Arrays.asList("Jazz"), "  JAZZ  ", null) && !PlaylistOps.nameTaken(Arrays.asList("Jazz"), "Pop", null) && !PlaylistOps.nameTaken(Arrays.asList("Jazz"), "jazz", "Jazz") && !PlaylistOps.nameTaken(Arrays.<String>asList(), "x", null),
             "SL11. tên playlist trùng (không phân biệt hoa thường/khoảng trắng); đổi tên chính nó thì không coi là trùng");
     }

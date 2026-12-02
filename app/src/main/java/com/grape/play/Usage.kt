@@ -88,6 +88,8 @@ object UsageStats {
     val tracks = HashMap<String, Rec>()
     val days = HashMap<String, Long>()
     val rev = mutableStateOf(0)
+    /** Chỉ tăng khi số lượt nghe/bài thay đổi (không tăng theo bộ đếm thời gian 5 giây): dùng cho Smart list. */
+    val playsRev = mutableStateOf(0)
     private lateinit var sp: SharedPreferences
     private val fmtDay = SimpleDateFormat("yyyy-MM-dd", Locale.US)
     private var ticks = 0
@@ -119,7 +121,7 @@ object UsageStats {
     @Synchronized private fun played(path: String) {
         val now = System.currentTimeMillis()
         val r = tracks.getOrPut(path) { Rec(0, 0) }; r.plays++; r.last = now
-        rev.value = rev.value + 1; save()
+        rev.value = rev.value + 1; playsRev.value = playsRev.value + 1; save()
     }
     @Synchronized fun save() {
         if (!::sp.isInitialized) return

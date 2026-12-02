@@ -52,8 +52,10 @@ object Lang {
     private fun tr1(s: String): String {
         MAP[s]?.let { return it }
         LangExtra.MAP[s]?.let { return it }
+        LangNew.MAP[s]?.let { return it }
         for ((rx, rep) in RULES) { val m = rx.matchEntire(s) ?: continue; return fill(rep, m) }
         for ((rx, rep) in LangExtra.RULES) { val m = rx.matchEntire(s) ?: continue; return fill(rep, m) }
+        for ((rx, rep) in LangNew.RULES) { val m = rx.matchEntire(s) ?: continue; return fill(rep, m) }
         // câu ghép "A · B": dịch từng phần
         if (s.contains(" · ")) { val parts = s.split(" · "); val t = parts.map { tr1(it) }; if (t != parts) return t.joinToString(" · ") }
         return s

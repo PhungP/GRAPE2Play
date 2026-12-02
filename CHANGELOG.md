@@ -142,3 +142,9 @@ Repo GitHub đổi từ `PhungP/grape2play` thành `PhungP/GRAPE2Play`. Cập nh
 - Hi-res: một định nghĩa duy nhất cho cả trợ lý AI. Chi tiết: docs/AUDIT_3.0.9_LIBRARY_UX.md.
 - Sửa tiêu điểm D-pad khi mở/đóng playlist, Smart list và hộp chọn bài; Nhân đôi / Xoá sạch bài trong playlist; Smart list hiện thẻ có số bài.
 - Test PK/PC/AD/PO (hộp chọn, lượt nghe, ngày thêm, tên bản sao, quy mô 100/1.000/10.000 bài). Mới xem trên giả lập; chưa thử trên TV thật.
+
+## 3.1.1 — bớt việc thừa ở Smart list/ngày thêm, gọn Thư mục, D-pad theo hàng, dịch English, bỏ Nhận diện nhạc (versionCode 114)
+- Smart list: thẻ chỉ đếm (không sắp xếp), không tính lại theo bộ đếm 5 giây. FirstSeen: đường nhanh khi không có bài mới, ghi file nền và gộp lần ghi.
+- Thư mục: bỏ dòng gợi ý vàng và đường dẫn dài. Thư viện TV: D-pad đi theo hàng Nguồn → Tab → hàng nút.
+- English: dịch DS phát và các màn 3.0.8–3.1.0 (LangNew.kt). Bỏ Nhận diện nhạc (AudD).
+- Test SL12; `passed=10308`. Chưa đo hiệu năng trên thiết bị thật; chưa thử trên TV thật.

@@ -1,4 +1,16 @@
-# TEST REPORT — 3.1.0
+# TEST REPORT — 3.1.1
+
+## 3.1.1 — kết quả (2026-12-02)
+| Loại | Kết quả |
+|---|---|
+| Unit test lõi (`./run_core_tests.sh`) | `passed=10308 failed=0` [UNIT] (thêm SL12; bỏ test nhận diện nhạc cùng tính năng) |
+| Build | `:app:compileDebugKotlin` thành công; assembleRelease: xem bước phát hành |
+| Hiệu năng | Benchmark logic trên JVM (không phải thiết bị thật): FirstSeen no-change 0,3 ms/10.000 bài; 6 Smart list 12,4 ms/10.000 bài trước tối ưu. **Chưa đo 3.0.6 so với 3.1.x trên TV/điện thoại thật.** |
+| **Chưa kiểm tra** | TV thật (D-pad theo hàng bằng remote, Back); hiệu năng thật; toàn bộ phần cứng; cài đè bằng khoá release |
+
+---
+
+## 3.1.0 — kết quả (2026-12-02)
 
 ## 3.1.0 — kết quả (2026-12-02)
 | Loại | Kết quả |

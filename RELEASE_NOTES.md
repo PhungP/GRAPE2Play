@@ -1,3 +1,25 @@
+# GRAPE2Play 3.1.1 — Ghi chú phát hành
+
+Bản sửa nhỏ sau 3.1.0: giảm việc tính toán thừa ở danh sách thông minh và ngày thêm, gọn giao diện Thư mục, điều hướng D-pad theo hàng ở Thư viện, bổ sung bản dịch English. Ứng dụng dùng cùng applicationId `com.grape.play` và cùng khoá ký với 3.1.0.
+
+## Hiệu năng (giảm việc thừa)
+- **Thẻ Danh sách thông minh** chỉ đếm số bài (không sắp xếp), và không tính lại mỗi 5 giây khi đang phát nhạc; chỉ tính lại khi một lượt nghe được ghi nhận hoặc thư viện đổi.
+- **Ngày thêm (FirstSeen):** không có bài mới thì chỉ tra bảng, không tạo danh sách hay ghi file; khi có bài mới thì ghi file ở luồng riêng và gộp các lần ghi.
+- Chưa đo được mức cải thiện trên thiết bị thật (xem "Mức kiểm chứng"); đây là bớt việc thừa đã xác định bằng đọc code và benchmark logic trên máy tính.
+
+## Giao diện
+- **Thư mục:** bỏ dòng gợi ý vàng "Bạn chưa nghe thư mục…" và đường dẫn dài; chỉ hiện tên thư mục đang mở.
+- **Thư viện TV:** điều hướng D-pad theo hàng: Nguồn → Tab → hàng nút (Phát tất cả…) → nội dung; lên/xuống không còn nhảy cóc qua hàng.
+- **English:** dịch "DS phát" (Playlists) và các màn mới của 3.0.8–3.1.0 (danh sách phát, Smart list, hộp chọn bài, hộp Nguồn, tìm kiếm).
+- **Đã bỏ phần Nhận diện nhạc (AudD)** khỏi Cài đặt. Quyền micro vẫn giữ cho lệnh giọng nói AI.
+
+## Mức kiểm chứng
+- Unit test lõi `passed=10308 failed=0` và build; thêm SL12 (số trên thẻ = kết quả danh sách).
+- **Chưa đo hiệu năng 3.0.6 so với 3.1.x trên thiết bị thật**, nên chưa khẳng định đã khôi phục tốc độ; chưa thử D-pad bằng remote thật; chưa thử cài đè bằng khoá release trên thiết bị.
+- Các hạng mục phần cứng (Android TV và remote, USB DAC, HDMI, optical, Cast, UPnP, gapless, Bit-perfect) vẫn **chưa được kiểm trên thiết bị thật**.
+- Cài đè từ 3.1.0 giữ nguyên dữ liệu (không đổi định dạng tệp). Thống kê/khoá AudD đã lưu từ trước không còn dùng nữa nhưng không bị xoá.
+
+---
 # GRAPE2Play 3.1.0 — Ghi chú phát hành
 
 Thư mục dùng được cho mọi nguồn nhạc, trang Danh sách phát gọn hơn, hộp chọn bài không còn cắt kết quả, và số lần nghe chính xác hơn. Ứng dụng dùng cùng applicationId `com.grape.play` và cùng khoá ký với 3.0.9.

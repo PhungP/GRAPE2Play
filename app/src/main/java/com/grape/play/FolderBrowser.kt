@@ -196,7 +196,7 @@ fun FolderBrowser(all: List<Track>, onNav: (Screen) -> Unit, onScope: ((List<Tra
 
     Column(verticalArrangement = Arrangement.spacedBy(14.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-            T(if (crumbs.isEmpty()) "Tất cả ổ & nguồn" else crumbs.joinToString("  ›  "), if (compact) 18 else 24, C.Gold, Modifier.weight(1f), lines = 2)
+            T(if (crumbs.isEmpty()) "Tất cả ổ & nguồn" else crumbs.last(), if (compact) 16 else 20, C.Text, Modifier.weight(1f), lines = 1)
             if (compact && crumbs.isNotEmpty()) Focusable({ crumbs = crumbs.dropLast(1) }) { T("◂ Lên một cấp", if (compact) 15 else 18, C.Text, Modifier.padding(16.dp, 8.dp)) }
             if (onScope == null && node.count > 0 && crumbs.isNotEmpty()) {
                 Focusable({ Playback.play(node.all(), 0, false); onNav(Screen.NOW) }) { T("▶ Phát cả thư mục", if (compact) 15 else 18, C.Gold, Modifier.padding(16.dp, 8.dp)) }
@@ -209,7 +209,6 @@ fun FolderBrowser(all: List<Track>, onNav: (Screen) -> Unit, onScope: ((List<Tra
             val have = remember(all) { all.mapTo(HashSet()) { it.src } }
             val unscanned = wanted.filter { it !in have }.mapNotNull { SourceStore.get(it)?.name }
             if (unscanned.isNotEmpty()) T("Chưa có bài từ: ${unscanned.joinToString(", ")}. Bấm quét ở hộp Nguồn để lấy thư mục của nguồn này.", if (compact) 13 else 15, C.Muted, lines = 3)
-            UnplayedHint(all)
         }
         if (!grid) LazyColumn(verticalArrangement = Arrangement.spacedBy(4.dp)) {
             listItems(dirs, key = { "d:" + it.name }) { d ->

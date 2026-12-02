@@ -16,6 +16,9 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusProperties
+import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
@@ -67,33 +70,41 @@ fun LibraryScreen(hasPerm: Boolean, askPerm: () -> Unit, onNav: (Screen) -> Unit
 
     BackHandler { if (sel != null) sel = null else onNav(Screen.NOW) }
 
+    // Điều hướng D-pad theo HÀNG, không theo hình học: Nguồn → Tab → Hàng nút → nội dung. Lên/xuống đi sang hàng liền kề
+    // (từ hàng nút lên = tab đang chọn, từ tab lên = nút Nguồn), không nhảy cóc qua hàng.
+    val srcReq = remember { FocusRequester() }
+    val tabReqs = remember { Tab.tv.associateWith { FocusRequester() } }
+    val actReq = remember { FocusRequester() }
+    val tabNow = tabReqs[tab] ?: tabReqs.values.first()
+    val hasActions = scope.isNotEmpty()
+
     Row(Modifier.fillMaxSize().pageBg()) {
         Rail(Screen.LIB, onNav, onAdd, onOut)
         Column(Modifier.weight(1f).fillMaxHeight().padding(horizontal = 40.dp, vertical = 28.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
             // ---- đầu trang: một hộp chọn nguồn (tick một hoặc nhiều nguồn); thêm nguồn ở menu "Nguồn nhạc"
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                Focusable({ showVis = true }, shape = RoundedCornerShape(20.dp)) { T("Nguồn: $srcLabel  ▾", 17, C.Gold, Modifier.padding(16.dp, 8.dp), bold = true) }
+                Focusable({ showVis = true }, Modifier.focusProperties { down = tabNow }, shape = RoundedCornerShape(20.dp), requester = srcReq) { T("Nguồn: $srcLabel  ▾", 17, C.Gold, Modifier.padding(16.dp, 8.dp), bold = true) }
                 if (scanning) Focusable({ Library.cancelScan() }) { T("Dừng quét", 16, C.Gold, Modifier.padding(12.dp, 7.dp)) }
                 T(if (status.isNotEmpty()) "${all.size} bài · $status" else "${all.size} bài", 15, C.Muted, Modifier.weight(1f).widthIn(max = 760.dp), lines = 2)
             }
             // ---- tab
             LazyRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
                 items(Tab.tv) { tb ->
-                    Focusable({ tab = tb; sel = null }, selected = tb == tab) { T(tb.label, 22, if (tb == tab) C.Gold else C.Muted, Modifier.padding(14.dp, 8.dp), serif = true, bold = tb == tab) }
+                    Focusable({ tab = tb; sel = null }, Modifier.focusProperties { up = srcReq; if (hasActions) down = actReq }, selected = tb == tab, requester = tabReqs[tb]) { T(tb.label, 22, if (tb == tab) C.Gold else C.Muted, Modifier.padding(14.dp, 8.dp), serif = true, bold = tb == tab) }
                 }
-                item { Focusable({ Overlay.aiStart = "menu"; Overlay.ai.value = true }) { T("✨ AI", 15, C.Gold, Modifier.padding(12.dp, 7.dp), bold = true) } }
+                item { Focusable({ Overlay.aiStart = "menu"; Overlay.ai.value = true }, Modifier.focusProperties { up = srcReq; if (hasActions) down = actReq }) { T("✨ AI", 15, C.Gold, Modifier.padding(12.dp, 7.dp), bold = true) } }
             }
             // ---- hàng nút: phát tất cả, xáo trộn, thêm vào hàng đợi / danh sách, kiểu xem
             if (scope.isNotEmpty() || groupTab) Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
                 if (scope.isNotEmpty()) {
-                    Focusable({ Playback.play(scope, 0, false); onNav(Screen.NOW) }) { T("▶ Phát tất cả", 16, C.Gold, Modifier.padding(12.dp, 6.dp)) }
-                    Focusable({ Playback.playShuffled(scope); onNav(Screen.NOW) }) { T("⤮ Xáo trộn", 16, C.Gold, Modifier.padding(12.dp, 6.dp)) }
-                    Focusable({ if (queue.isEmpty()) Playback.play(scope, 0, false) else Playback.append(scope) }) { T("＋ Hàng đợi", 16, C.Gold, Modifier.padding(12.dp, 6.dp)) }
-                    Focusable({ TrackMenu.pickPlaylist.value = scope }) { T("＋ Danh sách", 16, C.Gold, Modifier.padding(12.dp, 6.dp)) }
+                    Focusable({ Playback.play(scope, 0, false); onNav(Screen.NOW) }, Modifier.focusProperties { up = tabNow }, requester = actReq) { T("▶ Phát tất cả", 16, C.Gold, Modifier.padding(12.dp, 6.dp)) }
+                    Focusable({ Playback.playShuffled(scope); onNav(Screen.NOW) }, Modifier.focusProperties { up = tabNow }) { T("⤮ Xáo trộn", 16, C.Gold, Modifier.padding(12.dp, 6.dp)) }
+                    Focusable({ if (queue.isEmpty()) Playback.play(scope, 0, false) else Playback.append(scope) }, Modifier.focusProperties { up = tabNow }) { T("＋ Hàng đợi", 16, C.Gold, Modifier.padding(12.dp, 6.dp)) }
+                    Focusable({ TrackMenu.pickPlaylist.value = scope }, Modifier.focusProperties { up = tabNow }) { T("＋ Danh sách", 16, C.Gold, Modifier.padding(12.dp, 6.dp)) }
                     T("${scope.size} bài", 14, C.Muted)
                 }
                 Spacer(Modifier.weight(1f))
-                if (groupTab && sel == null) Focusable({ grid = !grid }) { T(if (grid) "▦ Lưới  |  ☰ Danh sách" else "☰ Danh sách  |  ▦ Lưới", 16, C.Gold, Modifier.padding(12.dp, 6.dp)) }
+                if (groupTab && sel == null) Focusable({ grid = !grid }, Modifier.focusProperties { up = tabNow; if (!hasActions) down = FocusRequester.Default }) { T(if (grid) "▦ Lưới  |  ☰ Danh sách" else "☰ Danh sách  |  ▦ Lưới", 16, C.Gold, Modifier.padding(12.dp, 6.dp)) }
             }
             Box(Modifier.weight(1f).fillMaxWidth()) {
                 when {

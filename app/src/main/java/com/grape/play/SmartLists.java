@@ -79,6 +79,22 @@ public final class SmartLists {
         return Arrays.copyOf(all, Math.min(RANDOM_COUNT, all.length));
     }
 
+    /**
+     * Số bài của danh sách = đúng [compute]().length nhưng không sắp xếp, không cấp phát (chỉ để hiện số trên thẻ). Có test đối chiếu.
+     */
+    public static int count(String id, T[] a) {
+        int n = 0;
+        switch (id) {
+            case ADDED: for (T t : a) if (t.mtime > 0) n++; return Math.min(n, ADDED_MAX);
+            case TOP: for (T t : a) if (t.plays >= 1) n++; return Math.min(n, TOP_MAX);
+            case UNPLAYED: for (T t : a) if (t.plays <= 0) n++; return n;
+            case HIRES: for (T t : a) if (PlaylistFilter.isHiRes(t.bits, t.sr, t.ext)) n++; return n;
+            case DSD: for (T t : a) if (PlaylistFilter.isDsd(t.ext)) n++; return n;
+            case RANDOM: return Math.min(RANDOM_COUNT, a.length);
+            default: throw new IllegalArgumentException("unknown smart list: " + id);
+        }
+    }
+
     public static int[] compute(String id, T[] a, long seed) {
         switch (id) {
             case ADDED: return added(a); case TOP: return top(a); case UNPLAYED: return unplayed(a);

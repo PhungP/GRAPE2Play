@@ -203,11 +203,11 @@ fun PlaylistsView(all: List<Track>, cur: Track?, spacing: Dp, onNav: (Screen) ->
         Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
             if (smart) {
                 // Smart list: do app tính, không chỉnh sửa/xoá được; mỗi thẻ ghi mục đích, số bài (động) và hành động.
-                val counts by produceState<Map<String, Int>>(emptyMap(), all, UsageStats.rev.value / 4, FirstSeen.rev.value) {
+                val counts by produceState<Map<String, Int>>(emptyMap(), all, UsageStats.playsRev.value, FirstSeen.rev.value) {
                     val plays = IntArray(all.size) { UsageStats.plays(all[it].path) }
                     value = withContext(Dispatchers.Default) {
                         val arr = Array(all.size) { i -> val t = all[i]; SmartLists.T(t.artist, t.album, t.no, t.path, t.ext, t.bits, t.sr, AddedDate.effective(FirstSeen.get(t.path), t.mtime), plays[i]) }
-                        SMART_LISTS.associate { (id, _, _) -> id to SmartLists.compute(id, arr, 1L).size }
+                        SMART_LISTS.associate { (id, _, _) -> id to SmartLists.count(id, arr) }
                     }
                 }
                 T("DANH SÁCH THÔNG MINH · tự động, không chỉnh sửa", 13, C.Muted, spaced = true)
@@ -313,10 +313,10 @@ val SMART_LISTS = listOf(
 fun SmartListView(id: String, all: List<Track>, cur: Track?, spacing: Dp, onNav: (Screen) -> Unit, onBack: () -> Unit) {
     val info = SMART_LISTS.first { it.first == id }
     var seed by remember(id) { mutableStateOf(System.nanoTime()) }
-    val rev by UsageStats.rev
+    val rev by UsageStats.playsRev   // chỉ đổi khi một lượt nghe được tính, không đổi mỗi 5 giây theo bộ đếm thời gian
     // Số lần nghe đọc ở luồng chính (bản đồ của UsageStats không an toàn đa luồng); việc lọc/sắp xếp chạy nền.
     val seenRev by FirstSeen.rev
-    val plays = remember(all, rev / 4, id) { IntArray(all.size) { UsageStats.plays(all[it].path) } }
+    val plays = remember(all, rev, id) { IntArray(all.size) { UsageStats.plays(all[it].path) } }
     val list by produceState<List<Track>?>(null, all, id, seed, plays, seenRev) {
         value = null
         value = withContext(Dispatchers.Default) {
