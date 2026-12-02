@@ -1,4 +1,15 @@
-# TEST REPORT — 3.1.1
+# TEST REPORT — 3.1.2
+
+## 3.1.2 — kết quả (2026-12-02)
+| Loại | Kết quả |
+|---|---|
+| Unit test lõi (`./run_core_tests.sh`) | `passed=10308 failed=0` [UNIT] (thêm DV1–DV8 chọn cây thư mục DLNA) |
+| Build | `:app:compileDebugKotlin` thành công; assembleRelease: xem bước phát hành |
+| **Chưa kiểm tra** | Máy chủ DLNA/NAS thật (nguyên nhân suy ra từ code); TV thật; hiệu năng thật; phần cứng |
+
+---
+
+## 3.1.1 — kết quả (2026-12-02)
 
 ## 3.1.1 — kết quả (2026-12-02)
 | Loại | Kết quả |

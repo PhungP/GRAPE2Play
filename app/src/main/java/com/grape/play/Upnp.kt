@@ -142,7 +142,6 @@ object Upnp {
     }
 
     private val SKIP = setOf("pictures", "photos", "photo", "images", "image", "video", "videos", "movies", "tv shows", "ảnh", "hình ảnh", "video")
-    private val FOLDER_VIEW = setOf("browse folders", "folders", "folder", "by folder", "folder view", "file system", "filesystem", "files", "thư mục")
 
     /**
      * Quét nhạc từ máy chủ DLNA. Khác bản cũ: duyệt không đệ quy (không tràn), bỏ qua ảnh/video, ưu tiên "cây thư mục thật" nếu có
@@ -159,10 +158,20 @@ object Upnp {
         progress(0, 0, "đang mở máy chủ…")
         val root = children(s, "0", "")
         val conts = root.filter { it.container && !isSkipped(it) }
-        val view = conts.firstOrNull { it.title.trim().lowercase() in FOLDER_VIEW }
-        val start = if (view != null) listOf(view) else conts
+        // Ưu tiên "cây thư mục thật" để tab Thư mục hiện đúng thư mục chứ không phải danh sách Album: tìm ở cấp gốc, rồi trong từng
+        // container gốc (Synology/Minim… đặt "Folder" bên trong "Music"); không có thì ưu tiên container loại storageFolder.
+        var view: DEntry? = conts.getOrNull(DlnaViews.pick(conts.map { it.title }.toTypedArray(), conts.map { it.cls }.toTypedArray()))
+        if (view == null) for (c in conts.filter { !DlnaViews.isAttributeView(it.title, it.cls) }.take(6)) {
+            val kids = try { children(s, c.id, c.title) } catch (e: Exception) { continue }
+            val sub = kids.filter { it.container && !isSkipped(it) }
+            val j = DlnaViews.pick(sub.map { it.title }.toTypedArray(), sub.map { it.cls }.toTypedArray())
+            if (j >= 0) { view = sub[j]; break }
+        }
+        val storage = conts.filter { DlnaViews.isStorageFolder(it.cls) }
+        val start = if (view != null) listOf(view) else if (storage.isNotEmpty()) storage else conts
+        val startDir = view != null
         for (e in root) if (e.track != null && seenUrls.add(e.track.path)) { sink(e.track); tracks++ }
-        start.reversed().forEach { stack.addLast(Triple(it.id, it.title, 1)) }
+        start.reversed().forEach { stack.addLast(Triple(it.id, if (startDir) "" else it.title, 1)) }
 
         while (stack.isNotEmpty()) {
             if (cancelled()) { rep?.cancelled = true; return "đã dừng" }

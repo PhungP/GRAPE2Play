@@ -148,3 +148,6 @@ Repo GitHub đổi từ `PhungP/grape2play` thành `PhungP/GRAPE2Play`. Cập nh
 - Thư mục: bỏ dòng gợi ý vàng và đường dẫn dài. Thư viện TV: D-pad đi theo hàng Nguồn → Tab → hàng nút.
 - English: dịch DS phát và các màn 3.0.8–3.1.0 (LangNew.kt). Bỏ Nhận diện nhạc (AudD).
 - Test SL12; `passed=10308`. Chưa đo hiệu năng trên thiết bị thật; chưa thử trên TV thật.
+
+## 3.1.2 — Thư mục DLNA/NAS tìm đúng cây thư mục (versionCode 115)
+- Quét DLNA/NAS tìm cây thư mục ở cấp gốc và trong từng container gốc; bỏ qua kiểu xem Album/Artist/Genre; không còn tầng "Folders" thừa ở đầu cây. Test DV1–DV8. Chưa thử với máy chủ thật; cần quét lại nguồn.
