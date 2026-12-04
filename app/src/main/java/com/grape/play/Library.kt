@@ -1,6 +1,9 @@
 package com.grape.play
 
+import android.content.BroadcastReceiver
 import android.content.Context
+import android.content.Intent
+import android.content.IntentFilter
 import android.media.MediaMetadataRetriever as MMR
 import android.os.Environment
 import kotlinx.coroutines.*
@@ -39,8 +42,49 @@ object Library {
     private fun rebuild() {
         var n = 0; for (v in lists.values) n += v.size
         val all = ArrayList<Track>(n); for (v in lists.values) all.addAll(v)
-        tracks.value = TagFix.apply(all)
+        everything = all
+        tracks.value = TagFix.apply(withoutOfflineVolumes(all))
         if (cacheLoaded.value) FirstSeen.observe(all)
+    }
+    /** Toàn bộ bài đã biết kể cả bài của ổ USB đang rút ra (để ghi nhận ngày thêm và giữ cache; không hiện trong thư viện). */
+    @Volatile private var everything: List<Track> = emptyList()
+
+    /**
+     * Bài nằm trên ổ ngoài (USB/thẻ nhớ) hiện KHÔNG có mặt thì không hiện trong thư viện: bấm vào cũng không phát được ("ổ ảo").
+     * Bài vẫn được giữ trong cache nên cắm lại ổ là hiện lại ngay, không mất dữ liệu. Bộ nhớ trong, NAS, DLNA, đám mây luôn hiện.
+     */
+    private fun withoutOfflineVolumes(all: List<Track>): List<Track> {
+        val online = HashMap<String, Boolean>()
+        var any = false
+        for (t in all) if (isRemovablePath(t.path)) { any = true; break }
+        if (!any) return all
+        val out = ArrayList<Track>(all.size)
+        for (t in all) {
+            if (!isRemovablePath(t.path)) { out.add(t); continue }
+            val root = localRoot(t.path) ?: run { out.add(t); null } ?: continue
+            if (online.getOrPut(root) { File(root).list() != null }) out.add(t)
+        }
+        return out
+    }
+    private fun isRemovablePath(p: String) = p.startsWith("/storage/") && !p.startsWith("/storage/emulated/")
+
+    private var storageWatch = false
+    /** Cắm/rút USB khi app đang chạy: cắm → quét lại bộ nhớ; rút → ẩn ngay bài của ổ đó (xem [withoutOfflineVolumes]). */
+    @Synchronized fun watchStorage(ctx: Context) {
+        if (storageWatch) return; storageWatch = true
+        val app = ctx.applicationContext
+        val f = IntentFilter().apply {
+            listOf(Intent.ACTION_MEDIA_MOUNTED, Intent.ACTION_MEDIA_UNMOUNTED, Intent.ACTION_MEDIA_EJECT, Intent.ACTION_MEDIA_REMOVED, Intent.ACTION_MEDIA_BAD_REMOVAL).forEach { addAction(it) }
+            addDataScheme("file")
+        }
+        runCatching {
+            app.registerReceiver(object : BroadcastReceiver() {
+                override fun onReceive(c: Context, i: Intent) {
+                    val mounted = i.action == Intent.ACTION_MEDIA_MOUNTED
+                    scope.launch { delay(1500); if (mounted) rescanLocal(app) else reapply() }   // chờ hệ thống gỡ thư mục của ổ rồi mới lọc lại
+                }
+            }, f)
+        }
     }
     @Synchronized private fun publish(id: String, l: List<Track>) { if (lists[id] === l) return; lists[id] = l; rebuild() }
     @Synchronized private fun drop(id: String) { lists.remove(id); rebuild() }
@@ -126,7 +170,7 @@ object Library {
                 for (id in listOf("local") + SourceStore.list.value.map { it.id })
                     readCache(ctx, id)?.let { publish(id, it) }
                 cacheLoaded.value = true
-                FirstSeen.observe(tracks.value)   // bài trong cache = "có sẵn" lúc nâng cấp; bài quét thêm sau đó mới có ngày thật
+                FirstSeen.observe(everything)   // bài trong cache = "có sẵn" lúc nâng cấp; bài quét thêm sau đó mới có ngày thật
             }
         }
     }

@@ -1,4 +1,15 @@
-# TEST REPORT — 3.1.2
+# TEST REPORT — 3.1.3
+
+## 3.1.3 — kết quả (2026-12-04)
+| Loại | Kết quả |
+|---|---|
+| Unit test lõi (`./run_core_tests.sh`) | `passed=10308 failed=0` [UNIT] (không thêm test mới) |
+| Build | `:app:compileDebugKotlin` thành công; assembleRelease: xem bước phát hành |
+| **Chưa kiểm tra** | Rút/cắm USB thật và sự kiện MEDIA_* trên TV; logic ẩn ổ vắng mặt chưa có test riêng; phần cứng |
+
+---
+
+## 3.1.2 — kết quả (2026-12-02)
 
 ## 3.1.2 — kết quả (2026-12-02)
 | Loại | Kết quả |

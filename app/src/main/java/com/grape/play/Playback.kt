@@ -300,6 +300,7 @@ object Playback {
         Favorites.init(appCtx)
         Recents.init(appCtx); PlayHistory.init(appCtx); UsageStats.init(appCtx); FirstSeen.init(appCtx); Ai.init(appCtx); UserPlaylists.init(appCtx); TagFix.init(appCtx); AiDj.init(appCtx); AiSaver.init(appCtx); LibNav.init(appCtx); SourceOrder.init(appCtx)
         TvHome.init(appCtx)
+        Library.watchStorage(appCtx)
         BackgroundAccess.init(appCtx)
         exo = build()
         // Thiết bị đầu ra cắm/rút (USB DAC, HDMI…): áp lại lựa chọn đầu ra ưu tiên.

@@ -151,3 +151,6 @@ Repo GitHub đổi từ `PhungP/grape2play` thành `PhungP/GRAPE2Play`. Cập nh
 
 ## 3.1.2 — Thư mục DLNA/NAS tìm đúng cây thư mục (versionCode 115)
 - Quét DLNA/NAS tìm cây thư mục ở cấp gốc và trong từng container gốc; bỏ qua kiểu xem Album/Artist/Genre; không còn tầng "Folders" thừa ở đầu cây. Test DV1–DV8. Chưa thử với máy chủ thật; cần quét lại nguồn.
+
+## 3.1.3 — ẩn bài của ổ USB đã rút (versionCode 116)
+- Bài trên ổ ngoài không còn mặt bị ẩn khỏi thư viện (vẫn giữ trong cache, cắm lại hiện lại); nghe sự kiện cắm/rút ổ khi app chạy. Chưa thử rút/cắm thật; chưa có test riêng.
