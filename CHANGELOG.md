@@ -154,3 +154,6 @@ Repo GitHub đổi từ `PhungP/grape2play` thành `PhungP/GRAPE2Play`. Cập nh
 
 ## 3.1.3 — ẩn bài của ổ USB đã rút (versionCode 116)
 - Bài trên ổ ngoài không còn mặt bị ẩn khỏi thư viện (vẫn giữ trong cache, cắm lại hiện lại); nghe sự kiện cắm/rút ổ khi app chạy. Chưa thử rút/cắm thật; chưa có test riêng.
+
+## 3.1.4 — ảnh bìa nguồn + log chẩn đoán thư mục (versionCode 117)
+- Ô nguồn: biểu tượng máy chủ (NAS/DLNA), logo Google Drive/OneDrive. Thêm log `W/Folder` và tự lùi cấp khi đường dẫn thư mục không khớp (chẩn đoán lỗi mở nguồn WiiM; chưa tìm ra nguyên nhân gốc). Chưa xem trên thiết bị thật.

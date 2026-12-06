@@ -15,6 +15,8 @@ import androidx.compose.foundation.lazy.grid.itemsIndexed
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Album
+import androidx.compose.material.icons.filled.Dns
+import androidx.compose.ui.graphics.drawscope.withTransform
 import androidx.compose.material.icons.filled.Folder
 import androidx.compose.material.icons.filled.Headphones
 import androidx.compose.material.icons.filled.Mic
@@ -150,9 +152,43 @@ private fun FolderGlyph(icon: Int, bg: Color, modifier: Modifier) {
     }
 }
 
+private class SourceBrand(val bg: Color)
+/** Nguồn từ xa có ảnh bìa riêng thay cho ảnh bài hát: NAS/DLNA = máy chủ, Google Drive/OneDrive = logo của dịch vụ. Ổ cục bộ giữ kiểu cũ. */
+private fun sourceBrand(type: String): SourceBrand? = when (type) {
+    "smb", "dav", "dlna" -> SourceBrand(Color(0xFF2F4F5F))
+    "gdrive" -> SourceBrand(Color(0xFFF4F6F8))
+    "onedrive" -> SourceBrand(Color(0xFFEAF3FB))
+    else -> null
+}
+
+private val DRIVE_PATHS = listOf(
+    0xFF0066DA to "m6.6 66.85 3.85 6.65c.8 1.4 1.95 2.5 3.3 3.3l13.75-23.8h-27.5c0 1.55.4 3.1 1.2 4.5z",
+    0xFF00AC47 to "m43.65 25-13.75-23.8c-1.35.8-2.5 1.9-3.3 3.3l-25.4 44a9.06 9.06 0 0 0-1.2 4.5h27.5z",
+    0xFFEA4335 to "m73.55 76.8c1.35-.8 2.5-1.9 3.3-3.3l1.6-2.75 7.65-13.25c.8-1.4 1.2-2.95 1.2-4.5h-27.502l5.852 11.5z",
+    0xFF00832D to "m43.65 25 13.75-23.8c-1.35-.8-2.9-1.2-4.5-1.2h-18.5c-1.6 0-3.15.45-4.5 1.2z",
+    0xFF2684FC to "m59.8 53h-32.3l-13.75 23.8c1.35.8 2.9 1.2 4.5 1.2h50.8c1.6 0 3.15-.45 4.5-1.2z",
+    0xFFFFBA00 to "m73.4 26.5-12.7-22c-.8-1.4-1.95-2.5-3.3-3.3l-13.75 23.8 16.15 28h27.45c0-1.55-.4-3.1-1.2-4.5z",
+)
+
+@Composable
+private fun SourceLogo(type: String?, modifier: Modifier) {
+    when (type) {
+        "gdrive" -> Canvas(modifier) {
+            val k = size.minDimension / 87.3f
+            val dy = (size.height - 78f * k) / 2f
+            for ((c, d) in DRIVE_PATHS) {
+                val path = androidx.compose.ui.graphics.vector.PathParser().parsePathString(d).toPath()
+                withTransform({ translate(0f, dy); scale(k, k, Offset.Zero) }) { drawPath(path, Color(c)) }
+            }
+        }
+        "onedrive" -> androidx.compose.foundation.Image(androidx.compose.ui.res.painterResource(R.drawable.logo_onedrive), null, modifier)
+        else -> Icon(Icons.Filled.Dns, null, tint = Color.White, modifier = modifier)
+    }
+}
+
 /** Ô thư mục: vuông 1:1, nền màu phẳng tối dịu, ở giữa một biểu tượng trắng và một chữ cái lớn; không viền, không chữ nhỏ, không đổ bóng. Tên thư mục ở dưới. */
 @Composable
-internal fun FolderTile(name: String, count: Int, cover: Track?, unit: String = "bài", onClick: () -> Unit) {
+internal fun FolderTile(name: String, count: Int, cover: Track?, unit: String = "bài", srcType: String? = null, onClick: () -> Unit) {
     val ctx = androidx.compose.ui.platform.LocalContext.current
     val meta = AiMeta.map[name]
     val shown = meta?.title?.takeIf { it.isNotBlank() } ?: name
@@ -162,9 +198,11 @@ internal fun FolderTile(name: String, count: Int, cover: Track?, unit: String = 
     if (!look.known && genre == null && meta == null) LaunchedEffect(name) { FolderGenre.fetch(ctx, name) }
     Focusable(onClick, Modifier.fillMaxWidth(), RoundedCornerShape(12.dp)) {
         Column(Modifier.padding(8.dp)) {
-            BoxWithConstraints(Modifier.fillMaxWidth().aspectRatio(1f).clip(RoundedCornerShape(10.dp)).background(look.color)) {
+            val brand = srcType?.let { sourceBrand(it) }
+            BoxWithConstraints(Modifier.fillMaxWidth().aspectRatio(1f).clip(RoundedCornerShape(10.dp)).background(brand?.bg ?: look.color)) {
                 val w = maxWidth
-                if (cover != null) CoverImage(cover, Modifier.fillMaxSize(), 0)
+                if (brand != null) SourceLogo(srcType, Modifier.align(Alignment.Center).size(w * 0.6f))
+                else if (cover != null) CoverImage(cover, Modifier.fillMaxSize(), 0)
                 else Column(Modifier.fillMaxSize(), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center) {
                     FolderGlyph(look.icon, look.color, Modifier.size(w * 0.36f))
                     Spacer(Modifier.height(w * 0.04f))
@@ -186,7 +224,13 @@ fun FolderBrowser(all: List<Track>, onNav: (Screen) -> Unit, onScope: ((List<Tra
     val root = remember(all) { build(all) }
     var crumbs by LibNav.crumbs
     var node = root
-    for (c in crumbs) node = node.dirs[c] ?: break
+    var resolved = 0
+    for (c in crumbs) { node = node.dirs[c] ?: break; resolved++ }
+    // Đường dẫn đã lưu/đã bấm mà không còn khớp thư mục nào (đổi tên nguồn, quét lại…): tiêu đề không được nói một đằng, nội dung một nẻo.
+    if (resolved < crumbs.size) LaunchedEffect(crumbs, root) {
+        AppLog.w("Folder", "không mở được thư mục \"${crumbs[resolved]}\" (cấp ${resolved + 1}/${crumbs.size}); có ${node.dirs.size} thư mục con: ${node.dirs.keys.take(8).joinToString(" | ")}")
+        crumbs = crumbs.take(resolved)
+    }
     BackHandler(enabled = crumbs.isNotEmpty()) { crumbs = crumbs.dropLast(1) }
     val direct = remember(node) { node.tracks.sortedWith(compareBy({ if (it.no > 0) it.no else Int.MAX_VALUE }, { it.path.lowercase() })) }
     val dirs = remember(node, crumbs, SourceOrder.order.value) { if (crumbs.isEmpty()) node.dirs.values.sortedBy { SourceOrder.rankOfName(it.name) } else node.dirs.values.toList() }
@@ -225,7 +269,7 @@ fun FolderBrowser(all: List<Track>, onNav: (Screen) -> Unit, onScope: ((List<Tra
             horizontalArrangement = Arrangement.spacedBy(if (compact) 10.dp else 18.dp),
             verticalArrangement = Arrangement.spacedBy(if (compact) 10.dp else 18.dp),
         ) {
-            items(dirs, key = { "d:" + it.name }) { d -> FolderTile(d.name, d.count, d.first()) { crumbs = crumbs + d.name } }
+            items(dirs, key = { "d:" + it.name }) { d -> FolderTile(d.name, d.count, d.first(), srcType = if (crumbs.isEmpty()) d.first()?.src?.let { SourceStore.get(it)?.type } else null) { crumbs = crumbs + d.name } }
             // TV, kiểu Lưới: bài hát cũng là ô có ảnh bìa (như thư mục); điện thoại giữ dòng ngang.
             if (compact) itemsIndexed(direct, span = { _, _ -> GridItemSpan(maxLineSpan) }) { i, t ->
                 TrackRow(i, t, t.path == cur?.path) { Playback.play(direct, i, false); onNav(Screen.NOW) }

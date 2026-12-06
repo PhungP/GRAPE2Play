@@ -1,4 +1,13 @@
-# TEST REPORT — 3.1.3
+# TEST REPORT — 3.1.4
+
+## 3.1.4 — kết quả (2026-12-06)
+| Loại | Kết quả |
+|---|---|
+| Unit test lõi (`./run_core_tests.sh`) | `passed=10308 failed=0` [UNIT] (không thêm test mới) |
+| Build | `:app:compileDebugKotlin` thành công; assembleRelease: xem bước phát hành |
+| **Chưa kiểm tra** | Giao diện ô nguồn (logo) trên thiết bị; lỗi mở thư mục nguồn WiiM chưa tái hiện; phần cứng |
+
+---
 
 ## 3.1.3 — kết quả (2026-12-04)
 | Loại | Kết quả |

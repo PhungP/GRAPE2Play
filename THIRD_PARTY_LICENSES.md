@@ -24,3 +24,6 @@ provider's own terms, and API keys are supplied by the user where required.
 - Google Drive / Google OAuth, Microsoft OneDrive / Microsoft identity (cloud sources)
 - OpenRouter, NVIDIA API (optional AI features, user-supplied key)
 - ipwho.is, ipapi.co (approximate location)
+
+## Logo dịch vụ đám mây (nhận diện nguồn trong Thư viện)
+- Google Drive icon (2020) và Microsoft OneDrive icon (2025–nay), lấy từ Wikimedia Commons. Đây là nhãn hiệu của Google LLC và Microsoft Corporation; app chỉ dùng để chỉ ra nguồn Google Drive/OneDrive mà người dùng đã kết nối, không hàm ý được các hãng bảo trợ.
