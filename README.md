@@ -1,5 +1,7 @@
 # GRAPEPlay
 
+**Hướng dẫn sử dụng / User guide:** [Tiếng Việt](docs/USER_GUIDE.vi.md) · [English](docs/USER_GUIDE.en.md)
+
 Build: mở thư mục bằng Android Studio (Koala+) → Sync → Run / Build APK. Package: `com.grape.play` (đổi tên từ NHOPlay, cài như app mới).
 
 ## Bản 0.2.1 — sửa lỗi FLAC
