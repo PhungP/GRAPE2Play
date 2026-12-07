@@ -1,4 +1,13 @@
-# TEST REPORT — 3.1.4
+# TEST REPORT — 3.1.5
+
+## 3.1.5 — kết quả (2026-12-07)
+| Loại | Kết quả |
+|---|---|
+| Unit test lõi (`./run_core_tests.sh`) | `passed=10308 failed=0` [UNIT] (không thêm test mới) |
+| Build | `:app:compileDebugKotlin` thành công; assembleRelease: xem bước phát hành |
+| **Chưa kiểm tra** | Đăng nhập Drive bằng Client ID riêng; giao diện hộp "Nâng cao"; phần cứng |
+
+---
 
 ## 3.1.4 — kết quả (2026-12-06)
 | Loại | Kết quả |

@@ -101,7 +101,7 @@ class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         Device.tv = isTv
-        SourceStore.init(applicationContext)
+        SourceStore.init(applicationContext); GoogleClient.init(applicationContext)
         BurnIn.init(applicationContext)
         SourceVisibility.init(applicationContext)
         Playback.init(applicationContext)

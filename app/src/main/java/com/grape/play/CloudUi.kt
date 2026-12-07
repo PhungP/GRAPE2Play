@@ -55,6 +55,7 @@ fun CloudLoginPanel(type: String, onAdded: () -> Unit) {
     var session by remember(type) { mutableStateOf<LoginSession?>(null) }
     var tokens by remember(type) { mutableStateOf<Tokens?>(null) }
     var account by remember(type) { mutableStateOf("" to "") }
+    var usedCustom by remember(type) { mutableStateOf(false) }
     DisposableEffect(type) { onDispose { h.job?.cancel(); h.ses?.cancel(); Cloud.forget(sid) } }
 
     fun begin() {
@@ -62,6 +63,7 @@ fun CloudLoginPanel(type: String, onAdded: () -> Unit) {
         h.job?.cancel(); h.ses?.cancel()
         h.job = scope.launch {
             try {
+                usedCustom = type == "gdrive" && GoogleClient.hasCustom()
                 val ses = CloudAuth.start(type); h.ses = ses; session = ses
                 val tk = ses.await()
                 Cloud.prime(sid, tk.access, tk.expiresIn)
@@ -89,6 +91,7 @@ fun CloudLoginPanel(type: String, onAdded: () -> Unit) {
                 T("Có thể thêm nhiều tài khoản — mỗi lần đăng nhập là một nguồn riêng.", 15, C.Gold, lines = 2)
                 if (!Cloud.configured(type)) T("⚠ Chưa cấu hình Client ID cho $title. Mở OAuthConfig.kt và làm theo README (mục “Đăng nhập đám mây”).", 16, C.Gold, lines = 3)
                 if (msg.isNotEmpty()) T(msg, 16, C.Gold, lines = 4)
+                if (type == "gdrive") GoogleClientBox()
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
                     PrimaryButton(if (phase == "error") "Thử lại" else "Bắt đầu đăng nhập bằng điện thoại") { begin() }
                 }
@@ -134,6 +137,7 @@ fun CloudLoginPanel(type: String, onAdded: () -> Unit) {
                         val old = SourceStore.list.value.firstOrNull { it.type == type && it.user.equals(account.first, ignoreCase = true) }
                         val s = Source(old?.id ?: sid, type, "$title · ${account.first}", host = account.second, root = id, url = path, user = account.first, pass = tk.refresh)
                         if (old != null) { Cloud.forget(old.id); SourceStore.update(s) } else SourceStore.add(s)
+                        if (type == "gdrive") GoogleClient.mark(s.id, usedCustom)
                         if (old != null) Cloud.prime(s.id, tk.access, tk.expiresIn)
                         Library.scanSourceAsync(ctx, s); onAdded()
                     }
@@ -171,6 +175,35 @@ private fun FolderPick(s: Source, onChoose: (id: String, path: String) -> Unit) 
             Focusable({ stack = stack + (f.id to f.name) }, Modifier.fillMaxWidth()) {
                 Row(Modifier.padding(14.dp, 8.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) { T("▸", 20, C.Gold); T(f.name, 20, C.Text) }
             }
+        }
+    }
+}
+
+/** Tuỳ chọn nâng cao: Client ID/Secret Google riêng (Google Cloud Console ▸ Credentials ▸ OAuth client ID, loại "Desktop app", bật Google Drive API). */
+@Composable
+private fun GoogleClientBox() {
+    var open by remember { mutableStateOf(GoogleClient.hasCustom()) }
+    var id by remember { mutableStateOf(GoogleClient.customId()) }
+    var secret by remember { mutableStateOf(GoogleClient.customSecret()) }
+    var saved by remember { mutableStateOf(GoogleClient.hasCustom()) }
+    var note by remember { mutableStateOf("") }
+    GhostButton(if (open) "▾ Nâng cao: Client ID Google riêng" else "▸ Nâng cao: dùng Client ID Google riêng (tuỳ chọn)") { open = !open }
+    if (open) NoteBox {
+        T("Dùng khi app báo hết hạn mức 100 người dùng của Google. Tạo OAuth client loại “Desktop app” trong dự án Google Cloud của bạn (bật Google Drive API) rồi dán vào đây. Chỉ áp dụng cho các lần đăng nhập mới; nguồn Drive đã thêm vẫn dùng client cũ.", 15, C.Muted, lines = 6)
+        Field("Client ID", id, { id = it; saved = false })
+        Field("Client Secret", secret, { secret = it; saved = false }, password = true)
+        if (note.isNotEmpty()) T(note, 15, C.Gold, lines = 2)
+        Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+            PrimaryButton(if (saved) "Đã lưu" else "Lưu") {
+                note = when {
+                    id.isBlank() && secret.isBlank() -> { GoogleClient.clear(); saved = false; "Đã xoá client riêng — dùng client có sẵn." }
+                    id.isBlank() || secret.isBlank() -> "Cần nhập cả Client ID và Client Secret."
+                    !id.trim().endsWith(".apps.googleusercontent.com") -> "Client ID phải có dạng …apps.googleusercontent.com."
+                    GoogleClient.save(id, secret) -> { saved = true; "Đã lưu. Bấm đăng nhập để dùng client này." }
+                    else -> "Không lưu được (không mã hoá được Client Secret trên máy này)."
+                }
+            }
+            if (GoogleClient.hasCustom()) GhostButton("Xoá client riêng") { GoogleClient.clear(); id = ""; secret = ""; saved = false; note = "Đã xoá client riêng — dùng client có sẵn." }
         }
     }
 }

@@ -157,3 +157,6 @@ Repo GitHub đổi từ `PhungP/grape2play` thành `PhungP/GRAPE2Play`. Cập nh
 
 ## 3.1.4 — ảnh bìa nguồn + log chẩn đoán thư mục (versionCode 117)
 - Ô nguồn: biểu tượng máy chủ (NAS/DLNA), logo Google Drive/OneDrive. Thêm log `W/Folder` và tự lùi cấp khi đường dẫn thư mục không khớp (chẩn đoán lỗi mở nguồn WiiM; chưa tìm ra nguyên nhân gốc). Chưa xem trên thiết bị thật.
+
+## 3.1.5 — Client ID Google riêng cho Drive (versionCode 118)
+- Mục "Nâng cao" khi đăng nhập Google Drive: dán Client ID/Secret riêng (secret mã hoá Keystore) để không phụ thuộc hạn mức 100 người của client chung; nguồn đã có vẫn dùng client cũ. Ghi rõ giới hạn Drive trong ghi chú. Chưa thử trên thiết bị thật.

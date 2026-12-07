@@ -3,6 +3,16 @@ package com.grape.play
 /** Bản dịch English cho giao diện mới của 3.0.8–3.1.0 (DS phát, Thư viện TV, Smart list, hộp chọn bài). Lang.tr tra bảng này sau LangExtra. */
 internal object LangNew {
     val MAP: Map<String, String> = mapOf(
+        "▾ Nâng cao: Client ID Google riêng" to "▾ Advanced: your own Google Client ID",
+        "▸ Nâng cao: dùng Client ID Google riêng (tuỳ chọn)" to "▸ Advanced: use your own Google Client ID (optional)",
+        "Dùng khi app báo hết hạn mức 100 người dùng của Google. Tạo OAuth client loại “Desktop app” trong dự án Google Cloud của bạn (bật Google Drive API) rồi dán vào đây. Chỉ áp dụng cho các lần đăng nhập mới; nguồn Drive đã thêm vẫn dùng client cũ." to
+            "Use this when Google's 100-user limit is reached. Create an OAuth client of type “Desktop app” in your own Google Cloud project (enable the Google Drive API) and paste it here. It only applies to new sign-ins; Drive sources already added keep using the old client.",
+        "Client Secret" to "Client Secret", "Lưu" to "Save", "Đã lưu" to "Saved", "Xoá client riêng" to "Remove own client",
+        "Đã xoá client riêng — dùng client có sẵn." to "Own client removed — using the built-in client.",
+        "Cần nhập cả Client ID và Client Secret." to "Enter both Client ID and Client Secret.",
+        "Client ID phải có dạng …apps.googleusercontent.com." to "Client ID must look like …apps.googleusercontent.com.",
+        "Đã lưu. Bấm đăng nhập để dùng client này." to "Saved. Start sign-in to use this client.",
+        "Không lưu được (không mã hoá được Client Secret trên máy này)." to "Could not save (Client Secret could not be encrypted on this device).",
         "DS phát" to "Playlists", "Lịch sử" to "History", "Mới thêm" to "Recently added", "Nghe nhiều" to "Most played",
         "Kết quả" to "Results", "Đã chọn" to "Selected", "Đang tính…" to "Calculating…",
         "DANH SÁCH PHÁT" to "PLAYLISTS", "DANH SÁCH THÔNG MINH · tự động, không chỉnh sửa" to "SMART LISTS · automatic, not editable",

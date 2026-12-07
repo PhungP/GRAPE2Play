@@ -103,6 +103,7 @@ private class GoogleSession(private val port: Int, private val server: PairServe
 
         fun create(): GoogleSession {
             val ip = CloudAuth.lanIp() ?: throw IOException("TV chưa kết nối mạng LAN/Wi-Fi")
+            val (clientId, clientSecret) = GoogleClient.forNewLogin()
             val verifier = b64(ByteArray(48).also { SecureRandom().nextBytes(it) })
             val challenge = b64(MessageDigest.getInstance("SHA-256").digest(verifier.toByteArray()))
             val done = CompletableDeferred<Tokens>()
@@ -111,7 +112,7 @@ private class GoogleSession(private val port: Int, private val server: PairServe
             var lastErr: Exception? = null
             for (p in 8765..8785) {
                 val redirect = "http://127.0.0.1:$p"
-                val authUrl = "https://accounts.google.com/o/oauth2/v2/auth?client_id=" + URLEncoder.encode(OAuthConfig.GOOGLE_CLIENT_ID, "UTF-8") +
+                val authUrl = "https://accounts.google.com/o/oauth2/v2/auth?client_id=" + URLEncoder.encode(clientId, "UTF-8") +
                     "&redirect_uri=" + URLEncoder.encode(redirect, "UTF-8") + "&response_type=code&scope=" + URLEncoder.encode(Cloud.GOOGLE_SCOPE, "UTF-8") +
                     "&access_type=offline&prompt=select_account%20consent&code_challenge=$challenge&code_challenge_method=S256"
                 val srv = PairServer(p) { method, path, body ->
@@ -120,7 +121,7 @@ private class GoogleSession(private val port: Int, private val server: PairServe
                         val c = Regex("[?&]code=([^&\\s]+)").find(raw)?.groupValues?.get(1)?.let { URLDecoder.decode(it, "UTF-8") } ?: raw
                         if (c.length < 10) 200 to page(authUrl, "Chưa thấy mã trong nội dung đã dán. Hãy sao chép toàn bộ địa chỉ trên thanh địa chỉ.")
                         else try {
-                            val j = Cloud.postForm(Cloud.GOOGLE_TOKEN, "code" to c, "client_id" to OAuthConfig.GOOGLE_CLIENT_ID, "client_secret" to OAuthConfig.GOOGLE_CLIENT_SECRET,
+                            val j = Cloud.postForm(Cloud.GOOGLE_TOKEN, "code" to c, "client_id" to clientId, "client_secret" to clientSecret,
                                 "redirect_uri" to redirect, "grant_type" to "authorization_code", "code_verifier" to verifier)
                             val rt = j.optString("refresh_token")
                             if (rt.isEmpty()) 200 to page(authUrl, "Google không trả về refresh token. Vào myaccount.google.com/permissions gỡ quyền của ứng dụng rồi thử lại.")

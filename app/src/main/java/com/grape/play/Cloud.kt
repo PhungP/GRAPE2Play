@@ -28,7 +28,7 @@ object Cloud {
     private val cache = HashMap<String, Tok>()
 
     fun isCloud(type: String) = type == "gdrive" || type == "onedrive"
-    fun configured(type: String) = if (type == "gdrive") OAuthConfig.GOOGLE_CLIENT_ID.isNotBlank() && OAuthConfig.GOOGLE_CLIENT_SECRET.isNotBlank() else OAuthConfig.MS_CLIENT_ID.isNotBlank()
+    fun configured(type: String) = if (type == "gdrive") GoogleClient.configured() else OAuthConfig.MS_CLIENT_ID.isNotBlank()
     private fun title(type: String) = if (type == "gdrive") "Google Drive" else "OneDrive"
 
     fun postForm(url: String, vararg kv: Pair<String, String>): JSONObject {
@@ -49,8 +49,8 @@ object Cloud {
         val s = SourceStore.get(s0.id) ?: s0
         cache[s.id]?.let { if (it.exp > System.currentTimeMillis() + 60_000) return it.value }
         val j = try {
-            if (s.type == "gdrive") postForm(GOOGLE_TOKEN, "client_id" to OAuthConfig.GOOGLE_CLIENT_ID, "client_secret" to OAuthConfig.GOOGLE_CLIENT_SECRET,
-                "refresh_token" to s.pass, "grant_type" to "refresh_token")
+            if (s.type == "gdrive") GoogleClient.forSource(s.id).let { (cid, sec) -> postForm(GOOGLE_TOKEN, "client_id" to cid, "client_secret" to sec,
+                "refresh_token" to s.pass, "grant_type" to "refresh_token") }
             else postForm(MS_TOKEN, "client_id" to OAuthConfig.MS_CLIENT_ID, "refresh_token" to s.pass, "grant_type" to "refresh_token", "scope" to MS_SCOPE)
         } catch (e: AuthException) {
             if (e.code == "invalid_grant" || e.code == "interaction_required") throw IOException("Phiên đăng nhập ${title(s.type)} đã hết hạn. Hãy xoá nguồn này rồi đăng nhập lại.")
