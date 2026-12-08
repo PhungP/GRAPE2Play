@@ -1,9 +1,9 @@
 # GRAPE2Play — Sẵn sàng phát hành (chuẩn bị, CHƯA phát hành)
 
-Repo: `PhungP/GRAPE2Play` (remote `origin`). Bản đang phát hành: **v3.1.4** (versionCode 117). Mã nguồn đã nâng lên **3.1.5 / 118**.
+Repo: `PhungP/GRAPE2Play` (remote `origin`). Bản đang phát hành: **v3.1.6** (versionCode 118). Mã nguồn đã nâng lên **3.1.6 / 119**.
 
 ## Phiên bản (đã được chủ dự án phê duyệt)
-`versionName 3.1.5`, `versionCode 118`. `Updater` so tag với versionName (`v3.1.5`) và cần đúng **một** tệp `.apk` đính kèm.
+`versionName 3.1.6`, `versionCode 119`. `Updater` so tag với versionName (`v3.1.6`) và cần đúng **một** tệp `.apk` đính kèm.
 
 ## Điều kiện còn thiếu để phát hành chính thức
 1. Keystore release của chủ dự án (chứng chỉ SHA-256 mong đợi `853ecf48…06f4`) — không có trên máy này.
@@ -15,7 +15,7 @@ Repo: `PhungP/GRAPE2Play` (remote `origin`). Bản đang phát hành: **v3.1.4**
 ```bash
 cd <thư mục gốc của repo GRAPE2Play đã clone>
 git status --short                    # phải sạch
-# 1) Version 3.1.5/118, CHANGELOG, RELEASE_NOTES đã được cập nhật trong mã nguồn.
+# 1) Version 3.1.6/119, CHANGELOG, RELEASE_NOTES đã được cập nhật trong mã nguồn.
 ./run_core_tests.sh                   # kỳ vọng passed=… failed=0
 # 2) Build release có ký
 export GRAPE_KEYSTORE=/đường/dẫn/khoá.jks GRAPE_KEY_ALIAS=<alias>
@@ -26,16 +26,16 @@ APK=app/build/outputs/apk/release/app-release.apk
 # 3) Xác minh chữ ký + tương thích cài đè với bản 3.1.4 đã phát hành
 gh release download v3.1.4 -R PhungP/GRAPE2Play -p '*.apk' -D /tmp/old309
 scripts/verify_ota.sh /tmp/old309/*.apk "$APK"        # phải thoát 0
-cp "$APK" GRAPE2Play-3.1.5.apk && shasum -a 256 GRAPE2Play-3.1.5.apk
-# 4) Thử trên thiết bị: adb install -r GRAPE2Play-3.1.5.apk (đè lên 3.1.4), mở app, kiểm dữ liệu (ACCEPTANCE_GUIDE §9)
+cp "$APK" GRAPE2Play-3.1.6.apk && shasum -a 256 GRAPE2Play-3.1.6.apk
+# 4) Thử trên thiết bị: adb install -r GRAPE2Play-3.1.6.apk (đè lên 3.1.5), mở app, kiểm dữ liệu (ACCEPTANCE_GUIDE §9)
 # 5) Phát hành (chỉ khi mọi điều kiện đạt)
 git push origin main
-git tag -a v3.1.5 -m "GRAPE2Play 3.1.5" && git push origin v3.1.5
-# Ghi chú phát hành lấy từ mục 3.1.5 của RELEASE_NOTES.md (phần trước dòng '---' đầu tiên); không duy trì bản sao riêng
-awk '/^---$/{exit} {print}' RELEASE_NOTES.md > release-notes-3.1.5.md
-gh release create v3.1.5 GRAPE2Play-3.1.5.apk -R PhungP/GRAPE2Play --title "GRAPE2Play 3.1.5" --notes-file release-notes-3.1.5.md --latest
+git tag -a v3.1.6 -m "GRAPE2Play 3.1.6" && git push origin v3.1.6
+# Ghi chú phát hành lấy từ mục 3.1.6 của RELEASE_NOTES.md (phần trước dòng '---' đầu tiên); không duy trì bản sao riêng
+awk '/^---$/{exit} {print}' RELEASE_NOTES.md > release-notes-3.1.6.md
+gh release create v3.1.6 GRAPE2Play-3.1.6.apk -R PhungP/GRAPE2Play --title "GRAPE2Play 3.1.6" --notes-file release-notes-3.1.6.md --latest
 ```
-Không dùng `--prerelease`/`--draft`. Không commit tệp `.apk`/keystore (`.apk` đã bị `.gitignore`); xoá `release-notes-3.1.5.md` sau khi dùng.
+Không dùng `--prerelease`/`--draft`. Không commit tệp `.apk`/keystore (`.apk` đã bị `.gitignore`); xoá `release-notes-3.1.6.md` sau khi dùng.
 
 ## Kiểm tra tự động đã chạy (tại thời điểm soạn)
 Xem mục "Kết quả" trong `docs/CHECKPOINT_phase1-4_2026-11-27.md`. Release không ký: `app-release-unsigned.apk` (≈17 MB, 3 dex, không có thư viện native; `apksigner verify` báo không ký — đúng mong đợi).

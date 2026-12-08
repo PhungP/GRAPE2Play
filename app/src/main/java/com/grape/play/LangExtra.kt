@@ -403,6 +403,8 @@ internal object LangExtra {
         // Đầu ra 2.9.4
         Regex("^(.+) \\(chưa kết nối\\)$") to "\$1 (not connected)",
         Regex("^Loa TV — (.+)$") to "TV speaker — \$1",
+        Regex("^Thẻ nhớ (.+)$") to "Memory card \$1",
+        Regex("^Ổ ngoài (.+)$") to "External drive \$1",
         Regex("^Tai nghe có dây — (.+)$") to "Wired headphones — \$1",
         // Phát nhạc 2.9.3
         Regex("^Chuyển bài tự động: định dạng PCM đầu ra đổi \\((.+) → (.+)\\) và bộ xuất âm thanh được cấu hình lại — nhiều khả năng có khoảng lặng ngắn\\. Chưa đo được khoảng lặng thực tế\\.$") to "Automatic track change: output PCM format changed (\$1 → \$2) and the audio sink was reconfigured — a short silence is likely. Actual silence was not measured.",

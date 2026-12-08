@@ -6,8 +6,9 @@ import okhttp3.Request
 import org.json.JSONObject
 import java.io.IOException
 
-data class CloudFile(val path: String, val name: String, val dir: String)
-data class CloudItem(val id: String, val name: String, val folder: Boolean, val mime: String = "")
+data class CloudFile(val path: String, val name: String, val dir: String, val size: Long = 0, val mtime: Long = 0)
+/** Mục đã phân giải: shortcut Google Drive đã được đổi thành id/loại của ĐÍCH. size/mtime = 0 nghĩa là chưa biết. */
+data class CloudItem(val id: String, val name: String, val folder: Boolean, val mime: String = "", val size: Long = 0, val mtime: Long = 0)
 
 /** Lỗi OAuth do máy chủ trả về (error + error_description). */
 class AuthException(val code: String, msg: String) : IOException(msg)
@@ -69,8 +70,17 @@ object Cloud {
         repeat(3) { attempt ->
             Http.client.newCall(Request.Builder().url(url).header("Authorization", bearer(s)).build()).execute().use { r ->
                 val txt = r.body?.string().orEmpty()
-                when {
-                    r.isSuccessful -> return JSONObject(txt)
+                if (r.isSuccessful) return JSONObject(txt)
+                if (s.type == "gdrive") {
+                    val kind = DriveRules.classify(r.code, txt)
+                    when (kind) {
+                        DriveRules.Kind.AUTH -> { forget(s.id); last = IOException("${title(s.type)}: token bị từ chối (401)") }
+                        DriveRules.Kind.RATE_LIMIT, DriveRules.Kind.SERVER -> last = IOException("${title(s.type)} đang bận (${r.code})")
+                        DriveRules.Kind.NO_PERMISSION -> throw IOException(if (Lang.en.value) "No access to this folder (the owner may have revoked sharing)." else "Không có quyền truy cập thư mục này (chủ sở hữu có thể đã thu hồi chia sẻ).")
+                        DriveRules.Kind.NOT_FOUND -> throw IOException(if (Lang.en.value) "Not found (deleted, or no longer shared with you)." else "Không tìm thấy (đã bị xoá hoặc không còn được chia sẻ với bạn).")
+                        else -> throw IOException("${title(s.type)} lỗi ${r.code}: ${txt.take(140)}")
+                    }
+                } else when {
                     r.code == 401 -> { forget(s.id); last = IOException("${title(s.type)}: token bị từ chối (401)") }
                     r.code == 429 || r.code >= 500 -> last = IOException("${title(s.type)} đang bận (${r.code})")
                     else -> throw IOException("${title(s.type)} lỗi ${r.code}: ${txt.take(140)}")
@@ -86,19 +96,29 @@ object Cloud {
     fun list(s: Source, folderId: String): List<CloudItem> {
         val out = ArrayList<CloudItem>()
         if (s.type == "gdrive") {
-            val q = "'${folderId.ifEmpty { "root" }}' in parents and trashed=false"
+            if (folderId == DriveRules.SHARED_DRIVES) return listSharedDrives(s)
+            val fields = "nextPageToken,files(id,name,mimeType,size,modifiedTime,shortcutDetails(targetId,targetMimeType))"
             val base = "https://www.googleapis.com/drive/v3/files?pageSize=1000&orderBy=folder,name&supportsAllDrives=true&includeItemsFromAllDrives=true" +
-                "&fields=" + Uri.encode("nextPageToken,files(id,name,mimeType)") + "&q=" + Uri.encode(q)
-            var token: String? = null
+                DriveRules.corporaParams(folderId) + "&fields=" + Uri.encode(fields) + "&q=" + Uri.encode(DriveRules.childrenQuery(folderId))
+            var token: String? = null; var brokenShortcuts = 0
             do {
                 val j = getJson(s, if (token == null) base else base + "&pageToken=" + Uri.encode(token))
                 val a = j.optJSONArray("files")
                 for (i in 0 until (a?.length() ?: 0)) {
                     val o = a!!.getJSONObject(i); val m = o.optString("mimeType")
-                    out += CloudItem(o.getString("id"), o.optString("name"), m == "application/vnd.google-apps.folder", m)
+                    val size = o.optString("size").toLongOrNull() ?: 0L
+                    val mtime = runCatching { java.time.Instant.parse(o.optString("modifiedTime")).toEpochMilli() }.getOrDefault(0L)
+                    if (DriveRules.isShortcut(m)) {
+                        // Shortcut: phân giải sang ĐÍCH (id/loại của đích); shortcut hỏng (mất đích/quyền) bị bỏ qua
+                        val sd = o.optJSONObject("shortcutDetails")
+                        val tg = DriveRules.resolveShortcut(sd?.optString("targetId"), sd?.optString("targetMimeType"))
+                        if (tg == null) { brokenShortcuts++; continue }
+                        out += CloudItem(tg.id, o.optString("name"), tg.folder, tg.mime, 0L, mtime)
+                    } else out += CloudItem(o.getString("id"), o.optString("name"), m == DriveRules.FOLDER, m, size, mtime)
                 }
                 token = j.optString("nextPageToken").ifEmpty { null }
             } while (token != null)
+            if (brokenShortcuts > 0) AppLog.i("Drive", "bỏ qua $brokenShortcuts shortcut hỏng (mất đích hoặc mất quyền)")
         } else {
             val head = if (folderId.isEmpty()) "https://graph.microsoft.com/v1.0/me/drive/root/children" else "https://graph.microsoft.com/v1.0/me/drive/items/${Uri.encode(folderId)}/children"
             var url: String? = "$head?\$top=200&\$select=id,name,folder,file"
@@ -112,6 +132,19 @@ object Cloud {
                 url = j.optString("@odata.nextLink").ifEmpty { null }
             }
         }
+        return out
+    }
+
+    /** Ổ đĩa dùng chung (Google Workspace): mỗi ổ là một thư mục gốc, id dạng "sd:<driveId>". Chưa thử trên tài khoản Workspace thật. */
+    private fun listSharedDrives(s: Source): List<CloudItem> {
+        val out = ArrayList<CloudItem>(); var token: String? = null
+        do {
+            val u = "https://www.googleapis.com/drive/v3/drives?pageSize=100&fields=" + Uri.encode("nextPageToken,drives(id,name)")
+            val j = getJson(s, if (token == null) u else u + "&pageToken=" + Uri.encode(token))
+            val a = j.optJSONArray("drives")
+            for (i in 0 until (a?.length() ?: 0)) { val o = a!!.getJSONObject(i); out += CloudItem(DriveRules.DRIVE_PREFIX + o.getString("id"), o.optString("name"), true, DriveRules.FOLDER) }
+            token = j.optString("nextPageToken").ifEmpty { null }
+        } while (token != null)
         return out
     }
 
@@ -129,27 +162,19 @@ object Cloud {
     }
     fun extOf(name: String) = extFor(name, "")
 
-    /** Quét toàn bộ cây thư mục (không đệ quy). Lỗi ở thư mục gốc được ném ra; lỗi ở thư mục con thì bỏ qua thư mục đó. */
+    /** Quét toàn bộ cây thư mục (không đệ quy; chống vòng lặp shortcut và file trùng — xem [DriveWalker]). Lỗi ở thư mục gốc được ném ra; lỗi ở thư mục con thì bỏ qua thư mục đó. */
     fun walk(s: Source, cancelled: () -> Boolean, progress: (folders: Int, files: Int) -> Unit, rep: ScanResult.Report?, sink: (CloudFile) -> Unit): Int {
         val prefix = if (s.type == "gdrive") "gd" else "od"
-        val stack = ArrayDeque<Pair<String, String>>()
-        stack.addLast(s.root to "")
-        var folders = 0; var files = 0; var failed = 0
-        while (stack.isNotEmpty()) {
-            if (cancelled()) { rep?.cancelled = true; break }
-            if (folders > 8000) { rep?.limitReached = true; break }
-            val (id, dir) = stack.removeLast()
-            val items = try { list(s, id) } catch (e: Exception) { if (folders == 0) throw e; failed++; rep?.error(); continue }
-            folders++
-            for (x in items) {
-                if (x.folder) stack.addLast(x.id to (if (dir.isEmpty()) x.name else "$dir/${x.name}"))
-                else if (extFor(x.name, x.mime).isNotEmpty() && (isAudioName(x.name) || x.mime.startsWith("audio/"))) {
-                    files++; sink(CloudFile("$prefix://${s.id}/${x.id}", x.name, dir))
-                }
-            }
-            progress(folders, files)
-        }
-        return failed
+        val r = DriveWalker.walk(
+            { id -> list(s, id).map { DriveWalker.Item(it.id, it.name, it.folder, it.mime, it.size, it.mtime) } },
+            s.root, 8000, cancelled, { f, n -> progress(f, n) },
+            { x -> extFor(x.name, x.mime).isNotEmpty() && (isAudioName(x.name) || x.mime.startsWith("audio/")) },
+            { x, dir -> sink(CloudFile("$prefix://${s.id}/${x.id}", x.name, dir, x.size, x.mtime)) })
+        if (r.cancelled) rep?.cancelled = true
+        if (r.limitReached) rep?.limitReached = true
+        repeat(r.failed) { rep?.error() }
+        if (r.duplicateFiles + r.loopsSkipped > 0) AppLog.i("Drive", "${s.name}: bỏ ${r.duplicateFiles} file trùng id, ${r.loopsSkipped} thư mục/shortcut vòng lặp")
+        return r.failed
     }
 
     /** Đọc nội dung file (hỗ trợ Range/tua), tự gắn token mới nhất cho mỗi lần mở kết nối. */

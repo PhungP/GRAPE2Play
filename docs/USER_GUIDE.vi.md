@@ -68,6 +68,7 @@ Quét tự động thư mục nhạc trên ổ nhớ và USB. Rút USB thì bài
 2. Đăng nhập thực hiện bằng điện thoại: trên TV, app mở một trang nhỏ trong mạng LAN (hoặc mã QR); điện thoại đăng nhập Google, rồi dán địa chỉ trình duyệt dừng ở `127.0.0.1?code=…` (bình thường) vào trang của TV.
 3. Google hiện cảnh báo **"chưa xác minh"**: bấm **Nâng cao ▸ Tiếp tục**. App chỉ xin quyền **chỉ đọc** (`drive.readonly`).
 4. Có thể thêm nhiều tài khoản; mỗi tài khoản là một nguồn riêng.
+5. Từ 3.1.6, ở bước chọn thư mục có thêm **Được chia sẻ với tôi** (thư mục người khác chia sẻ — không cần thêm shortcut vào Drive của tôi) và **Ổ đĩa dùng chung** (Google Workspace). Shortcut được phân giải sang đích thật. *Chưa thử trên tài khoản thật.*
 
 **Giới hạn:** OAuth client dùng chung của app chưa được Google xác minh nên chỉ phục vụ khoảng **100 tài khoản Google đầu tiên** (giới hạn trọn đời của Google). Nếu bạn không đăng nhập được vì hết hạn mức, hoặc muốn không phụ thuộc, bạn có thể tự tạo Client ID Google riêng (miễn phí) và nhập vào mục **Nâng cao** trong màn đăng nhập Google Drive (từ bản 3.1.5). Nguồn đã đăng nhập trước đó không bị ảnh hưởng. Các nguồn khác (OneDrive, NAS, DLNA…) không bị giới hạn này. Đăng nhập bằng Client ID riêng chưa được thử trên thiết bị thật.
 
@@ -81,7 +82,7 @@ Các tab trên TV: **Album · Nghệ sĩ · Bài hát · Thư mục · Thể lo�
 - **Nút lọc nguồn** ở đầu trang: xem Tất cả hoặc từng nguồn. **⚙ Nguồn hiển thị** để tick nguồn muốn hiện và đổi thứ tự ưu tiên bằng ▲ ▼.
 - **Lưới / Danh sách:** đổi cách hiển thị các tab nhóm.
 - **Trộn & phát:** phát ngẫu nhiên toàn bộ phạm vi đang xem.
-- **Tab Thư mục:** duyệt theo cây thư mục. Ở cấp ngoài cùng, mỗi thẻ nguồn có biểu tượng riêng: máy chủ cho NAS/DLNA, logo Google Drive, logo OneDrive.
+- **Tab Thư mục:** duyệt theo cây thư mục. Ở cấp ngoài cùng, mỗi thẻ nguồn có biểu tượng riêng: máy chủ cho NAS/DLNA, logo Google Drive, logo OneDrive; bộ nhớ TV/máy, USB, thẻ nhớ và ổ ngoài có biểu tượng riêng kèm dung lượng còn trống (từ 3.1.6). Android không công khai loại USB/thẻ SD nên khi không chắc, app dùng biểu tượng ổ ngoài trung tính.
 - **Thói quen:** nhạc hay phát, nhạc ít phát, chưa nghe bao giờ, thời gian nghe.
 - Nhãn trên bìa album cho biết định dạng, ví dụ `FLAC 24/96`, `DSD64`.
 
@@ -158,6 +159,7 @@ Một số bố cục Đang phát cho tua ±10 giây bằng ◂ ▸. Phím có t
 - **Mất tiếng ở S/PDIF quang:** xem [mục 6](#6-đầu-ra-âm-thanh).
 - **Loa UPnP tắt/bật lại:** app tự quét lại để lấy địa chỉ điều khiển mới; nếu vẫn lỗi, chọn lại thiết bị ở **Đầu ra**.
 - **Không đăng nhập được Google Drive:** xem phần giới hạn ~100 tài khoản ở [mục 3](#google-drive), hoặc dùng Client ID riêng.
+- **Quét chậm / báo cáo hiệu năng:** từ 3.1.6 mỗi lần quét bộ nhớ ghi một dòng `ScanMetrics` trong Nhật ký lỗi (chỉ có số, không có tên file). Gửi dòng này kèm loại USB và hệ file để giúp tối ưu.
 - **Gửi lỗi:** Cài đặt ▸ **Nhật ký lỗi** (Xem / gửi nhật ký) cho phép xem và xuất nhật ký (nhật ký hiển thị theo ngôn ngữ giao diện).
 
 ## 12. Giới hạn đã biết

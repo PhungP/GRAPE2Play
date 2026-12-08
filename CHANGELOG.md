@@ -160,3 +160,9 @@ Repo GitHub đổi từ `PhungP/grape2play` thành `PhungP/GRAPE2Play`. Cập nh
 
 ## 3.1.5 — Client ID Google riêng cho Drive (versionCode 118)
 - Mục "Nâng cao" khi đăng nhập Google Drive: dán Client ID/Secret riêng (secret mã hoá Keystore) để không phụ thuộc hạn mức 100 người của client chung; nguồn đã có vẫn dùng client cũ. Ghi rõ giới hạn Drive trong ghi chú. Chưa thử trên thiết bị thật.
+
+## 3.1.6 — Drive chia sẻ, ô ổ lưu trữ, số đo quét (versionCode 119)
+- Google Drive: "Được chia sẻ với tôi", "Ổ đĩa dùng chung", phân giải shortcut, chống vòng lặp/file trùng, phân loại lỗi 403/404, cache so size+mtime (`DriveWalker`, `DriveRules`).
+- Ô ổ lưu trữ: biểu tượng TV/điện thoại/USB/thẻ nhớ/ổ ngoài + dung lượng; phân loại bằng StorageManager (`StorageVolumes`, `StorageRules`), không đoán khi không chắc.
+- Quét: dòng `ScanMetrics` (B-0); không ghi lại cache khi không đổi; kiểm tra đuôi trước stat; đệm 64 KB cho header FLAC/DSD. Chưa đo lợi ích trên thiết bị thật.
+

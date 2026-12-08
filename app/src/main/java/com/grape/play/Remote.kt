@@ -54,10 +54,10 @@ object Http {
 }
 
 /** Đọc file cục bộ theo khối 256 KB căn hàng 64 KB, đọc đủ dữ liệu — ổn định hơn cho ổ NTFS/USB. */
-class LocalReader(path: String) : RemoteReader {
+class LocalReader(path: String, cacheKb: Int = 256) : RemoteReader {
     private val f = RandomAccessFile(path, "r")
     override val size: Long = f.length()
-    private val cache = ByteArray(256 * 1024)
+    private val cache = ByteArray(maxOf(64, cacheKb) * 1024)
     private var bs = -1L
     private var bl = 0
     override fun read(pos: Long, buf: ByteArray, off: Int, len: Int): Int {

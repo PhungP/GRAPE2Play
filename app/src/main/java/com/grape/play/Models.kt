@@ -71,7 +71,7 @@ fun localRoot(p: String): String? {
         else -> null
     }
 }
-fun rootLabelOf(r: String) = if (r.startsWith("/storage/emulated") || r.startsWith("/sdcard")) (if (Device.tv) "Bộ nhớ TV" else "Bộ nhớ máy") else "USB " + r.substringAfterLast('/')
+fun rootLabelOf(r: String) = StorageVolumes.label(r)
 fun dirLabel(dir: String): String {
     if (dir.startsWith("smb://") || dir.startsWith("dav://")) {
         val rest = dir.substringAfter("://")

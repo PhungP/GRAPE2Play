@@ -5,6 +5,16 @@ public final class ScanPolicy {
     private ScanPolicy() {}
 
     /**
+     * Có cần ghi lại file cache sau lần quét cục bộ không? Không cần khi: kết quả y hệt cache cũ (không file mới/đổi/xoá, cùng số bài),
+     * file cache đang tồn tại, và lần quét hoàn tất. Thiếu file cache (xoá tay, lần đầu) → luôn ghi. (B-3.1.6: bỏ ghi lại hàng MB mỗi lần quét không đổi.)
+     */
+    public static boolean shouldWriteCache(boolean persist, boolean cacheFileExists, int newFiles, int modifiedFiles, int deletedFiles, int oldCount, int newCount, boolean readFailures) {
+        if (!persist) return false;
+        if (!cacheFileExists) return true;
+        return newFiles != 0 || modifiedFiles != 0 || deletedFiles != 0 || oldCount != newCount || readFailures;
+    }
+
+    /**
      * Kết quả RỖNG của nguồn từ xa có đáng tin không? KHÔNG, với mọi loại nguồn: thư mục chia sẻ có thể trả rỗng khi ổ đĩa bị tháo/chưa mount,
      * DLNA đang lập chỉ mục, đám mây hết quyền… Liệt kê thành công không chứng minh nguồn thật sự rỗng. Cache cũ được giữ nguyên.
      */

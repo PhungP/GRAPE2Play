@@ -81,7 +81,7 @@ object Library {
             app.registerReceiver(object : BroadcastReceiver() {
                 override fun onReceive(c: Context, i: Intent) {
                     val mounted = i.action == Intent.ACTION_MEDIA_MOUNTED
-                    scope.launch { delay(1500); if (mounted) rescanLocal(app) else reapply() }   // chờ hệ thống gỡ thư mục của ổ rồi mới lọc lại
+                    scope.launch { delay(1500); StorageVolumes.refresh(app); if (mounted) rescanLocal(app) else reapply() }   // chờ hệ thống gỡ thư mục của ổ rồi mới lọc lại
                 }
             }, f)
         }
@@ -157,7 +157,7 @@ object Library {
         File("/storage").listFiles()?.forEach { if (it.name != "self" && it.name != "emulated" && it.isDirectory) add(it) }
         return r.values.toList()
     }
-    private fun rootLabel(f: File) = if (f.path.startsWith("/storage/emulated") || f.path.startsWith("/sdcard")) "TV" else "USB ${f.name}"
+    private fun rootLabel(f: File) = if (f.path.startsWith("/storage/emulated") || f.path.startsWith("/sdcard")) "TV" else StorageVolumes.label(f.path)
 
     private val cacheMutex = Mutex()
     private val startup = StartupScan()
@@ -167,6 +167,7 @@ object Library {
         cacheMutex.withLock {
             if (cacheLoaded.value) return
             withContext(Dispatchers.IO) {
+                StorageVolumes.refresh(ctx)
                 for (id in listOf("local") + SourceStore.list.value.map { it.id })
                     readCache(ctx, id)?.let { publish(id, it) }
                 cacheLoaded.value = true
@@ -222,8 +223,11 @@ object Library {
 
     private fun scanLocalOnce(ctx: Context, active: () -> Boolean) {
         begin()
+        StorageVolumes.refresh(ctx)
         val rep = ScanResult.Report("local", System.currentTimeMillis())
         val oldList = cached("local")
+        val mx = ScanMetrics("local"); val tTotal = System.nanoTime()     // B-0: chỉ ĐO (nhật ký), không đổi hành vi quét
+        fun usedMem() = Runtime.getRuntime().let { it.totalMemory() - it.freeMemory() }
         try {
             status.value = "Đang quét bộ nhớ TV & USB…"
             val old = oldList.associateBy { it.path }
@@ -239,24 +243,30 @@ object Library {
                 val readable = root.listFiles() != null
                 val info = RootScan(root, readable); infos += info
                 if (!readable) { info.errors++; rep.unreadable(root.path + "/") }
+                val tWalk = System.nanoTime()
                 val files = if (!readable) emptyList() else root.walkTopDown()
                     .onEnter { d -> !d.name.startsWith(".") && d.name != "Android" && d.name != "LOST.DIR" }
                     .onFail { f, _ -> info.errors++; rep.unreadable(f.path + "/") }       // thư mục con không đọc được: KHÔNG coi bài trong đó là đã xoá
                     .takeWhile { active() }
-                    .filter { it.isFile && isAudioName(it.name) }.toList()
-                info.found = files.size
+                    .filter { isAudioName(it.name) && it.isFile }.toList()
+                mx.traversalDiscoveryNs += System.nanoTime() - tWalk; mx.samplePeak(usedMem())
+                info.found = files.size; mx.totalFiles += files.size; mx.supportedFiles += files.size
                 report += "${rootLabel(root)}: " + if (!readable) "không đọc được" else "${files.size}"
                 for (f in files) {
                     if (!active()) { rep.cancelled = true; break@scan }
                     if (!seen.add(f.path)) continue
+                    val tStat = System.nanoTime()
                     val size = f.length(); val mt = f.lastModified()
                     val o = old[f.path]
+                    mx.cacheCompareNs += System.nanoTime() - tStat
                     val t = when {
-                        o != null && o.ver >= META_VER && o.mtime == mt && o.size == size -> o  // không đổi và đã có thẻ đầy đủ: giữ nguyên
+                        o != null && o.ver >= META_VER && o.mtime == mt && o.size == size -> { mx.cacheHit++; mx.unchangedFiles++; o }  // không đổi và đã có thẻ đầy đủ: giữ nguyên
                         else -> {
-                            reread++
+                            reread++; mx.cacheMiss++; if (o == null) mx.newFiles++ else mx.modifiedFiles++
                             val disp = Recycle.displayDir(f.path)
+                            val tMeta = System.nanoTime()
                             val n = readMeta(f.path, "local", disp).let { if (disp.isNotEmpty()) it.copy(dir = disp) else it }
+                            mx.addMetadata(System.nanoTime() - tMeta)
                             // đọc lỗi (không ra thời lượng) mà trước đó đã có thẻ tốt → giữ thẻ cũ, không ghi đè bằng dữ liệu rỗng
                             if (o != null && n.durationMs == 0L && o.durationMs > 0L) { failedRead++; o.copy(size = size, mtime = mt) }
                             else n.copy(size = size, mtime = mt)
@@ -266,7 +276,7 @@ object Library {
                     // Bản xem tăng dần = danh sách cũ + bản đã thấy: không bao giờ thu hẹp; chỉ publish khi có thay đổi thật và tối đa ~1 lần/giây
                     view.offer(t)
                     val now = System.currentTimeMillis()
-                    if (view.due(now)) publish("local", view.snapshot(now))
+                    if (view.due(now)) { val tPub = System.nanoTime(); publish("local", view.snapshot(now)); mx.publishNs += System.nanoTime() - tPub; mx.publishes++; mx.samplePeak(usedMem()) }
                 }
             }
             if (!active()) rep.cancelled = true
@@ -282,13 +292,23 @@ object Library {
                 val other = ri.readable && runCatching { ri.root.list()?.isNotEmpty() == true }.getOrDefault(false)
                 ScanPolicy.judgeRoot(ri.root.path, ri.readable, ri.errors, mounted, other, ri.found, oldCounts[i])
             }
+            val tRec = System.nanoTime()
             val rec = ScanMerge.reconcileRoots(oldList, out, { it.path }, res, states) { t -> val f = File(t.path); !f.exists() && f.parentFile?.list() != null }    // chỉ xoá khi file thật sự không còn và thư mục cha đọc được
-            publish("local", rec.items)
-            if (rec.persist) writeCache(ctx, "local", rec.items)
+            mx.reconcileNs = System.nanoTime() - tRec
+            val tPub2 = System.nanoTime(); publish("local", rec.items); mx.publishNs += System.nanoTime() - tPub2; mx.publishes++
+            val tDb = System.nanoTime()
+            // Không ghi lại cache (hàng MB) khi kết quả y hệt cache cũ (xem [ScanPolicy.shouldWriteCache]); chưa đo lợi ích trên thiết bị thật
+            val newN = mx.newFiles; val modN = mx.modifiedFiles; val delN = maxOf(0, oldList.size + newN - rec.items.size)
+            val doWrite = ScanPolicy.shouldWriteCache(rec.persist, cacheFile(ctx, "local").exists(), newN, modN, delN, oldList.size, rec.items.size, failedRead > 0)
+            if (doWrite) writeCache(ctx, "local", rec.items)
+            mx.dbWriteNs = System.nanoTime() - tDb; mx.samplePeak(usedMem())
             if (res.outcome == ScanResult.Outcome.COMPLETE || res.outcome == ScanResult.Outcome.PARTIAL)
                 runCatching { relink(old.values, rec.items) }.onFailure { AppLog.i("Library", "relink lỗi: ${it.message}") }
             val kept = rec.items.size - out.size
             if (kept > 0) report += "giữ $kept bài chưa xác nhận được"
+            mx.deletedFiles = maxOf(0, oldList.size + mx.newFiles - rec.items.size); mx.errors = infos.sumOf { it.errors } + failedRead
+            mx.cancellations = if (rep.cancelled) 1 else 0; mx.totalNs = System.nanoTime() - tTotal
+            AppLog.i("ScanMetrics", mx.toLine())
             if (reread > 0 || failedRead > 0) AppLog.i("Library", "quét local: đọc lại $reread file, $failedRead file đọc lỗi (giữ thẻ cũ)")
             AppLog.i("Library", "quét local: ${res.outcome} · ${out.size} bài (cache ${res.previous}) · ${res.durationMs} ms · ${res.failures} lỗi/vùng không đọc được" + (if (rec.note.isNotEmpty()) " · ${rec.note}" else ""))
             status.value = (if (res.outcome == ScanResult.Outcome.COMPLETE) "Đã quét: " else "Quét ${when (res.outcome) { ScanResult.Outcome.CANCELLED -> "đã dừng"; else -> "chưa đầy đủ" }}: ") + report.joinToString(" · ") + (if (rec.note.isNotEmpty()) " · ${rec.note}" else "")
@@ -344,7 +364,10 @@ object Library {
                         async {
                             sem.withPermit {
                                 if (!stopped()) {
-                                    val t = old[cf.path]?.takeIf { it.ver >= META_VER } ?: readCloudMeta(cf, s.id).let { n -> old[cf.path]?.takeIf { n.durationMs == 0L && it.durationMs > 0 } ?: n }
+                                    // Dùng lại thẻ đã cache khi size/mtime khớp (hoặc chưa biết — cache cũ/OneDrive); size/mtime mới được ghi vào để lần sau so khớp (xem [DriveRules.reuse])
+                                    val o = old[cf.path]
+                                    val t = if (o != null && o.ver >= META_VER && DriveRules.reuse(o.size, o.mtime, cf.size, cf.mtime)) { if (o.size == 0L && o.mtime == 0L && (cf.size > 0L || cf.mtime > 0L)) o.copy(size = cf.size, mtime = cf.mtime) else o }
+                                    else readCloudMeta(cf, s.id).let { n -> (o?.takeIf { n.durationMs == 0L && it.durationMs > 0 } ?: n).copy(size = cf.size, mtime = cf.mtime) }
                                     acc.add(t); view.offer(t)
                                     val d = done.incrementAndGet()
                                     if (d % 20 == 0) status.value = "Đọc thẻ nhạc ${s.name}: $d/${files.size}"
@@ -428,7 +451,7 @@ object Library {
 
     /** FLAC: đọc thẻ + thông số thẳng từ header (Android 8 / MediaMetadataRetriever hay thiếu thẻ và thời lượng). */
     private fun flacMeta(path: String, src: String, name: String, album: String): Track? = try {
-        val rd = Remote.reader(path)
+        val rd = if (path.startsWith("/")) LocalReader(path, 64) else Remote.reader(path)    // đọc header: đệm 64 KB thay vì 256 KB (cùng dữ liệu, ít đọc thừa; chưa đo)
         try {
             val m = FlacPcm.readMeta(ReaderSource(rd), false)
             val dur = m.durationMs()
@@ -441,7 +464,7 @@ object Library {
 
     /** DSD (DSF/DFF): đọc tốc độ, số kênh, thời lượng và thẻ ID3 từ header. */
     private fun dsdMeta(path: String, src: String, name: String, album: String, ext: String): Track? = try {
-        val rd = Remote.reader(path)
+        val rd = if (path.startsWith("/")) LocalReader(path, 64) else Remote.reader(path)
         try {
             val m = DsdPcm.readMeta(ReaderSource(rd))
             val dur = m.durationMs()

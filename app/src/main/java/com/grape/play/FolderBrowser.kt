@@ -16,6 +16,11 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Album
 import androidx.compose.material.icons.filled.Dns
+import androidx.compose.material.icons.outlined.SdCard
+import androidx.compose.material.icons.outlined.Smartphone
+import androidx.compose.material.icons.outlined.Storage
+import androidx.compose.material.icons.outlined.Tv
+import androidx.compose.material.icons.outlined.Usb
 import androidx.compose.ui.graphics.drawscope.withTransform
 import androidx.compose.material.icons.filled.Folder
 import androidx.compose.material.icons.filled.Headphones
@@ -158,6 +163,11 @@ private fun sourceBrand(type: String): SourceBrand? = when (type) {
     "smb", "dav", "dlna" -> SourceBrand(Color(0xFF2F4F5F))
     "gdrive" -> SourceBrand(Color(0xFFF4F6F8))
     "onedrive" -> SourceBrand(Color(0xFFEAF3FB))
+    // Ổ lưu trữ cục bộ (xem [StorageVolumes]): mỗi loại một màu nền dịu + biểu tượng riêng, khác hẳn thư mục thường
+    "vol:TV" -> SourceBrand(Color(0xFF3A3F6B))
+    "vol:USB" -> SourceBrand(Color(0xFF2E5E4E))
+    "vol:SD" -> SourceBrand(Color(0xFF6B4E2E))
+    "vol:EXTERNAL" -> SourceBrand(Color(0xFF454B52))
     else -> null
 }
 
@@ -182,13 +192,17 @@ private fun SourceLogo(type: String?, modifier: Modifier) {
             }
         }
         "onedrive" -> androidx.compose.foundation.Image(androidx.compose.ui.res.painterResource(R.drawable.logo_onedrive), null, modifier)
+        "vol:TV" -> Icon(if (Device.tv) Icons.Outlined.Tv else Icons.Outlined.Smartphone, null, tint = Color.White, modifier = modifier)   // điện thoại: bộ nhớ máy, không vẽ TV
+        "vol:USB" -> Icon(Icons.Outlined.Usb, null, tint = Color.White, modifier = modifier)
+        "vol:SD" -> Icon(Icons.Outlined.SdCard, null, tint = Color.White, modifier = modifier)
+        "vol:EXTERNAL" -> Icon(Icons.Outlined.Storage, null, tint = Color.White, modifier = modifier)
         else -> Icon(Icons.Filled.Dns, null, tint = Color.White, modifier = modifier)
     }
 }
 
 /** Ô thư mục: vuông 1:1, nền màu phẳng tối dịu, ở giữa một biểu tượng trắng và một chữ cái lớn; không viền, không chữ nhỏ, không đổ bóng. Tên thư mục ở dưới. */
 @Composable
-internal fun FolderTile(name: String, count: Int, cover: Track?, unit: String = "bài", srcType: String? = null, onClick: () -> Unit) {
+internal fun FolderTile(name: String, count: Int, cover: Track?, unit: String = "bài", srcType: String? = null, volRoot: String? = null, onClick: () -> Unit) {
     val ctx = androidx.compose.ui.platform.LocalContext.current
     val meta = AiMeta.map[name]
     val shown = meta?.title?.takeIf { it.isNotBlank() } ?: name
@@ -213,6 +227,14 @@ internal fun FolderTile(name: String, count: Int, cover: Track?, unit: String = 
             Spacer(Modifier.height(8.dp))
             T(shown, 19, bold = true, lines = 2)
             if (count >= 0) T("$count $unit", 15, color = C.Muted)
+            if (volRoot != null) {
+                // Dung lượng còn trống / tổng (đọc ở luồng nền; không hiện nếu không đọc được) và trạng thái đang quét
+                val space by androidx.compose.runtime.produceState<Pair<Long, Long>?>(null, volRoot) { value = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { StorageVolumes.space(volRoot) } }
+                val busy by Library.scanning.collectAsState()
+                val en = Lang.en.value
+                if (busy) T(if (en) "Scanning…" else "Đang quét…", 14, color = C.Gold)
+                else space?.let { (free, total) -> T(if (en) "${StorageRules.size(free, false)} free of ${StorageRules.size(total, false)}" else "Còn ${StorageRules.size(free, true)} / ${StorageRules.size(total, true)}", 14, color = C.Muted, lines = 1) }
+            }
         }
     }
 }
@@ -258,7 +280,8 @@ fun FolderBrowser(all: List<Track>, onNav: (Screen) -> Unit, onScope: ((List<Tra
             listItems(dirs, key = { "d:" + it.name }) { d ->
                 Focusable({ crumbs = crumbs + d.name }, Modifier.fillMaxWidth(), RoundedCornerShape(10.dp)) {
                     Row(Modifier.padding(14.dp, 9.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(14.dp)) {
-                        T("📁", if (compact) 17 else 20); T(d.name, if (compact) 16 else 19, bold = true, modifier = Modifier.weight(1f), lines = 1); T("${d.count} bài", if (compact) 12 else 14, C.Muted)
+                        val v0 = if (crumbs.isEmpty()) d.first()?.takeIf { it.src == "local" }?.let { localRoot(it.path) } else null
+                        if (v0 != null) SourceLogo("vol:" + StorageVolumes.kindOf(v0).name, Modifier.size(if (compact) 22.dp else 26.dp)) else T("📁", if (compact) 17 else 20); T(d.name, if (compact) 16 else 19, bold = true, modifier = Modifier.weight(1f), lines = 1); T("${d.count} bài", if (compact) 12 else 14, C.Muted)
                     }
                 }
             }
@@ -269,7 +292,11 @@ fun FolderBrowser(all: List<Track>, onNav: (Screen) -> Unit, onScope: ((List<Tra
             horizontalArrangement = Arrangement.spacedBy(if (compact) 10.dp else 18.dp),
             verticalArrangement = Arrangement.spacedBy(if (compact) 10.dp else 18.dp),
         ) {
-            items(dirs, key = { "d:" + it.name }) { d -> FolderTile(d.name, d.count, d.first(), srcType = if (crumbs.isEmpty()) d.first()?.src?.let { SourceStore.get(it)?.type } else null) { crumbs = crumbs + d.name } }
+            items(dirs, key = { "d:" + it.name }) { d ->
+                val t0 = if (crumbs.isEmpty()) d.first() else null
+                val vol = if (t0 != null && t0.src == "local") localRoot(t0.path) else null
+                FolderTile(d.name, d.count, d.first(), srcType = if (vol != null) "vol:" + StorageVolumes.kindOf(vol).name else t0?.src?.let { SourceStore.get(it)?.type }, volRoot = vol) { crumbs = crumbs + d.name }
+            }
             // TV, kiểu Lưới: bài hát cũng là ô có ảnh bìa (như thư mục); điện thoại giữ dòng ngang.
             if (compact) itemsIndexed(direct, span = { _, _ -> GridItemSpan(maxLineSpan) }) { i, t ->
                 TrackRow(i, t, t.path == cur?.path) { Playback.play(direct, i, false); onNav(Screen.NOW) }

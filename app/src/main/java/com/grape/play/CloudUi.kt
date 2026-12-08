@@ -171,6 +171,13 @@ private fun FolderPick(s: Source, onChoose: (id: String, path: String) -> Unit) 
     val list = folders
     if (list == null) T("Đang tải thư mục…", 18, C.Muted)
     else LazyColumn(Modifier.height(190.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+        // Google Drive: ngoài "Drive của tôi", còn có thư mục người khác chia sẻ (không cần thêm shortcut vào Drive của tôi) và ổ đĩa dùng chung (Workspace)
+        if (s.type == "gdrive" && stack.isEmpty()) {
+            item(key = "v:shared") { Focusable({ stack = stack + (DriveRules.SHARED_WITH_ME to "Được chia sẻ với tôi") }, Modifier.fillMaxWidth()) {
+                Row(Modifier.padding(14.dp, 8.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) { T("▸", 20, C.Gold); T("Được chia sẻ với tôi", 20, C.Text) } } }
+            item(key = "v:drives") { Focusable({ stack = stack + (DriveRules.SHARED_DRIVES to "Ổ đĩa dùng chung") }, Modifier.fillMaxWidth()) {
+                Row(Modifier.padding(14.dp, 8.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) { T("▸", 20, C.Gold); T("Ổ đĩa dùng chung", 20, C.Text) } } }
+        }
         items(list, key = { it.id }) { f ->
             Focusable({ stack = stack + (f.id to f.name) }, Modifier.fillMaxWidth()) {
                 Row(Modifier.padding(14.dp, 8.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) { T("▸", 20, C.Gold); T(f.name, 20, C.Text) }

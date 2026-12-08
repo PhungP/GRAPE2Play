@@ -1,4 +1,14 @@
-# TEST REPORT — 3.1.5
+# TEST REPORT — 3.1.6
+
+## 3.1.6 — kết quả (2026-12-08)
+| Loại | Kết quả |
+|---|---|
+| Unit test lõi (`./run_core_tests.sh`) | `passed=10352 failed=0` [UNIT] (thêm 44: SM-1..7, DR-1..17, DW-1..7, SR-1..8, CW-1..5) |
+| Build | `:app:compileDebugKotlin`, `:app:assembleDebug` thành công; assembleRelease: xem bước phát hành |
+| Emulator điện thoại (API 37) [EMULATOR] | Cài debug, mở app, ô "Bộ nhớ máy" hiện biểu tượng điện thoại + số bài + "Đang quét…"; quét 10.038 bài hoàn tất, có dòng `ScanMetrics` (tổng 275 s, duyệt thư mục 268,6 s, so cache 0,9 s, đọc thẻ 3 file mới 0,8 s, ghi cache 1,9 s, đỉnh heap 76 MB). Chỉ là số đo trên emulator, KHÔNG đại diện USB/TV |
+| **Chưa kiểm tra** | Drive "Được chia sẻ với tôi"/shortcut/Ổ đĩa dùng chung trên tài khoản thật; icon với USB/thẻ SD thật; cắm/rút ổ; D-Pad TV; tốc độ quét USB; hiệu quả các tinh chỉnh quét; phần cứng |
+
+---
 
 ## 3.1.5 — kết quả (2026-12-07)
 | Loại | Kết quả |

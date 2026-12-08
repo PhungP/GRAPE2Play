@@ -68,6 +68,7 @@ Enter the server address, folder, user name and password. The app browses folder
 2. Sign-in is done with your phone: the TV app opens a small page on your local network (or shows a QR code); sign in to Google on the phone, then paste the address where the browser stops (`127.0.0.1?code=…` — this is normal) into the TV's page.
 3. Google shows an **"unverified app"** warning: tap **Advanced ▸ Continue**. The app only asks for **read-only** access (`drive.readonly`).
 4. You can add several accounts; each account is a separate source.
+5. Since 3.1.6 the folder picker also offers **Shared with me** (folders other people shared — no need to add a shortcut to My Drive) and **Shared drives** (Google Workspace). Shortcuts are resolved to their real target. *Not yet tested with real accounts.*
 
 **Limit:** the app's shared OAuth client is not verified by Google, so it can serve only about the **first 100 Google accounts** (a lifetime Google limit). If you cannot sign in because the quota is used up, or you want to be independent of it, you can create your own free Google Client ID and enter it under **Advanced** on the Google Drive sign-in screen (since 3.1.5). Sources that were already signed in are not affected. Other sources (OneDrive, NAS, DLNA…) have no such limit. Signing in with your own Client ID has not been tested on real devices.
 
@@ -81,7 +82,7 @@ Tabs on TV: **Album · Artist · Songs · Folders · Genre · Favorites · Histo
 - **Source filter** at the top: view All or a single source. **⚙ Visible sources** lets you tick which sources to show and reorder priority with ▲ ▼.
 - **Grid / List:** switch the layout of group tabs.
 - **Mix & play:** shuffle-play everything in the current scope.
-- **Folders tab:** browse the folder tree. At the top level each source tile has its own icon: a server for NAS/DLNA, the Google Drive logo, the OneDrive logo.
+- **Folders tab:** browse the folder tree. At the top level each source tile has its own icon: a server for NAS/DLNA, the Google Drive logo, the OneDrive logo; device storage, USB, memory card and external drive have their own icons with free space (since 3.1.6). Android does not expose USB vs SD, so when unsure the app shows a neutral external-drive icon.
 - **Habits:** most played, rarely played, never played, listening time.
 - The badge on album covers shows the format, for example `FLAC 24/96`, `DSD64`.
 
@@ -158,6 +159,7 @@ Some Now Playing layouts seek ±10 seconds with ◂ ▸. Keys may differ by layo
 - **No sound on optical S/PDIF:** see [section 6](#6-audio-output).
 - **UPnP speaker was switched off and on:** the app rescans to get its new control address; if it still fails, select the device again in **Output**.
 - **Cannot sign in to Google Drive:** see the ~100-account limit in [section 3](#google-drive), or use your own Client ID.
+- **Slow scans / performance reports:** since 3.1.6 every storage scan writes one `ScanMetrics` line to the Error log (numbers only, no file names). Send it with your USB type and file system to help tuning.
 - **Reporting a bug:** Settings ▸ **Error log** lets you view and export the log (shown in the interface language).
 
 ## 12. Known limitations
