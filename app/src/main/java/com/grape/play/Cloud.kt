@@ -192,16 +192,29 @@ object Cloud {
     /** Quét toàn bộ cây thư mục (không đệ quy; chống vòng lặp shortcut và file trùng — xem [DriveWalker]). Lỗi ở thư mục gốc được ném ra; lỗi ở thư mục con thì bỏ qua thư mục đó. */
     fun walk(s: Source, cancelled: () -> Boolean, progress: (folders: Int, files: Int) -> Unit, rep: ScanResult.Report?, sink: (CloudFile) -> Unit): Int {
         val prefix = if (s.type == "gdrive") "gd" else "od"
-        val r = DriveWalker.walk(
-            { id -> list(s, id).map { DriveWalker.Item(it.id, it.name, it.folder, it.mime, it.size, it.mtime) } },
-            s.root, 8000, cancelled, { f, n -> progress(f, n) },
-            { x -> extFor(x.name, x.mime).isNotEmpty() && (isAudioName(x.name) || x.mime.startsWith("audio/")) },
-            { x, dir -> sink(CloudFile("$prefix://${s.id}/${x.id}", x.name, dir, x.size, x.mtime)) })
-        if (r.cancelled) rep?.cancelled = true
-        if (r.limitReached) rep?.limitReached = true
-        repeat(r.failed) { rep?.error() }
-        if (r.duplicateFiles + r.loopsSkipped > 0) AppLog.i("Drive", "${s.name}: bỏ ${r.duplicateFiles} file trùng id, ${r.loopsSkipped} thư mục/shortcut vòng lặp")
-        return r.failed
+        val roots = DriveRules.splitRoots(s.root)
+        val seen = HashSet<String>()   // file xuất hiện ở nhiều thư mục gốc (vd. cùng file nằm cả trong Drive của tôi lẫn mục được chia sẻ) chỉ tính một lần
+        var failed = 0; var firstErr: Exception? = null; var okRoots = 0
+        for (root in roots) {
+            if (cancelled()) { rep?.cancelled = true; break }
+            val r = try {
+                DriveWalker.walk(
+                    { id -> list(s, id).map { DriveWalker.Item(it.id, it.name, it.folder, it.mime, it.size, it.mtime) } },
+                    root, 8000, cancelled, { f, n -> progress(f, n) },
+                    { x -> extFor(x.name, x.mime).isNotEmpty() && (isAudioName(x.name) || x.mime.startsWith("audio/")) },
+                    { x, dir -> if (seen.add(x.id)) sink(CloudFile("$prefix://${s.id}/${x.id}", x.name, dir, x.size, x.mtime)) })
+            } catch (e: kotlinx.coroutines.CancellationException) { throw e }
+            catch (e: Exception) { if (roots.size == 1) throw e; if (firstErr == null) firstErr = e; failed++; rep?.error(); continue }
+            okRoots++
+            if (r.cancelled) rep?.cancelled = true
+            if (r.limitReached) rep?.limitReached = true
+            repeat(r.failed) { rep?.error() }
+            failed += r.failed
+            if (r.duplicateFiles + r.loopsSkipped > 0) AppLog.i("Drive", "${s.name}: bỏ ${r.duplicateFiles} file trùng id, ${r.loopsSkipped} thư mục/shortcut vòng lặp")
+            if (r.cancelled) break
+        }
+        if (okRoots == 0 && firstErr != null) throw firstErr   // mọi thư mục gốc đều lỗi: báo lỗi như trước, không coi là thư viện rỗng
+        return failed
     }
 
     /** Đọc nội dung file (hỗ trợ Range/tua), tự gắn token mới nhất cho mỗi lần mở kết nối. */

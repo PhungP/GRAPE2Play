@@ -1,3 +1,27 @@
+# GRAPE2Play 3.1.8 — Ghi chú phát hành
+
+Nguồn Google Drive / OneDrive **mặc định quét tất cả nhạc** (không cần chọn thư mục) và cho **chọn nhiều thư mục** cùng lúc. Cùng applicationId `com.grape.play` và cùng khoá ký với 3.1.7.
+
+**Chưa được thử với tài khoản thật (xem "Mức kiểm chứng").**
+
+## Quét tất cả theo mặc định
+- Ở bước chọn thư mục (khi thêm nguồn hoặc bấm **Đổi thư mục**), nút chính là **✓ Quét tất cả nhạc (mặc định)**:
+  - Google Drive: Drive của tôi + Được chia sẻ với tôi + Ổ đĩa dùng chung.
+  - OneDrive: OneDrive của tôi, thêm Được chia sẻ với tôi nếu đã bật quyền đọc thư mục chia sẻ khi đăng nhập.
+- Nguồn đã thêm từ trước giữ thư mục cũ; muốn quét tất cả thì bấm **Đổi thư mục** ▸ **Quét tất cả nhạc**.
+
+## Chọn nhiều thư mục
+- Bấm **＋ Chọn thư mục này** ở nhiều nơi (vd. một thư mục trong Drive của tôi và một thư mục trong Được chia sẻ với tôi) rồi **Quét nhạc (N thư mục)**.
+- File xuất hiện ở nhiều thư mục chỉ tính một lần. Một thư mục gốc lỗi thì các thư mục còn lại vẫn quét; chỉ khi tất cả lỗi mới báo lỗi.
+- Quét cả "Được chia sẻ với tôi" có thể chậm hơn với tài khoản có nhiều thư mục chia sẻ (chưa đo).
+
+## Mức kiểm chứng (nói thẳng)
+- Unit test lõi `passed=10357 failed=0` (thêm MR-1..3: tách/ghép nhiều thư mục gốc). Build thành công.
+- **CHƯA thử với tài khoản Google/OneDrive thật** và chưa xem giao diện mới trên màn hình. Phần cứng vẫn chưa kiểm trên thiết bị thật. Cài đè từ 3.1.7 giữ nguồn và cài đặt.
+- Báo lỗi tại: https://github.com/PhungP/GRAPE2Play/issues
+
+---
+
 # GRAPE2Play 3.1.7 — Ghi chú phát hành
 
 Thêm nút **Đổi thư mục** cho nguồn Google Drive / OneDrive đã đăng nhập và đọc **thư mục được chia sẻ trên OneDrive**. Cùng applicationId `com.grape.play` và cùng khoá ký với 3.1.6.

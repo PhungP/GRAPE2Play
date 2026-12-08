@@ -170,3 +170,5 @@ Repo GitHub đổi từ `PhungP/grape2play` thành `PhungP/GRAPE2Play`. Cập nh
 - Nút "Đổi thư mục" cho nguồn Google Drive/OneDrive đã đăng nhập (không cần đăng nhập lại/xoá nguồn).
 - OneDrive: "Được chia sẻ với tôi" (Graph `sharedWithMe`, mã mục `<driveId>|<itemId>`); tuỳ chọn xin quyền `Files.Read.All` lúc đăng nhập (mặc định tắt, nguồn cũ giữ quyền cũ — `MsScope`). Chưa thử với tài khoản thật.
 
+## 3.1.8 — Quét tất cả mặc định, chọn nhiều thư mục đám mây (versionCode 121)
+Google Drive/OneDrive: nút "Quét tất cả nhạc" (Drive/OneDrive của tôi + được chia sẻ + ổ dùng chung) và chọn nhiều thư mục gốc cho một nguồn.

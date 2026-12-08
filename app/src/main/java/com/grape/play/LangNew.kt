@@ -4,6 +4,9 @@ package com.grape.play
 internal object LangNew {
     val MAP: Map<String, String> = mapOf(
         "Được chia sẻ với tôi" to "Shared with me",
+        "✓ Quét tất cả nhạc (mặc định)" to "✓ Scan all music (default)", "Drive của tôi" to "My Drive", "Ổ đĩa dùng chung" to "Shared drives", "OneDrive của tôi" to "My OneDrive",
+        "＋ Chọn thư mục này" to "＋ Select this folder", "✓ Đã chọn (bấm để bỏ)" to "✓ Selected (press to remove)",
+        "Mẹo: bấm “Chọn thư mục này” ở nhiều nơi (vd. Drive của tôi và Được chia sẻ với tôi) rồi bấm Quét nhạc để dùng cả hai." to "Tip: press “Select this folder” in several places (e.g. My Drive and Shared with me), then press Scan music to use both.",
         "Đổi thư mục" to "Change folder", "Đóng" to "Close",
         "☐ Cho phép đọc thư mục được chia sẻ (xin thêm quyền)" to "☐ Allow reading shared folders (asks for extra permission)", "☑ Cho phép đọc thư mục được chia sẻ (xin thêm quyền)" to "☑ Allow reading shared folders (asks for extra permission)",
         "Bật nếu muốn dùng thư mục người khác chia sẻ cho bạn. Microsoft sẽ hỏi thêm quyền “đọc mọi tệp bạn truy cập được”; một số tài khoản cơ quan/trường học cần quản trị viên cho phép. Để tắt thì chỉ đọc OneDrive của chính bạn, như trước." to "Turn on to use folders other people shared with you. Microsoft will ask for an extra permission (“read all files you can access”); some work or school accounts need an administrator to allow it. Off = only your own OneDrive, as before.", "Ổ đĩa dùng chung" to "Shared drives", "Ổ ngoài" to "External drive", "Thẻ nhớ" to "Memory card",
@@ -74,6 +77,8 @@ internal object LangNew {
         Regex("PLAYLIST CỦA BẠN · (\\d+)") to "YOUR PLAYLISTS · $1",
         Regex("THÊM BÀI VÀO “(.+)”") to "ADD TRACKS TO “$1”",
         Regex("Đã chọn \\((\\d+)\\)") to "Selected ($1)",
+        Regex("✓ Quét nhạc \\((\\d+) thư mục\\)") to "✓ Scan music ($1 folders)",
+        Regex("Đã chọn: (.+)") to "Selected: $1",
         Regex("Đã chọn (\\d+) bài — bấm một bài để bỏ chọn\\.") to "$1 selected — press a track to deselect it.",
         Regex(" · đã chọn (\\d+)") to " · $1 selected",
         Regex("☑ Chọn hết (\\d+) bài") to "☑ Select all $1 tracks",

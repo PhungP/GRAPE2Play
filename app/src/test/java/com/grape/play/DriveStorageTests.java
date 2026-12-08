@@ -11,7 +11,7 @@ final class DriveStorageTests {
     private static DriveWalker.Item d(String id, String name) { return new DriveWalker.Item(id, name, true, DriveRules.FOLDER, 0, 0); }
 
     static void run() {
-        driveRules(); walker(); storage(); cacheRule();
+        driveRules(); walker(); multiRoot(); storage(); cacheRule();
     }
 
     private static void driveRules() {
@@ -84,6 +84,12 @@ final class DriveStorageTests {
             r = DriveWalker.walk(id -> { calls[0]++; return Arrays.asList(d("n" + calls[0], "n")); }, "R", 100, () -> calls[0] >= 3, (a, b) -> { }, x -> true, (it, dir) -> { });
             check(r.cancelled && calls[0] == 3, "DW-7. huỷ giữa chừng dừng ngay");
         } catch (Exception ex) { check(false, "DW-0. ngoại lệ không mong đợi: " + ex); }
+    }
+
+    private static void multiRoot() {
+        check(DriveRules.splitRoots("root\nabc").equals(java.util.Arrays.asList("root", "abc")) && DriveRules.splitRoots("a\na").size() == 1, "MR-1. tách nhiều thư mục gốc, bỏ trùng");
+        check(DriveRules.splitRoots("").equals(java.util.Arrays.asList("")) && DriveRules.splitRoots("x").equals(java.util.Arrays.asList("x")), "MR-2. một gốc (kể cả rỗng = toàn bộ) giữ nguyên như cũ");
+        check(DriveRules.joinRoots(java.util.Arrays.asList("root", "sharedWithMe")).equals("root\nsharedWithMe") && DriveRules.displayPaths("/\nNhạc/FLAC").equals("/ · Nhạc/FLAC"), "MR-3. ghép và hiển thị");
     }
 
     private static void storage() {

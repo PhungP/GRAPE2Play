@@ -139,7 +139,7 @@ fun CloudLoginPanel(type: String, onAdded: () -> Unit) {
                     val kind = if (account.second == "personal") "cá nhân" else "doanh nghiệp / khác"
                     T("✓ Đã đăng nhập: ${account.first}", 22, C.Gold, lines = 2)
                     T("Loại tài khoản: $kind", 15, C.Muted)
-                    FolderPick(tmp) { id, path ->
+                    FolderPick(tmp, sharedOk = sharedUsed) { id, path ->
                         // Cùng một tài khoản đăng nhập lại: cập nhật nguồn cũ thay vì tạo bản sao
                         val old = SourceStore.list.value.firstOrNull { it.type == type && it.user.equals(account.first, ignoreCase = true) }
                         val s = Source(old?.id ?: sid, type, "$title · ${account.first}", host = account.second, root = id, url = path, user = account.first, pass = tk.refresh)
@@ -155,8 +155,15 @@ fun CloudLoginPanel(type: String, onAdded: () -> Unit) {
     }
 }
 
+/** Mặc định: toàn bộ nhạc truy cập được. OneDrive "được chia sẻ" chỉ khi đã cấp quyền Files.Read.All. */
+internal fun defaultRoots(s: Source, sharedOk: Boolean): List<Pair<String, String>> =
+    if (s.type == "gdrive") listOf("root" to "Drive của tôi", DriveRules.SHARED_WITH_ME to "Được chia sẻ với tôi", DriveRules.SHARED_DRIVES to "Ổ đĩa dùng chung")
+    else listOf("" to "OneDrive của tôi") + (if (sharedOk) listOf(DriveRules.SHARED_WITH_ME to "Được chia sẻ với tôi") else emptyList())
+
 @Composable
-internal fun FolderPick(s: Source, onChoose: (id: String, path: String) -> Unit) {
+internal fun FolderPick(s: Source, sharedOk: Boolean = true, onChoose: (ids: String, paths: String) -> Unit) {
+    // Chọn được NHIỀU thư mục (vd. thư mục nhạc trong Drive của tôi + thư mục được chia sẻ): danh sách đã chọn, mỗi mục (id, đường dẫn)
+    var picked by remember { mutableStateOf(DriveRules.splitRoots(s.root).zip(s.url.split("\n")).filter { s.root.isNotEmpty() || s.url.isNotEmpty() }) }
     var stack by remember { mutableStateOf(listOf<Pair<String, String>>()) }
     var folders by remember { mutableStateOf<List<CloudItem>?>(null) }
     var err by remember { mutableStateOf("") }
@@ -171,10 +178,21 @@ internal fun FolderPick(s: Source, onChoose: (id: String, path: String) -> Unit)
     }
     T("Chọn thư mục chứa nhạc", 20, C.Text)
     T("Vị trí: " + if (stack.isEmpty()) "Toàn bộ ${if (s.type == "gdrive") "Drive của tôi" else "OneDrive"}" else path, 16, C.Muted, lines = 2)
+    val here = curId to path.ifEmpty { "/" }
+    val isPicked = picked.any { it.first == curId }
+    val virtualHere = curId == DriveRules.SHARED_WITH_ME || curId == DriveRules.SHARED_DRIVES   // mục ảo, không phải một thư mục thật để quét
     Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-        PrimaryButton("✓ Dùng thư mục này & quét nhạc") { onChoose(curId, path.ifEmpty { "/" }) }
+        if (!virtualHere) GhostButton(if (isPicked) "✓ Đã chọn (bấm để bỏ)" else "＋ Chọn thư mục này") { picked = if (isPicked) picked.filter { it.first != curId } else picked + here }
+        // Mặc định (chưa chọn gì, đang ở gốc): quét TẤT CẢ — Drive/OneDrive của tôi + được chia sẻ (+ ổ dùng chung của Google), người dùng không phải chọn thư mục
+        val all = picked.isEmpty() && stack.isEmpty()
+        PrimaryButton(if (all) "✓ Quét tất cả nhạc (mặc định)" else if (picked.isEmpty()) "✓ Dùng thư mục này & quét nhạc" else "✓ Quét nhạc (${picked.size} thư mục)") {
+            val sel = if (all) defaultRoots(s, sharedOk) else if (picked.isEmpty()) listOf(here) else picked
+            onChoose(DriveRules.joinRoots(sel.map { it.first }), sel.joinToString("\n") { it.second })
+        }
         if (stack.isNotEmpty()) GhostButton("◂ Lên một cấp") { stack = stack.dropLast(1) }
     }
+    if (picked.isNotEmpty()) T("Đã chọn: " + picked.joinToString(" · ") { it.second }, 15, C.Gold, lines = 3)
+    if (!virtualHere && picked.isEmpty()) T("Mẹo: bấm “Chọn thư mục này” ở nhiều nơi (vd. Drive của tôi và Được chia sẻ với tôi) rồi bấm Quét nhạc để dùng cả hai.", 14, C.Muted, lines = 3)
     if (err.isNotEmpty()) T(err, 16, C.Gold, lines = 3)
     val list = folders
     if (list == null) T("Đang tải thư mục…", 18, C.Muted)

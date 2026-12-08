@@ -37,6 +37,17 @@ public final class DriveRules {
         if (bar <= 0 || bar == id.length() - 1) return null;
         return new String[]{id.substring(0, bar), id.substring(bar + 1)};
     }
+    /** Một nguồn đám mây có thể có NHIỀU thư mục gốc (vd. thư mục nhạc trong Drive của tôi + thư mục được chia sẻ): lưu ghép bằng xuống dòng. */
+    public static java.util.List<String> splitRoots(String joined) {
+        java.util.ArrayList<String> out = new java.util.ArrayList<>();
+        if (joined == null) return out;
+        for (String x : joined.split("\n", -1)) if (!out.contains(x)) out.add(x);
+        return out;
+    }
+    public static String joinRoots(java.util.List<String> roots) { return String.join("\n", roots); }
+    /** Nhãn hiển thị các đường dẫn đã chọn ("/" = toàn bộ). */
+    public static String displayPaths(String joinedPaths) { return joinedPaths == null ? "" : joinedPaths.replace("\n", " · "); }
+
     public static String oneDriveSharedId(String driveId, String itemId) { return driveId + "|" + itemId; }
 
     /** Dùng lại thẻ đã cache? Chưa biết (0/0) ở một trong hai phía → dùng lại (tương thích cache cũ và OneDrive); biết cả hai thì phải khớp. */

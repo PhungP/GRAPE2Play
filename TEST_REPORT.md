@@ -1,4 +1,13 @@
-# TEST REPORT — 3.1.7
+# TEST REPORT — 3.1.8
+
+## 3.1.8 — kết quả (2026-12-08)
+| Loại | Kết quả |
+|---|---|
+| Unit test lõi (`./run_core_tests.sh`) | `passed=10357 failed=0` [UNIT] (thêm MR-1..3: nhiều thư mục gốc) |
+| Build | `:app:compileDebugKotlin` thành công; assembleRelease: xem bước phát hành |
+| **Chưa kiểm tra** | Quét tất cả / chọn nhiều thư mục với tài khoản Drive/OneDrive thật; giao diện mới trên màn hình; phần cứng |
+
+---
 
 ## 3.1.7 — kết quả (2026-12-08)
 | Loại | Kết quả |

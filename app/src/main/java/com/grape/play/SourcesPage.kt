@@ -146,7 +146,7 @@ fun SourcesPage(onNav: (Screen) -> Unit) {
             picking?.takeIf { p -> mine.any { it.id == p.id } }?.let { p ->
                 NoteBox {
                     T("Đổi thư mục của “${p.name}”", 18, C.Text, bold = true, lines = 2)
-                    FolderPick(p) { id, path ->
+                    FolderPick(p, sharedOk = MsScope.shared(p.id)) { id, path ->
                         val u = p.copy(root = id, url = path)
                         SourceStore.update(u); Library.scanSourceAsync(ctx, u); picking = null
                     }
