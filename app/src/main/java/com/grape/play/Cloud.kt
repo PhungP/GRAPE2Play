@@ -23,6 +23,8 @@ object Cloud {
     const val MS_TOKEN = "https://login.microsoftonline.com/common/oauth2/v2.0/token"
     const val MS_DEVICE = "https://login.microsoftonline.com/common/oauth2/v2.0/devicecode"
     const val MS_SCOPE = "offline_access Files.Read User.Read"
+    /** Thêm quyền đọc thư mục người khác chia sẻ. Chỉ dùng khi người dùng bật tuỳ chọn lúc đăng nhập; nguồn cũ không đổi. */
+    const val MS_SCOPE_SHARED = "offline_access Files.Read.All User.Read"
     const val GOOGLE_SCOPE = "https://www.googleapis.com/auth/drive.readonly"
 
     private class Tok(val value: String, val exp: Long)
@@ -52,7 +54,7 @@ object Cloud {
         val j = try {
             if (s.type == "gdrive") GoogleClient.forSource(s.id).let { (cid, sec) -> postForm(GOOGLE_TOKEN, "client_id" to cid, "client_secret" to sec,
                 "refresh_token" to s.pass, "grant_type" to "refresh_token") }
-            else postForm(MS_TOKEN, "client_id" to OAuthConfig.MS_CLIENT_ID, "refresh_token" to s.pass, "grant_type" to "refresh_token", "scope" to MS_SCOPE)
+            else postForm(MS_TOKEN, "client_id" to OAuthConfig.MS_CLIENT_ID, "refresh_token" to s.pass, "grant_type" to "refresh_token", "scope" to (if (MsScope.shared(s.id)) MS_SCOPE_SHARED else MS_SCOPE))
         } catch (e: AuthException) {
             if (e.code == "invalid_grant" || e.code == "interaction_required") throw IOException("Phiên đăng nhập ${title(s.type)} đã hết hạn. Hãy xoá nguồn này rồi đăng nhập lại.")
             throw e
@@ -120,16 +122,41 @@ object Cloud {
             } while (token != null)
             if (brokenShortcuts > 0) AppLog.i("Drive", "bỏ qua $brokenShortcuts shortcut hỏng (mất đích hoặc mất quyền)")
         } else {
-            val head = if (folderId.isEmpty()) "https://graph.microsoft.com/v1.0/me/drive/root/children" else "https://graph.microsoft.com/v1.0/me/drive/items/${Uri.encode(folderId)}/children"
-            var url: String? = "$head?\$top=200&\$select=id,name,folder,file"
-            while (url != null) {
-                val j = getJson(s, url)
-                val a = j.optJSONArray("value")
-                for (i in 0 until (a?.length() ?: 0)) {
-                    val o = a!!.getJSONObject(i)
-                    out += CloudItem(o.getString("id"), o.optString("name"), o.has("folder"), o.optJSONObject("file")?.optString("mimeType").orEmpty())
+            // OneDrive. Mã thư mục: "" = gốc của tôi; "sharedWithMe" = mục được chia sẻ; "<driveId>|<itemId>" = mục nằm trong OneDrive của người khác.
+            val shared = folderId == DriveRules.SHARED_WITH_ME
+            val sh = DriveRules.oneDriveShared(folderId); val bar = if (sh != null) 1 else -1
+            val head = when {
+                shared -> "https://graph.microsoft.com/v1.0/me/drive/sharedWithMe"
+                sh != null -> "https://graph.microsoft.com/v1.0/drives/${Uri.encode(sh[0])}/items/${Uri.encode(sh[1])}/children"
+                folderId.isEmpty() -> "https://graph.microsoft.com/v1.0/me/drive/root/children"
+                else -> "https://graph.microsoft.com/v1.0/me/drive/items/${Uri.encode(folderId)}/children"
+            }
+            val drive = sh?.get(0).orEmpty()
+            var url: String? = if (shared) "$head?\$top=200" else "$head?\$top=200&\$select=id,name,folder,file"
+            try {
+                while (url != null) {
+                    val j = getJson(s, url)
+                    val a = j.optJSONArray("value")
+                    for (i in 0 until (a?.length() ?: 0)) {
+                        val o = a!!.getJSONObject(i)
+                        if (shared) {
+                            // Mục được chia sẻ: thông tin thật nằm trong remoteItem (kèm driveId của chủ sở hữu)
+                            val r = o.optJSONObject("remoteItem") ?: continue
+                            val d = r.optJSONObject("parentReference")?.optString("driveId").orEmpty()
+                            if (d.isEmpty()) continue
+                            out += CloudItem(DriveRules.oneDriveSharedId(d, r.getString("id")), r.optString("name").ifEmpty { o.optString("name") }, r.has("folder"), r.optJSONObject("file")?.optString("mimeType").orEmpty(), r.optLong("size", 0L))
+                        } else {
+                            val id = o.getString("id")
+                            out += CloudItem(if (drive.isNotEmpty()) DriveRules.oneDriveSharedId(drive, id) else id, o.optString("name"), o.has("folder"), o.optJSONObject("file")?.optString("mimeType").orEmpty())
+                        }
+                    }
+                    url = j.optString("@odata.nextLink").ifEmpty { null }
                 }
-                url = j.optString("@odata.nextLink").ifEmpty { null }
+            } catch (e: IOException) {
+                // 401/403 ở thư mục chia sẻ = thiếu quyền Files.Read.All (đăng nhập cũ) hoặc chủ sở hữu thu hồi chia sẻ
+                if ((shared || sh != null) && Regex("\\b(401|403)\\b").containsMatchIn(e.message.orEmpty()))
+                    throw IOException(if (Lang.en.value) "No access to shared OneDrive items. Sign in again with “Allow reading shared folders” turned on, or the owner has revoked sharing." else "Không đọc được mục chia sẻ của OneDrive. Hãy đăng nhập lại và bật “Cho phép đọc thư mục được chia sẻ”, hoặc chủ sở hữu đã thu hồi chia sẻ.")
+                throw e
             }
         }
         return out
@@ -184,6 +211,7 @@ object Cloud {
         val sid = rest.substringBefore('/'); val fid = rest.substringAfter('/', "")
         val s = SourceStore.get(sid) ?: throw IOException("Nguồn đã bị xoá")
         val url = if (scheme == "gd") "https://www.googleapis.com/drive/v3/files/${Uri.encode(fid)}?alt=media&supportsAllDrives=true"
+        else if (DriveRules.oneDriveShared(fid) != null) DriveRules.oneDriveShared(fid)!!.let { "https://graph.microsoft.com/v1.0/drives/${Uri.encode(it[0])}/items/${Uri.encode(it[1])}/content" }
         else "https://graph.microsoft.com/v1.0/me/drive/items/${Uri.encode(fid)}/content"
         return HttpReader(url, null) { bearer(s) }
     }

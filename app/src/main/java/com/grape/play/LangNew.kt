@@ -3,7 +3,10 @@ package com.grape.play
 /** Bản dịch English cho giao diện mới của 3.0.8–3.1.0 (DS phát, Thư viện TV, Smart list, hộp chọn bài). Lang.tr tra bảng này sau LangExtra. */
 internal object LangNew {
     val MAP: Map<String, String> = mapOf(
-        "Được chia sẻ với tôi" to "Shared with me", "Ổ đĩa dùng chung" to "Shared drives", "Ổ ngoài" to "External drive", "Thẻ nhớ" to "Memory card",
+        "Được chia sẻ với tôi" to "Shared with me",
+        "Đổi thư mục" to "Change folder", "Đóng" to "Close",
+        "☐ Cho phép đọc thư mục được chia sẻ (xin thêm quyền)" to "☐ Allow reading shared folders (asks for extra permission)", "☑ Cho phép đọc thư mục được chia sẻ (xin thêm quyền)" to "☑ Allow reading shared folders (asks for extra permission)",
+        "Bật nếu muốn dùng thư mục người khác chia sẻ cho bạn. Microsoft sẽ hỏi thêm quyền “đọc mọi tệp bạn truy cập được”; một số tài khoản cơ quan/trường học cần quản trị viên cho phép. Để tắt thì chỉ đọc OneDrive của chính bạn, như trước." to "Turn on to use folders other people shared with you. Microsoft will ask for an extra permission (“read all files you can access”); some work or school accounts need an administrator to allow it. Off = only your own OneDrive, as before.", "Ổ đĩa dùng chung" to "Shared drives", "Ổ ngoài" to "External drive", "Thẻ nhớ" to "Memory card",
         "▾ Nâng cao: Client ID Google riêng" to "▾ Advanced: your own Google Client ID",
         "▸ Nâng cao: dùng Client ID Google riêng (tuỳ chọn)" to "▸ Advanced: use your own Google Client ID (optional)",
         "Dùng khi app báo hết hạn mức 100 người dùng của Google. Tạo OAuth client loại “Desktop app” trong dự án Google Cloud của bạn (bật Google Drive API) rồi dán vào đây. Chỉ áp dụng cho các lần đăng nhập mới; nguồn Drive đã thêm vẫn dùng client cũ." to

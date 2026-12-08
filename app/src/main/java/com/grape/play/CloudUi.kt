@@ -56,6 +56,8 @@ fun CloudLoginPanel(type: String, onAdded: () -> Unit) {
     var tokens by remember(type) { mutableStateOf<Tokens?>(null) }
     var account by remember(type) { mutableStateOf("" to "") }
     var usedCustom by remember(type) { mutableStateOf(false) }
+    var sharedAccess by remember(type) { mutableStateOf(false) }   // OneDrive: xin thêm quyền đọc thư mục được chia sẻ
+    var sharedUsed by remember(type) { mutableStateOf(false) }
     DisposableEffect(type) { onDispose { h.job?.cancel(); h.ses?.cancel(); Cloud.forget(sid) } }
 
     fun begin() {
@@ -64,7 +66,8 @@ fun CloudLoginPanel(type: String, onAdded: () -> Unit) {
         h.job = scope.launch {
             try {
                 usedCustom = type == "gdrive" && GoogleClient.hasCustom()
-                val ses = CloudAuth.start(type); h.ses = ses; session = ses
+                sharedUsed = type == "onedrive" && sharedAccess
+                val ses = CloudAuth.start(type, sharedUsed); h.ses = ses; session = ses
                 val tk = ses.await()
                 Cloud.prime(sid, tk.access, tk.expiresIn)
                 val acc = withContext(Dispatchers.IO) { Cloud.profile(type, tk.access) }
@@ -92,6 +95,10 @@ fun CloudLoginPanel(type: String, onAdded: () -> Unit) {
                 if (!Cloud.configured(type)) T("⚠ Chưa cấu hình Client ID cho $title. Mở OAuthConfig.kt và làm theo README (mục “Đăng nhập đám mây”).", 16, C.Gold, lines = 3)
                 if (msg.isNotEmpty()) T(msg, 16, C.Gold, lines = 4)
                 if (type == "gdrive") GoogleClientBox()
+                if (type == "onedrive") {
+                    GhostButton((if (sharedAccess) "☑ " else "☐ ") + "Cho phép đọc thư mục được chia sẻ (xin thêm quyền)") { sharedAccess = !sharedAccess }
+                    T("Bật nếu muốn dùng thư mục người khác chia sẻ cho bạn. Microsoft sẽ hỏi thêm quyền “đọc mọi tệp bạn truy cập được”; một số tài khoản cơ quan/trường học cần quản trị viên cho phép. Để tắt thì chỉ đọc OneDrive của chính bạn, như trước.", 14, C.Muted, lines = 5)
+                }
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
                     PrimaryButton(if (phase == "error") "Thử lại" else "Bắt đầu đăng nhập bằng điện thoại") { begin() }
                 }
@@ -138,6 +145,7 @@ fun CloudLoginPanel(type: String, onAdded: () -> Unit) {
                         val s = Source(old?.id ?: sid, type, "$title · ${account.first}", host = account.second, root = id, url = path, user = account.first, pass = tk.refresh)
                         if (old != null) { Cloud.forget(old.id); SourceStore.update(s) } else SourceStore.add(s)
                         if (type == "gdrive") GoogleClient.mark(s.id, usedCustom)
+                        if (type == "onedrive") MsScope.mark(s.id, sharedUsed)
                         if (old != null) Cloud.prime(s.id, tk.access, tk.expiresIn)
                         Library.scanSourceAsync(ctx, s); onAdded()
                     }
@@ -148,7 +156,7 @@ fun CloudLoginPanel(type: String, onAdded: () -> Unit) {
 }
 
 @Composable
-private fun FolderPick(s: Source, onChoose: (id: String, path: String) -> Unit) {
+internal fun FolderPick(s: Source, onChoose: (id: String, path: String) -> Unit) {
     var stack by remember { mutableStateOf(listOf<Pair<String, String>>()) }
     var folders by remember { mutableStateOf<List<CloudItem>?>(null) }
     var err by remember { mutableStateOf("") }
@@ -172,6 +180,10 @@ private fun FolderPick(s: Source, onChoose: (id: String, path: String) -> Unit) 
     if (list == null) T("Đang tải thư mục…", 18, C.Muted)
     else LazyColumn(Modifier.height(190.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
         // Google Drive: ngoài "Drive của tôi", còn có thư mục người khác chia sẻ (không cần thêm shortcut vào Drive của tôi) và ổ đĩa dùng chung (Workspace)
+        if (s.type == "onedrive" && stack.isEmpty()) {
+            item(key = "v:shared") { Focusable({ stack = stack + (DriveRules.SHARED_WITH_ME to "Được chia sẻ với tôi") }, Modifier.fillMaxWidth()) {
+                Row(Modifier.padding(14.dp, 8.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) { T("▸", 20, C.Gold); T("Được chia sẻ với tôi", 20, C.Text) } } }
+        }
         if (s.type == "gdrive" && stack.isEmpty()) {
             item(key = "v:shared") { Focusable({ stack = stack + (DriveRules.SHARED_WITH_ME to "Được chia sẻ với tôi") }, Modifier.fillMaxWidth()) {
                 Row(Modifier.padding(14.dp, 8.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) { T("▸", 20, C.Gold); T("Được chia sẻ với tôi", 20, C.Text) } } }

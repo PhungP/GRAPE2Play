@@ -29,6 +29,18 @@ object OAuthConfig {
  * không dùng chung hạn mức 100 người của client có sẵn trong app. Secret được mã hoá bằng Keystore. Nguồn đã đăng nhập bằng client có sẵn
  * vẫn làm mới token bằng client có sẵn (token gắn với client đã cấp); chỉ nguồn đăng nhập sau khi đặt client riêng mới dùng client riêng.
  */
+/** Nguồn OneDrive nào đã đăng nhập với quyền đọc thư mục được chia sẻ (Files.Read.All). Nguồn cũ giữ quyền cũ (Files.Read) để token không bị vô hiệu. */
+object MsScope {
+    private var sp: SharedPreferences? = null
+    @Synchronized fun init(ctx: Context) { if (sp == null) sp = ctx.applicationContext.getSharedPreferences("ms_scope", Context.MODE_PRIVATE) }
+    private fun set(): Set<String> = sp?.getStringSet("shared", emptySet()) ?: emptySet()
+    fun shared(sourceId: String) = sourceId in set()
+    @Synchronized fun mark(sourceId: String, shared: Boolean) {
+        val p = sp ?: return
+        p.edit().putStringSet("shared", HashSet(set()).apply { if (shared) add(sourceId) else remove(sourceId) }).apply()
+    }
+}
+
 object GoogleClient {
     private var sp: SharedPreferences? = null
     @Synchronized fun init(ctx: Context) { if (sp == null) sp = ctx.applicationContext.getSharedPreferences("google_client", Context.MODE_PRIVATE) }

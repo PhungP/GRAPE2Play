@@ -1,3 +1,27 @@
+# GRAPE2Play 3.1.7 — Ghi chú phát hành
+
+Thêm nút **Đổi thư mục** cho nguồn Google Drive / OneDrive đã đăng nhập và đọc **thư mục được chia sẻ trên OneDrive**. Cùng applicationId `com.grape.play` và cùng khoá ký với 3.1.6.
+
+**Phần lớn thay đổi chưa được thử với tài khoản thật (xem "Mức kiểm chứng").**
+
+## Đổi thư mục của nguồn đã đăng nhập
+- Ở **Nguồn nhạc**, mỗi nguồn Google Drive / OneDrive trong mục ĐÃ THÊM có nút **Đổi thư mục**: chọn lại thư mục gốc bằng token đã có, **không phải đăng nhập lại hay xoá nguồn**; chọn xong app quét lại.
+- Với Google Drive, bộ chọn có "Được chia sẻ với tôi" (từ 3.1.6) và "Ổ đĩa dùng chung". Nguồn Drive thêm từ trước 3.1.6 dùng nút này để chuyển sang thư mục được chia sẻ.
+
+## OneDrive: thư mục được chia sẻ
+- Bộ chọn thư mục OneDrive có mục **Được chia sẻ với tôi**; thư mục trong OneDrive của người khác được duyệt và phát theo `driveId` của chủ sở hữu.
+- Khi đăng nhập OneDrive có ô **"Cho phép đọc thư mục được chia sẻ (xin thêm quyền)"**, mặc định **tắt**: bật sẽ xin thêm quyền `Files.Read.All` (Microsoft hỏi thêm; một số tài khoản cơ quan/trường học cần quản trị viên cho phép). Nguồn OneDrive đã có **không bị đổi quyền**; muốn dùng thư mục chia sẻ thì đăng nhập lại một lần với ô này bật.
+- Thiếu quyền hoặc chủ sở hữu thu hồi chia sẻ: app báo rõ thay vì lỗi chung.
+- Microsoft đã thu hẹp API "được chia sẻ với tôi" cho tài khoản doanh nghiệp; tính năng chủ yếu hợp với OneDrive cá nhân.
+
+## Mức kiểm chứng (nói thẳng)
+- Unit test lõi `passed=10354 failed=0` (thêm 2 test cho mã thư mục chia sẻ OneDrive). Build thành công.
+- **CHƯA thử với tài khoản thật:** nút Đổi thư mục, OneDrive "Được chia sẻ với tôi" (Graph `sharedWithMe`), cấp quyền `Files.Read.All`; giao diện các mục mới chưa được xem trên màn hình (emulator không có tài khoản đám mây).
+- Các hạng mục phần cứng vẫn chưa được kiểm trên thiết bị thật. Cài đè từ 3.1.6 giữ nguồn và cài đặt.
+- Báo lỗi tại: https://github.com/PhungP/GRAPE2Play/issues
+
+---
+
 # GRAPE2Play 3.1.6 — Ghi chú phát hành
 
 Bản này thêm Google Drive "Được chia sẻ với tôi" / shortcut, ô ổ lưu trữ có biểu tượng riêng (TV / USB / thẻ nhớ) và **số đo quét thư viện** để cộng đồng giúp kiểm tra. Cùng applicationId `com.grape.play` và cùng khoá ký với 3.1.5.

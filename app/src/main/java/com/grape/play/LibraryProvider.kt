@@ -40,7 +40,7 @@ class LibraryProvider : ContentProvider() {
         val cur = MatrixCursor(arrayOf("_id", "title", "artist", "cover"))
         try {
             // Khởi tạo nhẹ các kho dữ liệu (đã idempotent) rồi đọc thư viện từ cache nếu tiến trình mới được đánh thức
-            SourceStore.init(ctx); GoogleClient.init(ctx); Covers.init(ctx); Favorites.init(ctx); Recents.init(ctx)
+            SourceStore.init(ctx); GoogleClient.init(ctx); MsScope.init(ctx); Covers.init(ctx); Favorites.init(ctx); Recents.init(ctx)
             var all = Library.tracks.value
             if (all.isEmpty()) { runBlocking { Library.loadCacheOnly(ctx) }; all = Library.tracks.value }
             if (all.isEmpty()) return cur

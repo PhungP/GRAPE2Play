@@ -26,6 +26,9 @@ final class DriveStorageTests {
         DriveRules.Target tf = DriveRules.resolveShortcut("T2", "audio/flac");
         check(tf != null && !tf.folder && tf.mime.equals("audio/flac"), "DR-8. shortcut → file nhạc đích");
         check(DriveRules.resolveShortcut("", DriveRules.FOLDER) == null && DriveRules.resolveShortcut(null, null) == null, "DR-9. shortcut hỏng (mất đích/quyền) → null, không crash");
+        String[] sh = DriveRules.oneDriveShared("b!XYZ|01ABC!123");
+        check(sh != null && sh[0].equals("b!XYZ") && sh[1].equals("01ABC!123") && DriveRules.oneDriveSharedId("d", "i").equals("d|i"), "OD-1. mã mục OneDrive chia sẻ '<driveId>|<itemId>' tách đúng (id có dấu ! vẫn nguyên)");
+        check(DriveRules.oneDriveShared("01ABC!123") == null && DriveRules.oneDriveShared("") == null && DriveRules.oneDriveShared(null) == null && DriveRules.oneDriveShared("|x") == null && DriveRules.oneDriveShared("x|") == null, "OD-2. mục của chính mình/rỗng/sai dạng → null (đi đường /me/drive như cũ)");
         check(DriveRules.reuse(0, 0, 100, 5) && DriveRules.reuse(100, 5, 0, 0) && DriveRules.reuse(100, 5, 100, 5), "DR-10. cache: chưa biết size/mtime (cache cũ, OneDrive) hoặc trùng → dùng lại");
         check(!DriveRules.reuse(100, 5, 100, 6) && !DriveRules.reuse(100, 5, 101, 5), "DR-11. cache: size hoặc mtime đổi → đọc lại thẻ");
         String b403 = "{\"error\":{\"code\":403,\"errors\":[{\"reason\":\"downloadQuotaExceeded\"}]}}";

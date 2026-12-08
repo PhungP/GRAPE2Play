@@ -1,4 +1,13 @@
-# TEST REPORT — 3.1.6
+# TEST REPORT — 3.1.7
+
+## 3.1.7 — kết quả (2026-12-08)
+| Loại | Kết quả |
+|---|---|
+| Unit test lõi (`./run_core_tests.sh`) | `passed=10354 failed=0` [UNIT] (thêm OD-1, OD-2: mã mục OneDrive chia sẻ) |
+| Build | `:app:compileDebugKotlin`, `:app:assembleDebug` thành công; assembleRelease: xem bước phát hành |
+| **Chưa kiểm tra** | Nút "Đổi thư mục"; OneDrive "Được chia sẻ với tôi" và cấp quyền Files.Read.All với tài khoản thật; giao diện các mục mới trên màn hình; phần cứng |
+
+---
 
 ## 3.1.6 — kết quả (2026-12-08)
 | Loại | Kết quả |

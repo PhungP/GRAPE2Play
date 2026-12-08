@@ -75,6 +75,11 @@ Enter the server address, folder, user name and password. The app browses folder
 ### OneDrive (personal and business)
 Choose the **OneDrive** tab, enter the code shown on your phone (device code), choose a folder, and scan. Work or school accounts may need an administrator to allow third-party apps.
 
+Since 3.1.7: to use folders other people shared, turn on **“Allow reading shared folders”** before signing in (Microsoft asks for an extra permission), then pick **Shared with me** in the folder picker. Mostly suited to personal OneDrive. *Not yet tested with real accounts.*
+
+### Changing the folder of a signed-in source (Drive / OneDrive)
+Since 3.1.7, under **Sources**, each source in **ADDED** has a **Change folder** button: pick another folder (including “Shared with me”) without signing in again or deleting the source.
+
 ## 4. Library
 
 Tabs on TV: **Album · Artist · Songs · Folders · Genre · Favorites · History · Habits · Search**. Phones also have Album artist, Year, Recently added and Playlist; the search box is inside the Songs tab.

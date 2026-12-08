@@ -34,9 +34,9 @@ abstract class LoginSession {
 }
 
 object CloudAuth {
-    suspend fun start(type: String): LoginSession = withContext(Dispatchers.IO) {
+    suspend fun start(type: String, sharedAccess: Boolean = false): LoginSession = withContext(Dispatchers.IO) {
         if (!Cloud.configured(type)) throw IOException("Chưa cấu hình Client ID (xem README, mục Đăng nhập đám mây)")
-        if (type == "gdrive") GoogleSession.create() else MsSession.create()
+        if (type == "gdrive") GoogleSession.create() else MsSession.create(sharedAccess)
     }
 
     /** IP trong mạng nội bộ: ưu tiên Wi-Fi/Ethernet và dải riêng (192.168.x, 10.x, 172.16-31.x), tránh card 4G/VPN trên điện thoại. */
@@ -79,8 +79,8 @@ private class MsSession(override val code: String, override val url: String, pri
     }
 
     companion object {
-        fun create(): MsSession {
-            val j = Cloud.postForm(Cloud.MS_DEVICE, "client_id" to OAuthConfig.MS_CLIENT_ID, "scope" to Cloud.MS_SCOPE)
+        fun create(sharedAccess: Boolean): MsSession {
+            val j = Cloud.postForm(Cloud.MS_DEVICE, "client_id" to OAuthConfig.MS_CLIENT_ID, "scope" to (if (sharedAccess) Cloud.MS_SCOPE_SHARED else Cloud.MS_SCOPE))
             return MsSession(j.getString("user_code"), j.optString("verification_uri", "https://microsoft.com/devicelogin"), j.getString("device_code"), j.optInt("interval", 5), j.optInt("expires_in", 900))
         }
     }

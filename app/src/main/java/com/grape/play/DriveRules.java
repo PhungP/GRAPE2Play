@@ -30,6 +30,15 @@ public final class DriveRules {
         return new Target(targetId, targetMime == null ? "" : targetMime);
     }
 
+    /** OneDrive: mục trong OneDrive của người khác có mã "<driveId>|<itemId>". Trả {driveId, itemId}; null nếu là mục của chính mình. */
+    public static String[] oneDriveShared(String id) {
+        if (id == null) return null;
+        int bar = id.indexOf('|');
+        if (bar <= 0 || bar == id.length() - 1) return null;
+        return new String[]{id.substring(0, bar), id.substring(bar + 1)};
+    }
+    public static String oneDriveSharedId(String driveId, String itemId) { return driveId + "|" + itemId; }
+
     /** Dùng lại thẻ đã cache? Chưa biết (0/0) ở một trong hai phía → dùng lại (tương thích cache cũ và OneDrive); biết cả hai thì phải khớp. */
     public static boolean reuse(long oldSize, long oldMtime, long newSize, long newMtime) {
         if ((oldSize == 0 && oldMtime == 0) || (newSize == 0 && newMtime == 0)) return true;

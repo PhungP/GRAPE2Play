@@ -125,6 +125,7 @@ fun SourcesPage(onNav: (Screen) -> Unit) {
 
     @Composable
     fun Detail(m: Modifier) = DetailPanel(m, scroll = !compact) {
+        var picking by remember { mutableStateOf<Source?>(null) }
         val meta = srcTypes().first { it.id == type }
         val mine = if (type == "local") emptyList() else sources.filter { it.type == type }
         if (!Cloud.isCloud(type)) {
@@ -136,8 +137,19 @@ fun SourcesPage(onNav: (Screen) -> Unit) {
             mine.forEach { s ->
                 Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     Column(Modifier.weight(1f)) { T(s.name, 19, lines = 1); T("${typeLabel(s.type)} · ${all.count { it.src == s.id }} bài" + (if (s.id in SourceStore.undecryptable.collectAsState().value) " · ⚠ cần nhập lại mật khẩu (khoá bảo mật đã mất)" else ""), 14, C.Muted, lines = 2) }
+                    if (Cloud.isCloud(s.type)) Focusable({ picking = if (picking?.id == s.id) null else s }) { T(if (picking?.id == s.id) "Đóng" else "Đổi thư mục", 16, C.Gold, Modifier.padding(12.dp, 8.dp)) }
                     Focusable({ Library.scanSourceAsync(ctx, s) }) { T("Quét lại", 16, C.Gold, Modifier.padding(12.dp, 8.dp)) }
                     Focusable({ Library.removeSource(ctx, s.id) }) { T("Xoá", 16, C.Text, Modifier.padding(12.dp, 8.dp)) }
+                }
+            }
+            // Đổi thư mục của nguồn đám mây đã đăng nhập: dùng token đã có, không phải đăng nhập lại hay xoá nguồn
+            picking?.takeIf { p -> mine.any { it.id == p.id } }?.let { p ->
+                NoteBox {
+                    T("Đổi thư mục của “${p.name}”", 18, C.Text, bold = true, lines = 2)
+                    FolderPick(p) { id, path ->
+                        val u = p.copy(root = id, url = path)
+                        SourceStore.update(u); Library.scanSourceAsync(ctx, u); picking = null
+                    }
                 }
             }
             Box(Modifier.fillMaxWidth().height(1.dp).background(C.Line))

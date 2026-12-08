@@ -166,3 +166,7 @@ Repo GitHub đổi từ `PhungP/grape2play` thành `PhungP/GRAPE2Play`. Cập nh
 - Ô ổ lưu trữ: biểu tượng TV/điện thoại/USB/thẻ nhớ/ổ ngoài + dung lượng; phân loại bằng StorageManager (`StorageVolumes`, `StorageRules`), không đoán khi không chắc.
 - Quét: dòng `ScanMetrics` (B-0); không ghi lại cache khi không đổi; kiểm tra đuôi trước stat; đệm 64 KB cho header FLAC/DSD. Chưa đo lợi ích trên thiết bị thật.
 
+## 3.1.7 — Đổi thư mục nguồn đám mây, OneDrive chia sẻ (versionCode 120)
+- Nút "Đổi thư mục" cho nguồn Google Drive/OneDrive đã đăng nhập (không cần đăng nhập lại/xoá nguồn).
+- OneDrive: "Được chia sẻ với tôi" (Graph `sharedWithMe`, mã mục `<driveId>|<itemId>`); tuỳ chọn xin quyền `Files.Read.All` lúc đăng nhập (mặc định tắt, nguồn cũ giữ quyền cũ — `MsScope`). Chưa thử với tài khoản thật.
+

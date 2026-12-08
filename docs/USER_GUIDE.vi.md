@@ -75,6 +75,11 @@ Quét tự động thư mục nhạc trên ổ nhớ và USB. Rút USB thì bài
 ### OneDrive (cá nhân và doanh nghiệp)
 Chọn tab **OneDrive**, nhập mã hiển thị trên điện thoại (device code), chọn thư mục, quét. Tài khoản cơ quan/trường học có thể cần quản trị viên cho phép ứng dụng ngoài.
 
+Từ 3.1.7: muốn dùng thư mục người khác chia sẻ, bật ô **“Cho phép đọc thư mục được chia sẻ”** trước khi đăng nhập (Microsoft sẽ hỏi thêm quyền), rồi ở bước chọn thư mục bấm **Được chia sẻ với tôi**. Chủ yếu hợp với OneDrive cá nhân. *Chưa thử với tài khoản thật.*
+
+### Đổi thư mục của nguồn đã đăng nhập (Drive / OneDrive)
+Từ 3.1.7, ở **Nguồn nhạc**, mỗi nguồn trong mục **ĐÃ THÊM** có nút **Đổi thư mục**: chọn lại thư mục (kể cả “Được chia sẻ với tôi”) mà không phải đăng nhập lại hay xoá nguồn.
+
 ## 4. Thư viện
 
 Các tab trên TV: **Album · Nghệ sĩ · Bài hát · Thư mục · Thể loại · Yêu thích · Lịch sử · Thói quen · Tìm**. Điện thoại có thêm Nghệ sĩ album, Năm, Mới thêm, Playlist; ô tìm nằm trong tab Bài hát.
