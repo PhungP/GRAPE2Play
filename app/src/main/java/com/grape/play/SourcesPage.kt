@@ -136,7 +136,7 @@ fun SourcesPage(onNav: (Screen) -> Unit) {
             SectionLabel("ĐÃ THÊM")
             mine.forEach { s ->
                 Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Column(Modifier.weight(1f)) { T(s.name, 19, lines = 1); T("${typeLabel(s.type)} · ${all.count { it.src == s.id }} bài" + (if (s.id in SourceStore.undecryptable.collectAsState().value) " · ⚠ cần nhập lại mật khẩu (khoá bảo mật đã mất)" else ""), 14, C.Muted, lines = 2) }
+                    Column(Modifier.weight(1f)) { T(s.name, 19, lines = 1); T("${typeLabel(s.type)} · ${all.count { it.src == s.id }} bài" + (if (s.type != "local") SourceState.map.collectAsState().value[s.id].let { st -> " · " + ScanState.label(st ?: ScanState.State.IDLE, all.count { it.src == s.id }) } else "") + (if (s.id in SourceStore.undecryptable.collectAsState().value) " · ⚠ cần nhập lại mật khẩu (khoá bảo mật đã mất)" else ""), 14, C.Muted, lines = 2) }
                     if (Cloud.isCloud(s.type)) Focusable({ picking = if (picking?.id == s.id) null else s }) { T(if (picking?.id == s.id) "Đóng" else "Đổi thư mục", 16, C.Gold, Modifier.padding(12.dp, 8.dp)) }
                     Focusable({ Library.scanSourceAsync(ctx, s) }) { T("Quét lại", 16, C.Gold, Modifier.padding(12.dp, 8.dp)) }
                     Focusable({ Library.removeSource(ctx, s.id) }) { T("Xoá", 16, C.Text, Modifier.padding(12.dp, 8.dp)) }
@@ -151,6 +151,16 @@ fun SourcesPage(onNav: (Screen) -> Unit) {
                         SourceStore.update(u); Library.scanSourceAsync(ctx, u); picking = null
                     }
                 }
+            }
+            if (type == "smb") {
+                // Tuỳ chọn quét NAS: mặc định giữ như cũ (1 thư mục/lần, sâu 12). Chưa đo trên NAS thật nên không tự tăng; tăng có thể nhanh hơn trên NAS khoẻ, hoặc làm NAS yếu bị nghẽn.
+                var par by remember { mutableStateOf(ScanConfig.parallel()) }
+                var dep by remember { mutableStateOf(ScanConfig.depth()) }
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Focusable({ par = if (par >= ScanFilter.MAX_PARALLEL) 1 else par + 1; ScanConfig.setParallel(par) }) { T("Liệt kê song song: $par thư mục", 15, C.Gold, Modifier.padding(12.dp, 8.dp)) }
+                    Focusable({ dep = if (dep >= 20) 6 else dep + 2; ScanConfig.setDepth(dep) }) { T("Độ sâu tối đa: $dep", 15, C.Gold, Modifier.padding(12.dp, 8.dp)) }
+                }
+                T("Mặc định 1 thư mục và độ sâu 12. Tăng số thư mục chỉ nên thử khi NAS khoẻ; áp dụng từ lần quét sau.", 13, C.Muted, lines = 2)
             }
             Box(Modifier.fillMaxWidth().height(1.dp).background(C.Line))
         }

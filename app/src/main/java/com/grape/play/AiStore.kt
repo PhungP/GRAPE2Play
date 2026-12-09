@@ -203,3 +203,12 @@ object AiDj {
     }
     fun set(v: Boolean) { on.value = v; if (::sp.isInitialized) sp.edit().putBoolean("on", v).apply() }
 }
+
+/** Xác nhận lần đầu cho các chức năng AI gửi nhiều dữ liệu hoặc chạy lặp (AI DJ, dịch/giải nghĩa lời). Chỉ lưu cờ "đã đồng ý", không lưu nội dung. */
+object AiConsent {
+    private lateinit var sp: SharedPreferences
+    val rev = mutableStateOf(0)
+    fun init(ctx: Context) { if (::sp.isInitialized) return; sp = ctx.applicationContext.getSharedPreferences("ai_consent", Context.MODE_PRIVATE); rev.value++ }
+    fun has(id: String): Boolean { rev.value; return ::sp.isInitialized && sp.getBoolean(id, false) }
+    fun grant(id: String) { if (::sp.isInitialized) sp.edit().putBoolean(id, true).apply(); rev.value++ }
+}

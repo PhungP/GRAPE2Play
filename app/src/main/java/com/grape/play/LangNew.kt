@@ -5,6 +5,9 @@ internal object LangNew {
     val MAP: Map<String, String> = mapOf(
         "Được chia sẻ với tôi" to "Shared with me",
         "✓ Quét tất cả nhạc (mặc định)" to "✓ Scan all music (default)", "Drive của tôi" to "My Drive", "Ổ đĩa dùng chung" to "Shared drives", "OneDrive của tôi" to "My OneDrive",
+        "Đang kết nối…" to "Connecting…", "Sẵn sàng" to "Ready", "Sẵn sàng · quét chưa đầy đủ" to "Ready · scan incomplete", "Ngoại tuyến" to "Offline", "Ngoại tuyến — dùng bản đã lưu" to "Offline — using saved copy",
+        "Sai tài khoản/mật khẩu" to "Wrong username/password", "Sai tài khoản/mật khẩu — dùng bản đã lưu" to "Wrong username/password — using saved copy", "Quét lỗi" to "Scan failed", "Quét lỗi — dùng bản đã lưu" to "Scan failed — using saved copy", "Bản đã lưu" to "Saved copy", "Chưa quét" to "Not scanned",
+        "Mặc định 1 thư mục và độ sâu 12. Tăng số thư mục chỉ nên thử khi NAS khoẻ; áp dụng từ lần quét sau." to "Default is 1 folder and depth 12. Only raise the folder count if your NAS is strong; applies from the next scan.",
         "＋ Chọn thư mục này" to "＋ Select this folder", "✓ Đã chọn (bấm để bỏ)" to "✓ Selected (press to remove)",
         "Mẹo: bấm “Chọn thư mục này” ở nhiều nơi (vd. Drive của tôi và Được chia sẻ với tôi) rồi bấm Quét nhạc để dùng cả hai." to "Tip: press “Select this folder” in several places (e.g. My Drive and Shared with me), then press Scan music to use both.",
         "Đổi thư mục" to "Change folder", "Đóng" to "Close",
@@ -65,6 +68,7 @@ internal object LangNew {
     )
     val RULES: List<Pair<Regex, String>> = listOf(
         Regex("Nguồn: (.+?)\\s+▾") to "Source: $1  ▾",
+        Regex("Liệt kê song song: (\\d+) thư mục") to "Parallel listing: $1 folders", Regex("Độ sâu tối đa: (\\d+)") to "Max depth: $1",
         Regex("Thể loại: (.+?) ▾") to "Genre: $1 ▾",
         Regex("Nghệ sĩ: (.+?) ▾") to "Artist: $1 ▾",
         Regex("(\\d+)/(\\d+) nguồn") to "$1/$2 sources",

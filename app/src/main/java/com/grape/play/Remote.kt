@@ -272,20 +272,32 @@ object Remote {
         else -> u.toString()
     }
 
-    /** Liệt kê mọi file nhạc trong nguồn SMB (đường dẫn tương đối, dùng '/'). */
-    fun walkSmb(s: Source, sink: (String) -> Unit) {
+    /**
+     * Liệt kê mọi file nhạc trong nguồn SMB (đường dẫn tương đối, dùng '/') kèm size/mtime lấy NGAY từ bản ghi liệt kê (không tốn thêm lệnh mạng).
+     * Duyệt qua [DriveWalker]: lỗi ở thư mục GỐC được ném ra (quét thất bại, giữ dữ liệu cũ); lỗi ở thư mục CON chỉ làm thư mục đó bị bỏ và báo qua [onFailed].
+     * [parallel] thư mục liệt kê cùng lúc (mặc định 1 = như trước; chưa đo trên NAS thật nên không tự tăng), [maxDepth] độ sâu tối đa, thư mục hệ thống/rác bị loại ([ScanFilter]).
+     * [ops] đếm số lệnh liệt kê thư mục (để đo).
+     */
+    fun walkSmb(s: Source, cancelled: () -> Boolean, parallel: Int, maxDepth: Int, ops: java.util.concurrent.atomic.AtomicInteger?, onProgress: (Int, Int) -> Unit, onFailed: (Int) -> Unit, sink: (String, Long, Long) -> Unit) {
         val share = Smb.share(s)
-        fun rec(dir: String, depth: Int) {
-            if (depth > 12) return
-            for (i in share.list(dir.replace('/', '\\'))) {
-                val n = i.fileName
-                if (n == "." || n == ".." || n.startsWith(".") || n.startsWith("@") || n == "#recycle") continue
-                val p = if (dir.isEmpty()) n else "$dir/$n"
-                if ((i.fileAttributes and FileAttributes.FILE_ATTRIBUTE_DIRECTORY.value) != 0L) rec(p, depth + 1)
-                else if (isAudioName(n)) sink(p)
-            }
-        }
-        rec(s.root.trim('/'), 0)
+        val root = s.root.trim('/')
+        val r = DriveWalker.walkParallel(
+            { dir ->
+                if (ScanFilter.depthOf(dir) >= maxDepth) emptyList()
+                else {
+                    ops?.incrementAndGet()
+                    val out = ArrayList<DriveWalker.Item>()
+                    for (i in share.list(dir.replace('/', '\\'))) {
+                        val n = i.fileName
+                        if (n == "." || n == ".." || ScanFilter.excludedName(n)) continue
+                        val isDir = (i.fileAttributes and FileAttributes.FILE_ATTRIBUTE_DIRECTORY.value) != 0L
+                        out += DriveWalker.Item(if (dir.isEmpty()) n else "$dir/$n", n, isDir, "", if (isDir) 0L else i.endOfFile, if (isDir) 0L else runCatching { i.lastWriteTime.toEpochMillis() }.getOrDefault(0L))
+                    }
+                    out
+                }
+            },
+            root, 100_000, ScanFilter.clampParallel(parallel), cancelled, { f, n -> onProgress(f, n) }, { isAudioName(it.name) }, { x, _ -> sink(x.id, x.size, x.mtime) })
+        if (r.failed > 0) onFailed(r.failed)
     }
 
     private fun propfind(s: Source, rel: String): List<Pair<String, Boolean>> {
@@ -311,19 +323,25 @@ object Remote {
         return out
     }
 
-    fun walkDav(s: Source, sink: (String) -> Unit) {
+    fun walkDav(s: Source, cancelled: () -> Boolean, onProgress: (Int, Int) -> Unit, onFailed: (Int) -> Unit, sink: (String) -> Unit) {
         val basePath = Uri.decode(runCatching { java.net.URI(s.url).rawPath }.getOrNull() ?: "").trimEnd('/')
-        fun rec(rel: String, depth: Int) {
-            if (depth > 12) return
-            for ((hp, isDir) in propfind(s, rel)) {
-                val child = hp.trimEnd('/').removePrefix(basePath).trim('/')
-                if (child.isEmpty() || child == rel.trim('/')) continue
-                val name = child.substringAfterLast('/')
-                if (name.startsWith(".")) continue
-                if (isDir) rec(child, depth + 1) else if (isAudioName(name)) sink(child)
-            }
-        }
-        rec("", 0)
+        val r = DriveWalker.walk(
+            { rel ->
+                if (rel.count { it == '/' } >= 12) emptyList()
+                else {
+                    val out = ArrayList<DriveWalker.Item>()
+                    for ((hp, isDir) in propfind(s, rel)) {
+                        val child = hp.trimEnd('/').removePrefix(basePath).trim('/')
+                        if (child.isEmpty() || child == rel.trim('/')) continue
+                        val name = child.substringAfterLast('/')
+                        if (ScanFilter.excludedName(name)) continue
+                        out += DriveWalker.Item(child, name, isDir, "", 0L, 0L)
+                    }
+                    out
+                }
+            },
+            "", 100_000, cancelled, { f, n -> onProgress(f, n) }, { isAudioName(it.name) }, { x, _ -> sink(x.id) })
+        if (r.failed > 0) onFailed(r.failed)
     }
 
     fun test(s: Source) {

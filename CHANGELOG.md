@@ -172,3 +172,6 @@ Repo GitHub đổi từ `PhungP/grape2play` thành `PhungP/GRAPE2Play`. Cập nh
 
 ## 3.1.8 — Quét tất cả mặc định, chọn nhiều thư mục đám mây (versionCode 121)
 Google Drive/OneDrive: nút "Quét tất cả nhạc" (Drive/OneDrive của tôi + được chia sẻ + ổ dùng chung) và chọn nhiều thư mục gốc cho một nguồn.
+
+## 3.1.9 — Sửa mất thư viện SMB, quét SMB đo được, menu AI minh bạch (versionCode 122)
+SMB/WebDAV: điểm lưu khi quét, lỗi thư mục con không phá quét, nạp cache không cần quyền, trạng thái theo nguồn, tái dùng thẻ theo size/mtime, duyệt song song tuỳ chọn; menu AI theo lợi ích kèm dữ liệu gửi đi.

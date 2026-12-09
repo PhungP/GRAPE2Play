@@ -101,7 +101,7 @@ class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         Device.tv = isTv
-        SourceStore.init(applicationContext); GoogleClient.init(applicationContext); MsScope.init(applicationContext)
+        SourceStore.init(applicationContext); GoogleClient.init(applicationContext); MsScope.init(applicationContext); ScanConfig.init(applicationContext)
         BurnIn.init(applicationContext)
         SourceVisibility.init(applicationContext)
         Playback.init(applicationContext)
@@ -114,6 +114,7 @@ class MainActivity : ComponentActivity() {
         if (isTv) TvHome.schedule(applicationContext, 15_000)   // làm mới hàng trên trang chủ TV sau khi thư viện nạp xong
         handleOpen(intent)
         handleLaunch(intent)
+        Library.restoreCacheAsync(applicationContext, perm)       // thư viện NAS/đám mây hiện ngay từ bản đã lưu, kể cả khi chưa/không có quyền bộ nhớ
         if (perm) Library.startupScanAsync(applicationContext)    // luôn kiểm tra nhu cầu quét khi khởi động (một lần/tiến trình), không phụ thuộc cache đã nạp trước hay chưa
         else req.launch(storagePerm)
         val dm = resources.displayMetrics

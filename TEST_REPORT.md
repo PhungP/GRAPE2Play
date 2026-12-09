@@ -1,4 +1,13 @@
-# TEST REPORT — 3.1.8
+# TEST REPORT — 3.1.9
+
+## 3.1.9 — kết quả (2026-12-09)
+| Loại | Kết quả |
+|---|---|
+| Unit test lõi (`./run_core_tests.sh`) | `passed=10393 failed=0` [UNIT] (thêm SP-1..17, P1-1..9, AF-1..10) |
+| Build | `:app:compileDebugKotlin` thành công; assembleRelease: xem bước phát hành |
+| **Chưa kiểm tra** | NAS/SMB thật; giết tiến trình rồi mở lại; giao diện mới trên TV/tablet/điện thoại; hiệu năng (chưa có số đo); phần cứng |
+
+---
 
 ## 3.1.8 — kết quả (2026-12-08)
 | Loại | Kết quả |

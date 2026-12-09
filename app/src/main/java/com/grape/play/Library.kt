@@ -163,12 +163,12 @@ object Library {
     private val startup = StartupScan()
 
     /** Nạp cache của mọi nguồn đúng một lần (an toàn khi gọi đồng thời từ LibraryProvider và Activity). */
-    private suspend fun ensureCacheLoaded(ctx: Context) {
+    private suspend fun ensureCacheLoaded(ctx: Context, includeLocal: Boolean = true) {
         cacheMutex.withLock {
             if (cacheLoaded.value) return
             withContext(Dispatchers.IO) {
                 StorageVolumes.refresh(ctx)
-                for (id in listOf("local") + SourceStore.list.value.map { it.id })
+                for (id in (if (includeLocal) listOf("local") else emptyList()) + SourceStore.list.value.map { it.id })
                     readCache(ctx, id)?.let { publish(id, it) }
                 cacheLoaded.value = true
                 FirstSeen.observe(everything)   // bài trong cache = "có sẵn" lúc nâng cấp; bài quét thêm sau đó mới có ngày thật
@@ -177,7 +177,9 @@ object Library {
     }
 
     /** Chỉ nạp cache (không quét) — dành cho LibraryProvider khi tiến trình vừa được launcher đánh thức. */
-    suspend fun loadCacheOnly(ctx: Context) = ensureCacheLoaded(ctx)
+    suspend fun loadCacheOnly(ctx: Context, includeLocal: Boolean = true) = ensureCacheLoaded(ctx, includeLocal)
+    /** Nạp cache nguồn từ xa (NAS/đám mây) ngay khi mở app, KHÔNG phụ thuộc quyền bộ nhớ; cache bộ nhớ máy chỉ nạp khi đã có quyền. */
+    fun restoreCacheAsync(ctx: Context, hasStoragePermission: Boolean) { val app = ctx.applicationContext; scope.launch { loadCacheOnly(app, hasStoragePermission) } }
 
     /** Nạp cache (nếu chưa) rồi quét lại bộ nhớ TV/USB. Nguồn NAS chỉ quét khi người dùng bấm. */
     suspend fun load(ctx: Context) {
@@ -262,7 +264,7 @@ object Library {
                     val t = when {
                         o != null && o.ver >= META_VER && o.mtime == mt && o.size == size -> { mx.cacheHit++; mx.unchangedFiles++; o }  // không đổi và đã có thẻ đầy đủ: giữ nguyên
                         else -> {
-                            reread++; mx.cacheMiss++; if (o == null) mx.newFiles++ else mx.modifiedFiles++
+                            reread++; synchronized(mx) { mx.cacheMiss++; if (o == null) mx.newFiles++ else mx.modifiedFiles++ }
                             val disp = Recycle.displayDir(f.path)
                             val tMeta = System.nanoTime()
                             val n = readMeta(f.path, "local", disp).let { if (disp.isNotEmpty()) it.copy(dir = disp) else it }
@@ -342,11 +344,28 @@ object Library {
         fun stopped() = guard.cancelledSince(ep) || !sourceExists(s.id)
         val oldList = cached(s.id)
         val rep = ScanResult.Report(s.id, System.currentTimeMillis())
+        var lastSaved: List<Track>? = null   // điểm lưu gần nhất đã ghi ra đĩa trong lần quét này
         try {
             status.value = "Đang quét ${s.name}…"
             val old = oldList.associateBy { it.path }
             val view = IncrementalView(oldList, { it.path }, 1000L, System.currentTimeMillis())
-            fun tick() { val n = System.currentTimeMillis(); if (view.due(n)) commitSource(ctx, s.id, view.snapshot(n), false) }
+            var lastCkpt = System.currentTimeMillis(); var sinceCkpt = 0
+            val remote = s.type == "smb" || s.type == "dav"
+            SourceState.set(s.id, ScanState.State.CONNECTING)
+            fun tick() {
+                val n = System.currentTimeMillis()
+                if (!remote) { if (view.due(n)) commitSource(ctx, s.id, view.snapshot(n), false); return }
+                // SMB/WebDAV: ngoài publish RAM còn ghi ĐIỂM LƯU định kỳ (snapshot không bao giờ bớt so với bản cũ) để tiến trình bị giết giữa chừng không làm mất công quét
+                synchronized(view) {
+                    sinceCkpt++
+                    if (view.due(n)) {
+                        val snap = view.snapshot(n)
+                        val ck = ScanPolicy.checkpointDue(n, lastCkpt, sinceCkpt, 50, 30_000L)
+                        if (ck) { lastCkpt = n; sinceCkpt = 0; lastSaved = snap }
+                        commitSource(ctx, s.id, snap, ck)
+                    }
+                }
+            }
             var note = ""
             val result: List<Track> = if (s.type == "dlna") {
                 val acc = ArrayList<Track>()
@@ -381,26 +400,47 @@ object Library {
                 if (failed > 0) note += (if (note.isEmpty()) "" else " · ") + "$failed thư mục lỗi"
                 synchronized(acc) { acc.toList() }
             } else {
-                val paths = ArrayList<String>()
-                try {
-                    // Hủy được ngay cả trong lúc liệt kê thư mục (lỗi đọc thư mục vẫn là ngoại lệ → quét THẤT BẠI, giữ nguyên dữ liệu cũ)
-                    if (s.type == "smb") Remote.walkSmb(s) { if (stopped()) throw ScanCancelled(); paths += "smb://${s.id}/$it" }
-                    else Remote.walkDav(s) { if (stopped()) throw ScanCancelled(); paths += "dav://${s.id}/$it" }
-                } catch (e: ScanCancelled) { rep.cancelled = true }
+                class RF(val path: String, val size: Long, val mtime: Long)
+                val files = Collections.synchronizedList(ArrayList<RF>())
+                val mx = ScanMetrics(s.type); val tTotal = System.nanoTime(); val tList = System.nanoTime()
+                val listOps = AtomicInteger(0); val metaReads = AtomicInteger(0)
+                // Hủy được ngay cả trong lúc liệt kê. Lỗi ở thư mục GỐC/kết nối/xác thực vẫn là ngoại lệ → quét THẤT BẠI, giữ nguyên dữ liệu cũ;
+                // lỗi ở một thư mục con chỉ làm lần quét "chưa đầy đủ" (giữ mọi bài cũ), không mất cả lần quét.
+                val onFailed = { n: Int -> repeat(n) { rep.error() }; AppLog.i("Library", "quét ${s.name}: $n thư mục con không đọc được — bỏ qua, lần quét ghi nhận là chưa đầy đủ") }
+                val onProg = { f: Int, n: Int -> status.value = "Đang liệt kê ${s.name}: $n file nhạc · $f thư mục" }
+                if (s.type == "smb") Remote.walkSmb(s, { stopped() }, ScanConfig.parallel(), ScanConfig.depth(), listOps, onProg, onFailed) { p, sz, mt -> files += RF("smb://${s.id}/$p", sz, mt) }
+                else Remote.walkDav(s, { stopped() }, onProg, onFailed) { files += RF("dav://${s.id}/$it", 0L, 0L) }
+                mx.traversalDiscoveryNs = System.nanoTime() - tList; mx.totalFiles = files.size
+                SourceState.set(s.id, ScanState.State.SCANNING)
                 val acc = Collections.synchronizedList(ArrayList<Track>())
-                val sem = Semaphore(4)
+                val sem = Semaphore(4); val done = AtomicInteger(0)
                 coroutineScope {
-                    paths.map { p ->
+                    files.toList().map { f ->
                         async {
                             sem.withPermit {
                                 if (!stopped()) {
-                                    val t = old[p]?.takeIf { it.ver >= META_VER } ?: readMeta(p, s.id).let { n -> old[p]?.takeIf { n.durationMs == 0L && it.durationMs > 0 } ?: n }
+                                    // Dùng lại thẻ đã cache khi size/mtime khớp (0/0 = chưa biết: cache cũ hoặc WebDAV → dùng lại theo đường dẫn như trước và bổ sung size/mtime);
+                                    // file ĐỔI size/mtime thì đọc lại thẻ (trước đây không bao giờ phát hiện).
+                                    val o = old[f.path]
+                                    val reuse = o != null && o.ver >= META_VER && DriveRules.reuse(o.size, o.mtime, f.size, f.mtime)
+                                    val t = if (reuse) { synchronized(mx) { mx.cacheHit++; mx.unchangedFiles++ }; if (o!!.size == 0L && o.mtime == 0L && (f.size > 0L || f.mtime > 0L)) o.copy(size = f.size, mtime = f.mtime) else o }
+                                    else {
+                                        mx.cacheMiss++; if (o == null) mx.newFiles++ else mx.modifiedFiles++
+                                        val t0 = System.nanoTime(); metaReads.incrementAndGet()
+                                        val n = readMeta(f.path, s.id)
+                                        synchronized(mx) { mx.addMetadata(System.nanoTime() - t0) }
+                                        (o?.takeIf { n.durationMs == 0L && it.durationMs > 0 } ?: n).let { r -> if (f.size > 0L || f.mtime > 0L) r.copy(size = f.size, mtime = f.mtime) else r }
+                                    }
                                     acc.add(t); view.offer(t); tick()
+                                    val d = done.incrementAndGet()
+                                    if (d % 20 == 0) status.value = "Đọc thẻ nhạc ${s.name}: $d/${files.size}"
                                 }
                             }
                         }
                     }.awaitAll()
                 }
+                mx.totalNs = System.nanoTime() - tTotal; mx.samplePeak(Runtime.getRuntime().let { it.totalMemory() - it.freeMemory() })
+                AppLog.i("ScanMetrics", mx.toLine() + " listOps=${listOps.get()} metaReads=${metaReads.get()} parallel=${ScanConfig.parallel()} depth=${ScanConfig.depth()}")
                 synchronized(acc) { acc.toList() }
             }
             if (stopped()) rep.cancelled = true
@@ -409,14 +449,17 @@ object Library {
             val res = rep.result(result.size, oldList.size, System.currentTimeMillis())
             val rec = ScanMerge.reconcile(oldList, result, { it.path }, res, null, null)
             // Nguồn bị xoá trong lúc quét: không publish, không tạo lại cache, và gỡ mọi bản ghi đã lỡ publish
-            val committed = commitSource(ctx, s.id, rec.items, rec.persist)
+            val persist = ScanPolicy.persistRemote(res.outcome, rec.persist, result.size)
+            val committed = commitSource(ctx, s.id, rec.items, persist)
             if (!committed) { dropIfRemoved(s.id); AppLog.i("Library", "quét ${s.name}: nguồn đã bị xoá trong lúc quét — bỏ kết quả") }
             AppLog.i("Library", "quét ${s.name}: ${res.outcome} · ${result.size} bài (cache ${res.previous}) · ${res.durationMs} ms · ${res.failures} lỗi" +
                 (if (res.timedOut) " · quá thời gian" else "") + (if (res.limitReached) " · đạt giới hạn" else "") + (if (rec.note.isNotEmpty()) " · ${rec.note}" else ""))
             if (rec.note.isNotEmpty() && note.isNotEmpty() && !rec.note.contains(note)) note += " · ${rec.note}" else if (rec.note.isNotEmpty() && note.isEmpty()) note = rec.note
             status.value = "Đã quét ${s.name}: ${rec.items.size} bài" + (if (note.isNotEmpty()) " · $note" else "")
+            SourceState.set(s.id, when (res.outcome) { ScanResult.Outcome.COMPLETE -> ScanState.State.READY; ScanResult.Outcome.PARTIAL -> ScanState.State.PARTIAL; ScanResult.Outcome.CANCELLED -> ScanState.State.IDLE; else -> ScanState.State.FAILED })
         } catch (e: Exception) {
-            if (!commitSource(ctx, s.id, oldList, false)) dropIfRemoved(s.id)      // khôi phục bản hợp lệ trước đó; cache không bị đụng tới
+            if (e !is CancellationException) SourceState.set(s.id, ScanState.classifyError(e.javaClass.name, e.message))
+            if (!commitSource(ctx, s.id, if (e is CancellationException) oldList else (lastSaved ?: oldList), false)) dropIfRemoved(s.id)      // khôi phục bản hợp lệ gần nhất (điểm lưu hoặc bản cũ); cache không bị đụng tới
             AppLog.i("Library", "quét ${s.name} lỗi: ${e.message ?: e.javaClass.simpleName} — giữ nguyên dữ liệu cũ")
             status.value = "Lỗi quét ${s.name}: ${e.message ?: e.javaClass.simpleName} — giữ nguyên dữ liệu cũ"
             if (e is CancellationException) throw e
@@ -500,7 +543,7 @@ object Library {
                     albumArtist = g(MMR.METADATA_KEY_ALBUMARTIST) ?: "", composer = g(MMR.METADATA_KEY_COMPOSER) ?: "", ver = META_VER,
                 )
             }
-        } catch (e: Exception) { Track(path, name, "Không rõ nghệ sĩ", album, "Không rõ thể loại", 0L, 0, src, ver = META_VER) }
+        } catch (e: Exception) { Track(path, name, "Không rõ nghệ sĩ", album, "Không rõ thể loại", 0L, 0, src, ver = if (path.startsWith("/")) META_VER else 0) }   // nguồn xa lỗi thoáng qua (mất mạng…): ver=0 để lần quét sau ĐỌC LẠI, không lưu vĩnh viễn thẻ rỗng
     }
 
     private fun toJson(l: List<Track>): String {

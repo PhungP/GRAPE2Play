@@ -78,6 +78,8 @@ Choose the **OneDrive** tab, enter the code shown on your phone (device code), c
 Since 3.1.7: to use folders other people shared, turn on **“Allow reading shared folders”** before signing in (Microsoft asks for an extra permission), then pick **Shared with me** in the folder picker. Mostly suited to personal OneDrive. *Not yet tested with real accounts.*
 
 ### Changing the folder of a signed-in source (Drive / OneDrive)
+Since 3.1.9: each NAS/cloud source shows a status (Ready, Offline, Wrong username/password…) and always uses the saved copy when the NAS is off; NAS libraries no longer vanish after reopening. The **AI assistant** menu now describes each feature, says whether an API key is needed and what data is sent; AI DJ and lyrics translation ask for confirmation the first time. *Not yet tested on a real NAS.*
+
 Since 3.1.8, the folder picker has **Scan all music (default)** (My Drive/OneDrive + shared) and lets you pick several folders with **Select this folder**. *Not yet tested with real accounts.*
 
 Since 3.1.7, under **Sources**, each source in **ADDED** has a **Change folder** button: pick another folder (including “Shared with me”) without signing in again or deleting the source.

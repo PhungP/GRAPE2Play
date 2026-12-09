@@ -35,4 +35,17 @@ public final class ScanPolicy {
         if (found == 0 && oldCount > 0 && !(mounted && hasOtherContent)) return new ScanMerge.RootState(prefix, false, false);
         return new ScanMerge.RootState(prefix, true, false);
     }
+
+    /**
+     * Nguồn từ xa (SMB/WebDAV): có ghi cache không? Ngoài kết quả COMPLETE/PARTIAL ([recPersist]) còn ghi khi người dùng DỪNG quét mà đã thấy bài mới:
+     * đối chiếu CANCELLED luôn giữ cả bản cũ (không bao giờ bớt), nên ghi phần đã thấy là an toàn và tránh mất công quét lần đầu dài.
+     */
+    public static boolean persistRemote(ScanResult.Outcome outcome, boolean recPersist, int freshCount) {
+        return recPersist || (outcome == ScanResult.Outcome.CANCELLED && freshCount > 0);
+    }
+
+    /** Có nên ghi điểm lưu (checkpoint) giữa lúc quét không: đủ thay đổi và đủ thời gian kể từ lần ghi trước (tránh ghi cả file JSON liên tục). */
+    public static boolean checkpointDue(long nowMs, long lastMs, int changesSince, int minChanges, long minIntervalMs) {
+        return changesSince >= minChanges && nowMs - lastMs >= minIntervalMs;
+    }
 }

@@ -78,6 +78,8 @@ Chọn tab **OneDrive**, nhập mã hiển thị trên điện thoại (device c
 Từ 3.1.7: muốn dùng thư mục người khác chia sẻ, bật ô **“Cho phép đọc thư mục được chia sẻ”** trước khi đăng nhập (Microsoft sẽ hỏi thêm quyền), rồi ở bước chọn thư mục bấm **Được chia sẻ với tôi**. Chủ yếu hợp với OneDrive cá nhân. *Chưa thử với tài khoản thật.*
 
 ### Đổi thư mục của nguồn đã đăng nhập (Drive / OneDrive)
+Từ 3.1.9: mỗi nguồn NAS/đám mây hiện trạng thái (Sẵn sàng, Ngoại tuyến, Sai tài khoản/mật khẩu…) và luôn dùng bản đã lưu khi NAS tắt; thư viện NAS không còn mất sau khi mở lại. Menu **Trợ lý AI** nay mô tả từng chức năng, ghi rõ cần khoá API không và dữ liệu nào được gửi đi; AI DJ và dịch lời bài hát hỏi xác nhận lần đầu. *Chưa thử trên NAS thật.*
+
 Từ 3.1.8, bước chọn thư mục có nút **Quét tất cả nhạc (mặc định)** (Drive/OneDrive của tôi + được chia sẻ) và cho chọn nhiều thư mục bằng **＋ Chọn thư mục này**. *Chưa thử với tài khoản thật.*
 
 Từ 3.1.7, ở **Nguồn nhạc**, mỗi nguồn trong mục **ĐÃ THÊM** có nút **Đổi thư mục**: chọn lại thư mục (kể cả “Được chia sẻ với tôi”) mà không phải đăng nhập lại hay xoá nguồn.

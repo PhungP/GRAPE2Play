@@ -153,7 +153,7 @@ fun AiHubDialog(onClose: () -> Unit, onPlayed: () -> Unit) {
     val rawTracks by Library.tracks.collectAsState()
     val hidden by SourceVisibility.hidden
     val lib = remember(rawTracks, hidden) { if (hidden.isEmpty()) rawTracks else rawTracks.filter { it.src !in hidden } }
-    var page by remember { mutableStateOf(if (!Ai.hasKey.value) "key" else Overlay.aiStart) }
+    var page by remember { mutableStateOf(Overlay.aiStart) }   // luôn mở menu: người chưa có khoá vẫn xem được các tính năng và dùng tìm nhanh cục bộ
     fun close() { Overlay.aiStart = "menu"; onClose() }
     fun play(l: List<Track>) { if (l.isNotEmpty()) { Playback.play(l, 0, false); onPlayed(); close() } }
     fun playAt(l: List<Track>, i: Int) { if (l.isNotEmpty()) { Playback.play(l, i.coerceIn(0, l.lastIndex), false); onPlayed(); close() } }
@@ -175,27 +175,70 @@ fun AiHubDialog(onClose: () -> Unit, onPlayed: () -> Unit) {
         page == "info" -> AiFrame("Giới thiệu bài đang phát", "Menu", goMenu, ::close) { InfoPage() }
         page == "cover" -> AiFrame("Chọn ảnh bìa", "Menu", goMenu, ::close) { CoverPage() }
         page == "clean" -> AiFrame("Làm sạch thư viện", "Menu", goMenu, ::close) { CleanPage(lib) }
-        else -> AiFrame("✨ Trợ lý AI (Gemini)", null, goMenu, ::close) {
-            T("AI chỉ chạy khi bạn bấm. Thư viện không bị gửi lên mạng — chỉ gửi câu hỏi, vài tên nghệ sĩ/album hoặc tên thư mục cần xử lý.", 13, C.Muted, lines = 3)
-            val dj by AiDj.on
-            Btn("⚡  Tìm nhanh bài hát / thư mục trong mọi nguồn") { page = "quick" }
-            Btn("🔎  Hỏi AI / tạo playlist bằng lời nói hoặc chữ") { page = "ask" }
-            Btn("📂  Playlist đã lưu (${UserPlaylists.list.size})") { page = "plist" }
-            Btn(if (dj) "📻  AI DJ: ĐANG BẬT — bấm để tắt" else "📻  AI DJ: tự thêm bài tiếp theo hợp mạch (đang tắt)") { AiDj.set(!dj) }
-            if (dj && AiDj.note.value.isNotEmpty()) T("DJ: " + AiDj.note.value, 13, C.Muted, lines = 2)
-            Btn("🌤  Gợi ý theo thời tiết, lễ hội, tâm trạng") { page = "suggest" }
-            Btn("💎  Album bị bỏ quên — đáng nghe lại hôm nay") { page = "forgot" }
-            Btn("🎚  Buổi thử dàn — AI chọn bài thử âm từ thư viện") { page = "testset" }
-            Btn("🌙  Màn hình chờ thông minh: " + if (AiSaver.on.value) "BẬT (${AiSaver.minutes.value} phút)" else "TẮT") { page = "saver" }
-            Btn("ℹ  Giới thiệu bài / album / nghệ sĩ đang phát") { page = "info" }
-            Btn("📝  Lời bài hát: xem, dịch, giải nghĩa") { page = "lyrics" }
-            Btn("🏷  Sửa tag, gộp tên nghệ sĩ/album bị trùng") { page = "tags" }
-            Btn("🖼  Chọn ảnh bìa bằng AI (có xem trước, hỏi xác nhận)") { page = "cover" }
-            Btn("🧹  Làm sạch tên và thể loại thư mục") { page = "clean" }
-            Btn("🔑  Dịch vụ AI & khóa API (Gemini, Groq, OpenRouter, Cloudflare, NVIDIA)") { page = "key" }
-        }
+        else -> AiFrame("✨ Trợ lý AI", null, goMenu, ::close) { AiMenuPage { page = it } }
     }
 }
+
+private fun s(vi: String, en: String) = if (Lang.en.value) en else vi
+
+@Composable
+private fun ConsentBox(f: AiFeatures.Feature, onOk: () -> Unit, onCancel: (() -> Unit)?) {
+    NoteBox {
+        T(s("Xác nhận trước khi dùng: ", "Please confirm before using: ") + s(f.titleVi, f.titleEn), 16, C.Gold, bold = true, lines = 2)
+        T(s("Dữ liệu sẽ được gửi tới nhà cung cấp AI bạn chọn: ", "This data will be sent to the AI provider you chose: ") + s(f.sendsVi, f.sendsEn), 13, lines = 8)
+        Btn(s("✓ Đồng ý và dùng", "✓ Agree and use"), onClick = onOk)
+        if (onCancel != null) Btn(s("Huỷ", "Cancel"), onClick = onCancel)
+    }
+}
+
+/** Menu AI theo LỢI ÍCH: mỗi chức năng có mô tả, ví dụ, cần khoá hay không và dữ liệu nào được gửi đi (xem [AiFeatures]). */
+@Composable
+private fun AiMenuPage(go: (String) -> Unit) {
+    val hasKey by Ai.hasKey
+    val dj by AiDj.on
+    AiConsent.rev.value
+    var info by remember { mutableStateOf(false) }
+    var consent by remember { mutableStateOf<AiFeatures.Feature?>(null) }
+    T(s(AiFeatures.INTRO_VI, AiFeatures.INTRO_EN), 13, C.Muted, lines = 4)
+    T(s(AiFeatures.NO_AUDIO_VI, AiFeatures.NO_AUDIO_EN), 13, C.Gold, lines = 4)
+    Btn(if (info) s("▾ Chi phí, hạn mức và quyền riêng tư", "▾ Costs, quotas and privacy") else s("▸ Chi phí, hạn mức và quyền riêng tư", "▸ Costs, quotas and privacy")) { info = !info }
+    if (info) NoteBox {
+        T(s(AiFeatures.COST_VI, AiFeatures.COST_EN), 13, lines = 9)
+        T(s(AiFeatures.PRIVACY_VI, AiFeatures.PRIVACY_EN), 13, lines = 6)
+    }
+    consent?.let { f ->
+        ConsentBox(f, onOk = { AiConsent.grant(f.id); if (f.id == "dj") AiDj.set(true) else go(f.page); consent = null }, onCancel = { consent = null })
+    }
+    AiFeatures.ALL.forEach { f ->
+        NoteBox {
+            T(s(f.titleVi, f.titleEn), 16, C.Text, bold = true, lines = 2)
+            T(s(f.whatVi, f.whatEn), 13, lines = 4)
+            T(s("Ví dụ: ", "Example: ") + s(f.exampleVi, f.exampleEn), 12, C.Muted, lines = 2)
+            T(if (!f.needsKey) s("✓ Chạy trên máy · không cần khóa API", "✓ Runs on this device · no API key needed")
+              else if (hasKey) s("🔑 Cần khóa API · đã có khóa", "🔑 Needs an API key · key added") else s("🔑 Cần khóa API · chưa có khóa", "🔑 Needs an API key · none yet"), 12, C.Gold, lines = 1)
+            T(s("Dữ liệu gửi đi: ", "Data sent: ") + s(f.sendsVi, f.sendsEn), 12, C.Muted, lines = 8)
+            when {
+                f.needsKey && !hasKey -> Btn(s("🔑 Thêm khóa API để dùng", "🔑 Add an API key to use")) { go("key") }
+                f.id == "dj" -> Btn(if (dj && AiConsent.has("dj")) s("📻 Đang BẬT — bấm để tắt", "📻 ON — press to turn off") else if (dj) s("📻 Cần xác nhận để AI DJ hoạt động", "📻 Confirmation needed for AI DJ to run") else s("📻 Bật AI DJ", "📻 Turn on AI DJ")) {
+                    if (dj && AiConsent.has("dj")) AiDj.set(false) else if (!AiConsent.has("dj")) consent = f else AiDj.set(true)
+                }
+                else -> Btn(s("Mở", "Open")) { go(f.page) }
+            }
+            if (f.id == "dj" && dj && AiDj.note.value.isNotEmpty()) T("DJ: " + AiDj.note.value, 12, C.Muted, lines = 2)
+            if (f.id == "cleanup" && hasKey) {
+                Btn(s("🧹 Làm sạch tên và thể loại thư mục", "🧹 Clean folder names and genres")) { go("clean") }
+                Btn(s("🏷 Sửa tag, gộp tên nghệ sĩ/album trùng", "🏷 Fix tags, merge duplicate artists/albums")) { go("tags") }
+                Btn(s("🖼 Chọn ảnh bìa (có xem trước, hỏi xác nhận)", "🖼 Pick cover art (preview + confirmation)")) { go("cover") }
+            }
+        }
+    }
+    T(s("KHÁC", "OTHER"), 12, C.Muted, spaced = true)
+    Btn(s("📂 Playlist đã lưu (${UserPlaylists.list.size}) — cục bộ, không cần khóa", "📂 Saved playlists (${UserPlaylists.list.size}) — local, no key needed")) { go("plist") }
+    Btn(s("🌙 Màn hình chờ thông minh: ", "🌙 Smart screensaver: ") + if (AiSaver.on.value) s("BẬT (${AiSaver.minutes.value} phút)", "ON (${AiSaver.minutes.value} min)") else s("TẮT", "OFF")) { go("saver") }
+    T(s("Màn hình chờ (cần khóa API) gửi tên bài, nghệ sĩ, album để AI viết dòng giới thiệu khi chờ.", "The screensaver (needs an API key) sends track, artist and album names so the AI can write an intro line while idle."), 12, C.Muted, lines = 3)
+    Btn(s("🔑 Dịch vụ AI & khóa API (Gemini, Groq, OpenRouter, Cloudflare, NVIDIA)", "🔑 AI services & API keys (Gemini, Groq, OpenRouter, Cloudflare, NVIDIA)")) { go("key") }
+}
+
 
 @Composable
 private fun ServicesPage(open: (String) -> Unit) {
@@ -776,7 +819,9 @@ private fun LyricsPage() {
     }
     if (busy) T("Đang hỏi AI…", 15, C.Gold)
     if (err.isNotEmpty()) T(err, 14, androidx.compose.ui.graphics.Color(0xFFE5575A), lines = 3)
-    if (!busy) Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+    AiConsent.rev.value
+    if (!AiConsent.has("lyrics")) ConsentBox(AiFeatures.byId("lyrics")!!, onOk = { AiConsent.grant("lyrics") }, onCancel = null)
+    else if (!busy) Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         Focusable({
             busy = true; err = ""
             scope.launch {
@@ -801,8 +846,9 @@ fun AiDjEffect() {
     val idx by Playback.index.collectAsState()
     val lib by Library.tracks.collectAsState()
     val has by Ai.hasKey
-    LaunchedEffect(on, has, queue.size, idx) {
-        if (!on || !has || queue.isEmpty() || idx < queue.size - 2 || AiDj.busy) return@LaunchedEffect
+    val consented = AiConsent.has("dj")
+    LaunchedEffect(on, has, consented, queue.size, idx) {
+        if (!on || !has || !AiConsent.has("dj") || queue.isEmpty() || idx < queue.size - 2 || AiDj.busy) return@LaunchedEffect
         AiDj.busy = true
         try {
             val more = AiDjTask.more(lib, queue, idx, AiContext.describe(AiContext.load(), ""))
@@ -823,7 +869,7 @@ fun AiCard() {
         T("TRỢ LÝ AI", 13, C.Muted, spaced = true)
         T(if (has) "Đã có $n dịch vụ AI (chính: ${AiProvs.get(Ai.primary).name}). Tạo playlist bằng lời nói, AI DJ, gợi ý theo thời tiết / lễ hội / tâm trạng, lời bài hát, sửa tag, làm sạch thư mục." else "Chưa có khóa. Hỗ trợ Gemini, Groq, OpenRouter, Cloudflare AI, NVIDIA AI (đều có gói miễn phí). Ghép bằng điện thoại: quét mã QR, dán khóa.", 15, C.Muted, lines = 3)
         Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-            if (has) Focusable({ Overlay.aiStart = "menu"; Overlay.ai.value = true }) { T("✨ Mở trợ lý AI", 16, C.Gold, Modifier.padding(14.dp, 7.dp), bold = true) }
+            Focusable({ Overlay.aiStart = "menu"; Overlay.ai.value = true }) { T(if (has) "✨ Mở trợ lý AI" else "✨ Xem tính năng AI", 16, C.Gold, Modifier.padding(14.dp, 7.dp), bold = true) }
             Focusable({ Overlay.aiStart = "key"; Overlay.ai.value = true }) { T(if (has) "🔑 Dịch vụ AI & khóa" else "🔑 Ghép khóa bằng điện thoại", 16, C.Gold, Modifier.padding(14.dp, 7.dp)) }
         }
     }

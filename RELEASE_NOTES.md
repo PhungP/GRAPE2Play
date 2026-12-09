@@ -1,3 +1,37 @@
+# GRAPE2Play 3.1.9 — Ghi chú phát hành
+
+Sửa lỗi **thư viện NAS (SMB/WebDAV) biến mất sau khi mở lại app**, quét SMB bền hơn và có thể đo, và **menu AI minh bạch hơn**. Cùng applicationId `com.grape.play` và cùng khoá ký với 3.1.8.
+
+**Chưa được thử trên NAS hay thiết bị thật (xem "Mức kiểm chứng").**
+
+## Thư viện SMB/WebDAV không còn mất
+- **Lưu tiến độ khi đang quét:** điểm lưu định kỳ (≥30 giây và ≥50 bài mới), chỉ thêm vào bản đã có, không bao giờ bớt. Tiến trình bị dừng giữa lần quét đầu không còn làm mất công quét. "Dừng quét" cũng giữ phần đã thấy.
+- **Một thư mục lỗi không phá cả lần quét:** thư mục con bị từ chối quyền hoặc hết thời gian chỉ bị bỏ qua, lần quét ghi nhận là "chưa đầy đủ" và giữ mọi bài cũ. Chỉ lỗi ở thư mục gốc, kết nối hoặc xác thực mới làm quét thất bại (cache cũ vẫn nguyên).
+- **Nạp bản đã lưu ngay khi mở app**, kể cả khi app chưa/không có quyền bộ nhớ.
+- Thẻ nhạc đọc lỗi do mạng thoáng qua không còn bị lưu vĩnh viễn: lần quét sau đọc lại.
+- **Trạng thái theo từng nguồn** trong Nguồn nhạc: Đang kết nối / Đang quét / Sẵn sàng / Quét chưa đầy đủ / Ngoại tuyến / Sai tài khoản-mật khẩu / Quét lỗi; ở các trạng thái lỗi vẫn dùng bản đã lưu.
+
+## Quét SMB: đo, tái dùng thẻ, tuỳ chọn
+- Nhật ký ghi một dòng `ScanMetrics` mỗi lần quét (thời gian liệt kê / đọc thẻ, số lệnh liệt kê, cache hit/miss, RAM).
+- File không đổi dùng lại thẻ đã lưu theo kích thước + ngày sửa (lấy sẵn từ danh sách thư mục, không tốn thêm lệnh mạng); file đổi được đọc lại.
+- Loại trừ thư mục hệ thống/rác (`$RECYCLE.BIN`, `System Volume Information`, `@eaDir`, `#recycle`…).
+- Tuỳ chọn trong Nguồn nhạc (SMB): số thư mục liệt kê song song (1–4) và độ sâu tối đa. **Mặc định giữ như cũ (1 thư mục, sâu 12)**; chưa đo trên NAS thật nên không tự tăng tốc.
+- Hiện tiến độ ngay trong lúc liệt kê.
+
+## Trợ lý AI
+- Menu AI theo 9 lợi ích (tìm nhạc, playlist, AI DJ, gợi ý theo bối cảnh, album bị bỏ quên, buổi thử dàn, dọn dẹp, giới thiệu nhạc, lời bài hát) kèm mô tả, ví dụ, ghi rõ cần khoá API hay không và **dữ liệu nào được gửi đi**.
+- Giải thích chi phí/hạn mức (khoá API của chính bạn) và quyền riêng tư; nêu rõ AI **không** cải thiện chất âm và không liên quan bit-perfect.
+- Người chưa có khoá vẫn xem được tính năng và dùng tìm nhanh cục bộ.
+- **AI DJ** và **dịch/giải nghĩa lời bài hát** hỏi xác nhận lần đầu. Người đã bật AI DJ từ trước cần xác nhận một lần thì AI DJ mới tiếp tục chạy.
+
+## Mức kiểm chứng (nói thẳng)
+- Unit test lõi `passed=10393 failed=0` (thêm SP-1..17 cho SMB, P1-1..9 cho duyệt song song/loại trừ, AF-1..10 cho danh mục AI). Build thành công.
+- **CHƯA thử:** trên NAS/SMB thật, kịch bản giết tiến trình rồi mở lại, giao diện mới trên TV/máy tính bảng/điện thoại. **CHƯA có số đo hiệu năng** — không tuyên bố nhanh hơn; hãy gửi dòng `ScanMetrics` trong Nhật ký lỗi nếu muốn giúp đo.
+- Không thay đổi giải mã, phát, UPnP, Cast, bit-perfect. Cài đè từ 3.1.8 giữ nguồn và cài đặt.
+- Báo lỗi tại: https://github.com/PhungP/GRAPE2Play/issues
+
+---
+
 # GRAPE2Play 3.1.8 — Ghi chú phát hành
 
 Nguồn Google Drive / OneDrive **mặc định quét tất cả nhạc** (không cần chọn thư mục) và cho **chọn nhiều thư mục** cùng lúc. Cùng applicationId `com.grape.play` và cùng khoá ký với 3.1.7.
