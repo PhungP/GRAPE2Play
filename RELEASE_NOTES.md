@@ -1,3 +1,17 @@
+# GRAPE2Play 3.2.1 — Ghi chú phát hành
+
+Đăng nhập Drive/OneDrive ngay trên điện thoại, giao diện không bị cắt bởi thanh hệ thống, và phát SMB chịu lỗi hơn. Cùng applicationId `com.grape.play` và cùng khoá ký với 3.2.0.
+
+**Chưa được thử trên NAS, điện thoại hay tablet thật (xem "Mức kiểm chứng").**
+
+- **Đăng nhập đám mây trên điện thoại/tablet không cần QR:** Google Drive mở thẳng trình duyệt của máy và tự nhận kết quả (không phải sao chép địa chỉ rồi dán); OneDrive mở trang đăng nhập và tự sao chép mã. QR chỉ còn trong mục "Đăng nhập bằng thiết bị khác"; TV giữ nguyên.
+- **Điện thoại/tablet chừa vùng thanh trạng thái, cụm camera và thanh điều hướng** (nút ảo hoặc vạch cử chỉ) để không còn nút bị cắt nửa; màn Đang phát có thêm khoảng đệm ở đáy. Rút ngắn các nhãn bị cắt thành "…".
+- **SMB:** khi mở file hoặc đọc giữa chừng bị lỗi (NAS ngủ, rớt kết nối, bị ngắt khi tua), app kết nối lại và thử đúng một lần nữa; lỗi được ghi vào nhật ký (thẻ `SMB`). Đây là gia cố cho báo cáo "quét được nhưng bấm phát không chạy"; **nguyên nhân gốc chưa được xác định** — nếu vẫn lỗi, hãy gửi dòng log `Player`/`SMB` trong Nhật ký lỗi.
+
+**Mức kiểm chứng:** biên dịch và test lõi đạt (10393 pass). Chưa thử trên thiết bị thật; luồng Google tự nhận mã giả định app còn chạy khi trình duyệt đang mở.
+
+---
+
 # GRAPE2Play 3.2.0 — Ghi chú phát hành
 
 **Menu AI gọn hơn cho người đã có dịch vụ AI.** Cùng applicationId `com.grape.play` và cùng khoá ký với 3.1.9.

@@ -40,6 +40,10 @@ fun QrCode(text: String, side: Dp) {
     }
 }
 
+private fun openCopy(ctx: android.content.Context, code: String) {
+    runCatching { (ctx.getSystemService(android.content.Context.CLIPBOARD_SERVICE) as android.content.ClipboardManager).setPrimaryClip(android.content.ClipData.newPlainText("code", code)) }
+}
+
 private class Holder { var job: Job? = null; var ses: LoginSession? = null }
 
 /** Đăng nhập Google Drive / OneDrive → chọn thư mục nhạc → thêm nguồn và quét. */
@@ -60,6 +64,16 @@ fun CloudLoginPanel(type: String, onAdded: () -> Unit) {
     var sharedUsed by remember(type) { mutableStateOf(false) }
     DisposableEffect(type) { onDispose { h.job?.cancel(); h.ses?.cancel(); Cloud.forget(sid) } }
 
+    /** Điện thoại / máy tính bảng: mở thẳng trang đăng nhập trong trình duyệt của máy này; OneDrive: tự sao chép mã để dán. */
+    fun openHere(ses: LoginSession) {
+        if (ses.code.isNotEmpty()) runCatching {
+            (ctx.getSystemService(android.content.Context.CLIPBOARD_SERVICE) as android.content.ClipboardManager).setPrimaryClip(android.content.ClipData.newPlainText("code", ses.code))
+        }
+        val u = ses.directUrl
+        if (u.isNotEmpty()) runCatching { ctx.startActivity(android.content.Intent(android.content.Intent.ACTION_VIEW, android.net.Uri.parse(u)).addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK)) }
+            .onFailure { msg = "Không mở được trình duyệt: ${it.message}. Dùng mục “thiết bị khác” bên dưới." }
+    }
+
     fun begin() {
         phase = "wait"; msg = ""; session = null
         h.job?.cancel(); h.ses?.cancel()
@@ -68,6 +82,7 @@ fun CloudLoginPanel(type: String, onAdded: () -> Unit) {
                 usedCustom = type == "gdrive" && GoogleClient.hasCustom()
                 sharedUsed = type == "onedrive" && sharedAccess
                 val ses = CloudAuth.start(type, sharedUsed); h.ses = ses; session = ses
+                if (!Device.tv) openHere(ses)
                 val tk = ses.await()
                 Cloud.prime(sid, tk.access, tk.expiresIn)
                 val acc = withContext(Dispatchers.IO) { Cloud.profile(type, tk.access) }
@@ -89,25 +104,42 @@ fun CloudLoginPanel(type: String, onAdded: () -> Unit) {
         when (phase) {
             "idle", "error" -> {
                 T("Đăng nhập $title", if (compact) 24 else 30, serif = true, lines = 2)
-                T(if (type == "gdrive") "Dùng được cả tài khoản Gmail cá nhân và Google Workspace. Việc đăng nhập thực hiện trên điện thoại, mật khẩu không nhập trên TV."
+                if (!Device.tv) T(if (type == "gdrive") "Dùng được cả Gmail cá nhân và Google Workspace. Bấm nút bên dưới: trình duyệt mở ra, chọn tài khoản và bấm Cho phép. Mật khẩu chỉ nhập trên trang của Google, app không thấy."
+                  else "Dùng được cả OneDrive cá nhân và Microsoft 365. Bấm nút bên dưới: trình duyệt mở ra, dán mã (app đã sao chép sẵn) rồi đăng nhập và bấm Cho phép. Mật khẩu chỉ nhập trên trang của Microsoft.", 16, C.Muted, lines = 6)
+                else T(if (type == "gdrive") "Dùng được cả tài khoản Gmail cá nhân và Google Workspace. Việc đăng nhập thực hiện trên điện thoại, mật khẩu không nhập trên TV."
                   else "Dùng được cả OneDrive cá nhân và OneDrive doanh nghiệp / trường học (Microsoft 365). Việc đăng nhập thực hiện trên điện thoại, mật khẩu không nhập trên TV.", 16, C.Muted, lines = 4)
                 T("Có thể thêm nhiều tài khoản — mỗi lần đăng nhập là một nguồn riêng.", 15, C.Gold, lines = 2)
                 if (!Cloud.configured(type)) T("⚠ Chưa cấu hình Client ID cho $title. Mở OAuthConfig.kt và làm theo README (mục “Đăng nhập đám mây”).", 16, C.Gold, lines = 3)
                 if (msg.isNotEmpty()) T(msg, 16, C.Gold, lines = 4)
                 if (type == "gdrive") GoogleClientBox()
                 if (type == "onedrive") {
-                    GhostButton((if (sharedAccess) "☑ " else "☐ ") + "Cho phép đọc thư mục được chia sẻ (xin thêm quyền)") { sharedAccess = !sharedAccess }
+                    GhostButton((if (sharedAccess) "☑ " else "☐ ") + "Đọc cả thư mục được chia sẻ") { sharedAccess = !sharedAccess }
                     T("Bật nếu muốn dùng thư mục người khác chia sẻ cho bạn. Microsoft sẽ hỏi thêm quyền “đọc mọi tệp bạn truy cập được”; một số tài khoản cơ quan/trường học cần quản trị viên cho phép. Để tắt thì chỉ đọc OneDrive của chính bạn, như trước.", 14, C.Muted, lines = 5)
                 }
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
-                    PrimaryButton(if (phase == "error") "Thử lại" else "Bắt đầu đăng nhập bằng điện thoại") { begin() }
+                    PrimaryButton(if (phase == "error") "Thử lại" else if (!Device.tv) (if (type == "gdrive") "Đăng nhập Google" else "Đăng nhập Microsoft") else "Bắt đầu đăng nhập bằng điện thoại") { begin() }
                 }
             }
             "wait" -> {
                 T("Đăng nhập $title", if (compact) 24 else 30, serif = true, lines = 2)
                 val s = session
+                var other by remember(type) { mutableStateOf(false) }
                 if (s == null) T("Đang chuẩn bị đăng nhập…", 20, C.Muted)
-                else {
+                else if (!Device.tv) {
+                    // Điện thoại / máy tính bảng: đăng nhập ngay trong trình duyệt của máy, không cần QR
+                    if (s.code.isNotEmpty()) {
+                        T("Mã của bạn (đã sao chép — dán vào trang Microsoft):", 15, C.Muted, lines = 2)
+                        androidx.compose.material3.Text(s.code, color = C.Gold, fontSize = 36.sp, fontWeight = androidx.compose.ui.text.font.FontWeight.Bold, letterSpacing = 4.sp, maxLines = 1, softWrap = false)
+                        GhostButton("Sao chép mã lại") { openCopy(ctx, s.code) }
+                    } else T("Trong trình duyệt: chọn tài khoản Google rồi bấm Cho phép. Xong sẽ tự nhận, quay lại app này.", 16, C.Text, lines = 4)
+                    PrimaryButton("Mở lại trang đăng nhập") { openHere(s) }
+                    GhostButton(if (other) "▾ Đăng nhập bằng thiết bị khác (quét QR)" else "▸ Đăng nhập bằng thiết bị khác (quét QR)") { other = !other }
+                    if (other) {
+                        QrCode(s.url, 180.dp)
+                        s.steps.forEach { T(it, 15, C.Muted, lines = 5) }
+                        T(s.url, 14, C.Muted, lines = 2)
+                    }
+                } else {
                     @Composable fun Steps(m: Modifier) = Column(m, verticalArrangement = Arrangement.spacedBy(8.dp)) {
                         s.steps.forEach { T(it, 16, C.Text, lines = 5) }
                         if (s.code.isNotEmpty()) {
@@ -122,9 +154,10 @@ fun CloudLoginPanel(type: String, onAdded: () -> Unit) {
                     else Row(horizontalArrangement = Arrangement.spacedBy(28.dp)) { QrCode(s.url, 210.dp); Steps(Modifier.weight(1f)) }
                     T(s.url, 14, C.Muted, lines = 2)
                 }
+                if (msg.isNotEmpty()) T(msg, 15, C.Gold, lines = 3)
                 NoteBox {
                     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                        Dot(); T("Đang chờ xác nhận trên điện thoại…", 17, C.Text)
+                        Dot(); T(if (Device.tv) "Đang chờ xác nhận trên điện thoại…" else "Đang chờ bạn đăng nhập xong…", 17, C.Text)
                     }
                 }
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp, Alignment.End)) {
@@ -224,7 +257,7 @@ private fun GoogleClientBox() {
     var secret by remember { mutableStateOf(GoogleClient.customSecret()) }
     var saved by remember { mutableStateOf(GoogleClient.hasCustom()) }
     var note by remember { mutableStateOf("") }
-    GhostButton(if (open) "▾ Nâng cao: Client ID Google riêng" else "▸ Nâng cao: dùng Client ID Google riêng (tuỳ chọn)") { open = !open }
+    GhostButton(if (open) "▾ Nâng cao: Client ID riêng" else "▸ Nâng cao: Client ID riêng") { open = !open }
     if (open) NoteBox {
         T("Dùng khi app báo hết hạn mức 100 người dùng của Google. Tạo OAuth client loại “Desktop app” trong dự án Google Cloud của bạn (bật Google Drive API) rồi dán vào đây. Chỉ áp dụng cho các lần đăng nhập mới; nguồn Drive đã thêm vẫn dùng client cũ.", 15, C.Muted, lines = 6)
         Field("Client ID", id, { id = it; saved = false })

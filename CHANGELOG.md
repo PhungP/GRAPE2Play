@@ -178,3 +178,6 @@ SMB/WebDAV: điểm lưu khi quét, lỗi thư mục con không phá quét, nạ
 
 ## 3.2.0 — Menu AI gọn khi đã có khoá (versionCode 123)
 Đã có khoá: ẩn giới thiệu/chi phí/quyền riêng tư/mô tả; chưa có khoá: giữ đầy đủ. Không đổi logic AI.
+
+## 3.2.1 — Đăng nhập đám mây trực tiếp trên điện thoại, chừa vùng thanh hệ thống, SMB đọc lại khi rớt (versionCode 124)
+Google/OneDrive đăng nhập không cần QR trên điện thoại/tablet; inset hệ thống; SmbReader kết nối lại một lần khi lỗi.

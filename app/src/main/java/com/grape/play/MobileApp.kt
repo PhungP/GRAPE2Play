@@ -335,7 +335,7 @@ private fun MobileNow(onOut: () -> Unit) {
         CoverImage(t, Modifier.fillMaxHeight(0.92f).aspectRatio(1f), 14)
         Column(Modifier.weight(1f).verticalScroll(rememberScrollState())) { NowControls(t, onOut) { showQueue = true } }
     } else Column(
-        Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 20.dp, vertical = 14.dp),
+        Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(start = 20.dp, end = 20.dp, top = 14.dp, bottom = 28.dp),
         horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(14.dp),
     ) {
         CoverImage(t, Modifier.widthIn(max = 420.dp).fillMaxWidth(0.84f).aspectRatio(1f), 14)

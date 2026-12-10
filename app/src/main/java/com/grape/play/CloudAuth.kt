@@ -29,6 +29,8 @@ abstract class LoginSession {
     abstract val url: String
     /** Hướng dẫn ngắn (đã dịch). */
     abstract val steps: List<String>
+    /** Địa chỉ mở thẳng trong trình duyệt của CHÍNH thiết bị này (điện thoại/máy tính bảng đăng nhập trực tiếp, không cần quét QR). */
+    open val directUrl: String get() = ""
     abstract suspend fun await(): Tokens
     open fun cancel() {}
 }
@@ -52,6 +54,7 @@ object CloudAuth {
 
 /** OneDrive (cá nhân + doanh nghiệp): "device code flow" của Microsoft — mở trang trên điện thoại, nhập mã. */
 private class MsSession(override val code: String, override val url: String, private val deviceCode: String, private val interval: Int, private val expiresIn: Int) : LoginSession() {
+    override val directUrl: String get() = url
     override val steps = listOf("1. Mở địa chỉ bên cạnh trên điện thoại (hoặc quét mã QR)", "2. Nhập mã của bạn (hiện ở phía trên)", "3. Đăng nhập bằng tài khoản cá nhân hoặc tài khoản trường/công ty rồi bấm Cho phép")
 
     override suspend fun await(): Tokens {
@@ -91,7 +94,7 @@ private class MsSession(override val code: String, override val url: String, pri
  * TV mở một trang web nhỏ trong mạng LAN; điện thoại đăng nhập Google, trình duyệt dừng ở địa chỉ 127.0.0.1?code=… (bình thường),
  * người dùng dán địa chỉ đó vào trang của TV. TV tự đổi mã lấy token — không cần máy chủ trung gian.
  */
-private class GoogleSession(private val port: Int, private val server: PairServer, private val done: CompletableDeferred<Tokens>, override val url: String) : LoginSession() {
+private class GoogleSession(private val port: Int, private val server: PairServer, private val done: CompletableDeferred<Tokens>, override val url: String, override val directUrl: String) : LoginSession() {
     override val code = ""
     override val steps = listOf("1. Mở địa chỉ bên cạnh trên điện thoại (cùng Wi-Fi với TV) hoặc quét mã QR", "2. Bấm “Đăng nhập Google” và cho phép. Nếu có cảnh báo “chưa xác minh”: Nâng cao ▸ Tiếp tục", "3. Trình duyệt sẽ báo không mở được 127.0.0.1 — bình thường. Sao chép địa chỉ đó, quay lại trang này, dán và bấm Gửi")
     override suspend fun await(): Tokens = done.await()
@@ -109,30 +112,38 @@ private class GoogleSession(private val port: Int, private val server: PairServe
             val done = CompletableDeferred<Tokens>()
             var server: PairServer? = null
             var port = 0
+            var directUrl = ""
             var lastErr: Exception? = null
             for (p in 8765..8785) {
                 val redirect = "http://127.0.0.1:$p"
                 val authUrl = "https://accounts.google.com/o/oauth2/v2/auth?client_id=" + URLEncoder.encode(clientId, "UTF-8") +
                     "&redirect_uri=" + URLEncoder.encode(redirect, "UTF-8") + "&response_type=code&scope=" + URLEncoder.encode(Cloud.GOOGLE_SCOPE, "UTF-8") +
                     "&access_type=offline&prompt=select_account%20consent&code_challenge=$challenge&code_challenge_method=S256"
+                fun exchange(c: String): Pair<Int, String> = try {
+                    val j = Cloud.postForm(Cloud.GOOGLE_TOKEN, "code" to c, "client_id" to clientId, "client_secret" to clientSecret,
+                        "redirect_uri" to redirect, "grant_type" to "authorization_code", "code_verifier" to verifier)
+                    val rt = j.optString("refresh_token")
+                    if (rt.isEmpty()) 200 to page(authUrl, "Google không trả về refresh token. Vào myaccount.google.com/permissions gỡ quyền của ứng dụng rồi thử lại.")
+                    else { done.complete(Tokens(j.getString("access_token"), rt, j.optLong("expires_in", 3600))); 200 to doneHtml() }
+                } catch (e: Exception) { 200 to page(authUrl, "Đổi mã thất bại: ${e.message}. Mã chỉ dùng được một lần — bấm “Đăng nhập Google” làm lại.") }
                 val srv = PairServer(p) { method, path, body ->
                     if (method == "POST" && path.startsWith("/code")) {
                         val raw = URLDecoder.decode(body.substringAfter("u=", "").substringBefore('&'), "UTF-8").trim()
                         val c = Regex("[?&]code=([^&\\s]+)").find(raw)?.groupValues?.get(1)?.let { URLDecoder.decode(it, "UTF-8") } ?: raw
                         if (c.length < 10) 200 to page(authUrl, "Chưa thấy mã trong nội dung đã dán. Hãy sao chép toàn bộ địa chỉ trên thanh địa chỉ.")
-                        else try {
-                            val j = Cloud.postForm(Cloud.GOOGLE_TOKEN, "code" to c, "client_id" to clientId, "client_secret" to clientSecret,
-                                "redirect_uri" to redirect, "grant_type" to "authorization_code", "code_verifier" to verifier)
-                            val rt = j.optString("refresh_token")
-                            if (rt.isEmpty()) 200 to page(authUrl, "Google không trả về refresh token. Vào myaccount.google.com/permissions gỡ quyền của ứng dụng rồi thử lại.")
-                            else { done.complete(Tokens(j.getString("access_token"), rt, j.optLong("expires_in", 3600))); 200 to doneHtml() }
-                        } catch (e: Exception) { 200 to page(authUrl, "Đổi mã thất bại: ${e.message}. Mã chỉ dùng được một lần — bấm “Đăng nhập Google” làm lại.") }
+                        else exchange(c)
+                    } else if (method == "GET" && Regex("[?&]code=").containsMatchIn(path)) {
+                        // Đăng nhập NGAY TRÊN máy này: Google chuyển trình duyệt về 127.0.0.1:cổng/?code=… — chính là máy chủ nhỏ của app → tự nhận mã, không cần dán.
+                        exchange(URLDecoder.decode(Regex("[?&]code=([^&\\s]+)").find(path)!!.groupValues[1], "UTF-8"))
+                    } else if (method == "GET" && Regex("[?&]error=").containsMatchIn(path)) {
+                        200 to page(authUrl, "Bạn đã từ chối hoặc Google báo lỗi. Hãy quay lại app và bấm “Đăng nhập” để thử lại.")
                     } else 200 to page(authUrl, null)
                 }
+                directUrl = authUrl
                 try { srv.start(); server = srv; port = p; break } catch (e: Exception) { lastErr = e }
             }
             val s = server ?: throw IOException("Không mở được cổng ghép nối: ${lastErr?.message}")
-            return GoogleSession(port, s, done, "http://$ip:$port")
+            return GoogleSession(port, s, done, "http://$ip:$port", directUrl)
         }
 
         private fun doneHtml() = "<!doctype html><meta charset=utf-8><meta name=viewport content='width=device-width,initial-scale=1'><body style='font-family:sans-serif;padding:24px'><h2>✓ Xong / Done</h2><p>Quay lại màn hình TV. / Return to the TV.</p>"

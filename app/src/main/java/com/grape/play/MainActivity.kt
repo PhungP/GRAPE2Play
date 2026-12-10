@@ -15,6 +15,11 @@ import androidx.activity.compose.setContent
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.displayCutout
+import androidx.compose.foundation.layout.systemBars
+import androidx.compose.foundation.layout.union
+import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.ui.unit.dp
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.border
@@ -138,7 +143,8 @@ class MainActivity : ComponentActivity() {
                     LaunchedEffect(openLib) { if (openLib) { screen = Screen.LIB; openLib = false } }
                     LaunchedEffect(openNow) { if (openNow) { screen = Screen.NOW; openNow = false } }
                     Box(Modifier.fillMaxSize().background(C.Bg).then(if (Themes.style.value == 5) Modifier.sfBackdrop() else if (GlassTheme.on) Modifier.glassBackdrop() else if (Themes.style.value in 6..15) Modifier.brandFace() else Modifier)) { BurnIn.Guard {
-                        if (!tv) MobileApp(perm, { req.launch(storagePerm) }, screen, { screen = it }, { screen = Screen.SOURCES }, { screen = Screen.OUTPUT })
+                        // Điện thoại/tablet: chừa vùng thanh trạng thái, cụm camera và thanh điều hướng (nút ảo HOẶC vạch cử chỉ). Khi hệ thống đã tự chừa chỗ, các inset này bằng 0 nên không bị chừa đôi.
+                        if (!tv) Box(Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.systemBars.union(WindowInsets.displayCutout))) { MobileApp(perm, { req.launch(storagePerm) }, screen, { screen = it }, { screen = Screen.SOURCES }, { screen = Screen.OUTPUT }) }
                         else {
                         val pages: @Composable () -> Unit = { when (screen) {
                             Screen.NOW -> if (Themes.style.value == 0 || Themes.style.value == 4 || GlassTheme.on || Themes.style.value in 5..15) NowPlaying({ screen = it }, { screen = Screen.SOURCES }, { screen = Screen.OUTPUT }, alu = Themes.style.value == 4, sf = Themes.style.value in 5..15)

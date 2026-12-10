@@ -148,7 +148,7 @@ object Smb {
 
 class SmbReader(private val s: Source, rel: String, cacheKb: Int = 256) : RemoteReader {
     private val path = rel.replace('/', '\\')
-    private val file: SmbFile = open()
+    private var file: SmbFile = open()
     override val size: Long = file.fileInformation.standardInformation.endOfFile
     private val cache = ByteArray(cacheKb * 1024)
     private var bs = 0L
@@ -156,15 +156,30 @@ class SmbReader(private val s: Source, rel: String, cacheKb: Int = 256) : Remote
 
     private fun open(): SmbFile {
         fun go() = Smb.share(s).openFile(path, EnumSet.of(AccessMask.GENERIC_READ), null, SMB2ShareAccess.ALL, SMB2CreateDisposition.FILE_OPEN, null)
-        return try { go() } catch (e: Exception) { Smb.reset(s.id); go() }
+        return try { go() } catch (e: Exception) {
+            AppLog.w("SMB", "mở file lỗi (${e.javaClass.simpleName}: ${e.message?.take(100)}) — kết nối lại và thử một lần nữa: ${path.takeLast(60)}")
+            Smb.reset(s.id)
+            try { go() } catch (e2: Exception) { AppLog.e("SMB", "mở file thất bại sau khi kết nối lại: ${path.takeLast(60)}", e2); throw e2 }
+        }
+    }
+
+    /** Đọc một đoạn; nếu kết nối bị rớt giữa chừng (NAS ngủ, mạng đổi, luồng bị ngắt khi tua) thì kết nối lại, mở lại file và đọc lại ĐÚNG một lần. */
+    private fun fill(pos: Long, want: Int): Int {
+        fun once(): Int { var got = 0; while (got < want) { val r = file.read(cache, pos + got, got, want - got); if (r <= 0) break; got += r }; return got }
+        return try { once() } catch (e: Exception) {
+            AppLog.w("SMB", "đọc lỗi @${pos} (${e.javaClass.simpleName}: ${e.message?.take(100)}) — kết nối lại và đọc lại: ${path.takeLast(60)}")
+            runCatching { file.close() }
+            Smb.reset(s.id)
+            file = open()
+            once()
+        }
     }
 
     override fun read(pos: Long, buf: ByteArray, off: Int, len: Int): Int {
         if (pos >= size) return -1
         if (pos < bs || pos >= bs + bl) {
             val want = minOf(cache.size.toLong(), size - pos).toInt()
-            var got = 0
-            while (got < want) { val r = file.read(cache, pos + got, got, want - got); if (r <= 0) break; got += r }
+            val got = fill(pos, want)
             bs = pos; bl = got
             if (bl == 0) return -1
         }
