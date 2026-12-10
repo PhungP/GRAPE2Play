@@ -127,7 +127,7 @@ object Smb {
             val bc = Class.forName("org.bouncycastle.jce.provider.BouncyCastleProvider").getDeclaredConstructor().newInstance() as java.security.Provider
             Security.removeProvider("BC"); Security.insertProviderAt(bc, 1)
         }
-        client = SMBClient(SmbConfig.builder().withTimeout(20, TimeUnit.SECONDS).withSoTimeout(30, TimeUnit.SECONDS).build())
+        client = SMBClient(SmbConfig.builder().withTimeout(20, TimeUnit.SECONDS).withSoTimeout(0, TimeUnit.SECONDS).build())
     }
 
     @Synchronized fun share(s: Source): DiskShare {
@@ -143,11 +143,18 @@ object Smb {
         shares[s.id] = sh
         return sh
     }
+    /** Bỏ hẳn kết nối của nguồn (xoá nguồn, thử kết nối): đóng bất kể ai đang dùng. */
     @Synchronized fun reset(id: String) { shares.remove(id)?.let { runCatching { it.close() } } }
+    /**
+     * Một reader gặp lỗi với [bad]: chỉ bỏ kết nối nếu nó VẪN là kết nối hiện hành. Nếu reader khác đã dựng kết nối mới rồi thì để yên —
+     * trước đây mỗi lần lỗi đều đóng kết nối chung nên các reader (bài đang phát + bài nạp trước) đóng kết nối của nhau liên tục ("DiskShare has already been closed").
+     */
+    @Synchronized fun reset(id: String, bad: DiskShare?) { if (bad != null && shares[id] === bad) { shares.remove(id); runCatching { bad.close() } } }
 }
 
 class SmbReader(private val s: Source, rel: String, cacheKb: Int = 256) : RemoteReader {
     private val path = rel.replace('/', '\\')
+    private var sh: DiskShare? = null
     private var file: SmbFile = open()
     override val size: Long = file.fileInformation.standardInformation.endOfFile
     private val cache = ByteArray(cacheKb * 1024)
@@ -155,10 +162,10 @@ class SmbReader(private val s: Source, rel: String, cacheKb: Int = 256) : Remote
     private var bl = 0
 
     private fun open(): SmbFile {
-        fun go() = Smb.share(s).openFile(path, EnumSet.of(AccessMask.GENERIC_READ), null, SMB2ShareAccess.ALL, SMB2CreateDisposition.FILE_OPEN, null)
+        fun go(): SmbFile { val x = Smb.share(s); sh = x; return x.openFile(path, EnumSet.of(AccessMask.GENERIC_READ), null, SMB2ShareAccess.ALL, SMB2CreateDisposition.FILE_OPEN, null) }
         return try { go() } catch (e: Exception) {
             AppLog.w("SMB", "mở file lỗi (${e.javaClass.simpleName}: ${e.message?.take(100)}) — kết nối lại và thử một lần nữa: ${path.takeLast(60)}")
-            Smb.reset(s.id)
+            Smb.reset(s.id, sh)
             try { go() } catch (e2: Exception) { AppLog.e("SMB", "mở file thất bại sau khi kết nối lại: ${path.takeLast(60)}", e2); throw e2 }
         }
     }
@@ -169,7 +176,7 @@ class SmbReader(private val s: Source, rel: String, cacheKb: Int = 256) : Remote
         return try { once() } catch (e: Exception) {
             AppLog.w("SMB", "đọc lỗi @${pos} (${e.javaClass.simpleName}: ${e.message?.take(100)}) — kết nối lại và đọc lại: ${path.takeLast(60)}")
             runCatching { file.close() }
-            Smb.reset(s.id)
+            Smb.reset(s.id, sh)
             file = open()
             once()
         }
@@ -294,8 +301,9 @@ object Remote {
      * [ops] đếm số lệnh liệt kê thư mục (để đo).
      */
     fun walkSmb(s: Source, cancelled: () -> Boolean, parallel: Int, maxDepth: Int, ops: java.util.concurrent.atomic.AtomicInteger?, onProgress: (Int, Int) -> Unit, onFailed: (Int) -> Unit, sink: (String, Long, Long) -> Unit) {
-        val share = Smb.share(s)
         val root = s.root.trim('/')
+        // Kết nối lưu sẵn có thể đã bị đóng (NAS ngủ/rớt mạng): thử thư mục gốc, nếu lỗi thì dựng kết nối mới một lần rồi mới quét.
+        val share = Smb.share(s).let { x -> try { x.list(root.replace('/', '\\')); x } catch (e: Exception) { Smb.reset(s.id, x); Smb.share(s) } }
         val r = DriveWalker.walkParallel(
             { dir ->
                 if (ScanFilter.depthOf(dir) >= maxDepth) emptyList()

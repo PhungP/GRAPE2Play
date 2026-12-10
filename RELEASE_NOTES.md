@@ -1,3 +1,18 @@
+# GRAPE2Play 3.2.2 — Ghi chú phát hành
+
+Sửa lỗi **bấm phát file trên SMB không chạy** ("DiskShare has already been closed"). Cùng applicationId `com.grape.play` và cùng khoá ký với 3.2.1.
+
+**Chưa được thử trên NAS hay TV thật; nguyên nhân dưới đây suy ra từ nhật ký của người dùng (xem "Mức kiểm chứng").**
+
+- **Bỏ timeout đọc socket 30 giây:** ExoPlayer ngừng đọc khi bộ đệm đầy; kết nối SMB nằm im quá 30 giây bị cắt và đóng mọi thư mục chia sẻ đang mở (lỗi giữa bài). Yêu cầu SMB vẫn giới hạn 20 giây nên kết nối chết vẫn bị phát hiện.
+- **Các luồng đọc không còn đóng kết nối của nhau:** trước đây mỗi lỗi đều đóng kết nối chung nên bài đang phát và bài nạp trước đóng kết nối của nhau liên tục. Nay chỉ bỏ kết nối nếu nó vẫn là kết nối hiện hành.
+- **Quét thư viện** thử thư mục gốc trước và dựng kết nối mới một lần nếu kết nối lưu sẵn đã chết.
+- Giữ phần kết nối lại một lần và ghi nhật ký (thẻ `SMB`) của 3.2.1.
+
+**Mức kiểm chứng:** biên dịch và test lõi đạt (10393 pass; test này không chạy kết nối SMB). Chưa thử trên NAS/TV. Nếu vẫn lỗi, gửi nhật ký để xem còn dòng `DiskShare has already been closed` hay lỗi khác.
+
+---
+
 # GRAPE2Play 3.2.1 — Ghi chú phát hành
 
 Đăng nhập Drive/OneDrive ngay trên điện thoại, giao diện không bị cắt bởi thanh hệ thống, và phát SMB chịu lỗi hơn. Cùng applicationId `com.grape.play` và cùng khoá ký với 3.2.0.

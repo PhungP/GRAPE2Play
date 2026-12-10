@@ -181,3 +181,6 @@ SMB/WebDAV: điểm lưu khi quét, lỗi thư mục con không phá quét, nạ
 
 ## 3.2.1 — Đăng nhập đám mây trực tiếp trên điện thoại, chừa vùng thanh hệ thống, SMB đọc lại khi rớt (versionCode 124)
 Google/OneDrive đăng nhập không cần QR trên điện thoại/tablet; inset hệ thống; SmbReader kết nối lại một lần khi lỗi.
+
+## 3.2.2 — Sửa phát SMB lỗi "DiskShare has already been closed" (versionCode 125)
+Bỏ timeout đọc socket 30 giây; reader chỉ bỏ kết nối hiện hành; quét thử thư mục gốc và dựng lại kết nối nếu chết.
