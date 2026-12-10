@@ -175,3 +175,6 @@ Google Drive/OneDrive: nút "Quét tất cả nhạc" (Drive/OneDrive của tôi
 
 ## 3.1.9 — Sửa mất thư viện SMB, quét SMB đo được, menu AI minh bạch (versionCode 122)
 SMB/WebDAV: điểm lưu khi quét, lỗi thư mục con không phá quét, nạp cache không cần quyền, trạng thái theo nguồn, tái dùng thẻ theo size/mtime, duyệt song song tuỳ chọn; menu AI theo lợi ích kèm dữ liệu gửi đi.
+
+## 3.2.0 — Menu AI gọn khi đã có khoá (versionCode 123)
+Đã có khoá: ẩn giới thiệu/chi phí/quyền riêng tư/mô tả; chưa có khoá: giữ đầy đủ. Không đổi logic AI.

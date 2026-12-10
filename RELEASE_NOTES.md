@@ -1,3 +1,16 @@
+# GRAPE2Play 3.2.0 — Ghi chú phát hành
+
+**Menu AI gọn hơn cho người đã có dịch vụ AI.** Cùng applicationId `com.grape.play` và cùng khoá ký với 3.1.9.
+
+- **Đã có khoá AI:** menu chỉ còn dòng trạng thái ("AI sẵn sàng: dịch vụ chính", kèm lỗi nếu có), tên từng chức năng và nút mở. Ẩn phần giới thiệu, chi phí, quyền riêng tư, mô tả, ví dụ và "dữ liệu gửi đi".
+- **Chưa có khoá:** giữ nguyên đầy đủ phần giải thích và hướng dẫn thêm khoá như 3.1.9; chức năng cục bộ không cần khoá vẫn dùng được.
+- Hộp xác nhận trước khi gửi dữ liệu (AI DJ, lời bài hát) vẫn giữ.
+- Điều kiện hiển thị dùng trạng thái khoá có sẵn của app (không thêm cơ chế đăng nhập mới); thêm/xoá khoá cập nhật menu ngay. Không đổi logic API, AI DJ, playlist, tìm kiếm, âm thanh, UPnP/Cast, SMB.
+
+**Mức kiểm chứng:** biên dịch và test lõi đạt (10393 pass); chưa xem giao diện trên điện thoại/tablet/TV. Khoá bị từ chối (401/403) chỉ lộ ra khi gọi AI (hiện ở dòng trạng thái); menu vẫn coi là "đã có khoá" cho tới khi xoá khoá.
+
+---
+
 # GRAPE2Play 3.1.9 — Ghi chú phát hành
 
 Sửa lỗi **thư viện NAS (SMB/WebDAV) biến mất sau khi mở lại app**, quét SMB bền hơn và có thể đo, và **menu AI minh bạch hơn**. Cùng applicationId `com.grape.play` và cùng khoá ký với 3.1.8.

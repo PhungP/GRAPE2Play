@@ -199,12 +199,20 @@ private fun AiMenuPage(go: (String) -> Unit) {
     AiConsent.rev.value
     var info by remember { mutableStateOf(false) }
     var consent by remember { mutableStateOf<AiFeatures.Feature?>(null) }
-    T(s(AiFeatures.INTRO_VI, AiFeatures.INTRO_EN), 13, C.Muted, lines = 4)
-    T(s(AiFeatures.NO_AUDIO_VI, AiFeatures.NO_AUDIO_EN), 13, C.Gold, lines = 4)
-    Btn(if (info) s("▾ Chi phí, hạn mức và quyền riêng tư", "▾ Costs, quotas and privacy") else s("▸ Chi phí, hạn mức và quyền riêng tư", "▸ Costs, quotas and privacy")) { info = !info }
-    if (info) NoteBox {
-        T(s(AiFeatures.COST_VI, AiFeatures.COST_EN), 13, lines = 9)
-        T(s(AiFeatures.PRIVACY_VI, AiFeatures.PRIVACY_EN), 13, lines = 6)
+    if (hasKey) {
+        // Đã có dịch vụ AI: giao diện gọn, bỏ phần giới thiệu/chi phí/quyền riêng tư (người dùng đã đi qua bước đó). Trạng thái và lỗi vẫn hiện.
+        Ai.rev.value
+        T(s("✓ AI sẵn sàng: ", "✓ AI ready: ") + AiProvs.get(Ai.primary).name, 13, C.Gold, lines = 1)
+        val st by Ai.status
+        if (st.isNotEmpty()) T(st, 12, C.Muted, lines = 3)
+    } else {
+        T(s(AiFeatures.INTRO_VI, AiFeatures.INTRO_EN), 13, C.Muted, lines = 4)
+        T(s(AiFeatures.NO_AUDIO_VI, AiFeatures.NO_AUDIO_EN), 13, C.Gold, lines = 4)
+        Btn(if (info) s("▾ Chi phí, hạn mức và quyền riêng tư", "▾ Costs, quotas and privacy") else s("▸ Chi phí, hạn mức và quyền riêng tư", "▸ Costs, quotas and privacy")) { info = !info }
+        if (info) NoteBox {
+            T(s(AiFeatures.COST_VI, AiFeatures.COST_EN), 13, lines = 9)
+            T(s(AiFeatures.PRIVACY_VI, AiFeatures.PRIVACY_EN), 13, lines = 6)
+        }
     }
     consent?.let { f ->
         ConsentBox(f, onOk = { AiConsent.grant(f.id); if (f.id == "dj") AiDj.set(true) else go(f.page); consent = null }, onCancel = { consent = null })
@@ -212,11 +220,11 @@ private fun AiMenuPage(go: (String) -> Unit) {
     AiFeatures.ALL.forEach { f ->
         NoteBox {
             T(s(f.titleVi, f.titleEn), 16, C.Text, bold = true, lines = 2)
-            T(s(f.whatVi, f.whatEn), 13, lines = 4)
-            T(s("Ví dụ: ", "Example: ") + s(f.exampleVi, f.exampleEn), 12, C.Muted, lines = 2)
-            T(if (!f.needsKey) s("✓ Chạy trên máy · không cần khóa API", "✓ Runs on this device · no API key needed")
+            if (!hasKey) T(s(f.whatVi, f.whatEn), 13, lines = 4)
+            if (!hasKey) T(s("Ví dụ: ", "Example: ") + s(f.exampleVi, f.exampleEn), 12, C.Muted, lines = 2)
+            if (!hasKey) T(if (!f.needsKey) s("✓ Chạy trên máy · không cần khóa API", "✓ Runs on this device · no API key needed")
               else if (hasKey) s("🔑 Cần khóa API · đã có khóa", "🔑 Needs an API key · key added") else s("🔑 Cần khóa API · chưa có khóa", "🔑 Needs an API key · none yet"), 12, C.Gold, lines = 1)
-            T(s("Dữ liệu gửi đi: ", "Data sent: ") + s(f.sendsVi, f.sendsEn), 12, C.Muted, lines = 8)
+            if (!hasKey) T(s("Dữ liệu gửi đi: ", "Data sent: ") + s(f.sendsVi, f.sendsEn), 12, C.Muted, lines = 8)
             when {
                 f.needsKey && !hasKey -> Btn(s("🔑 Thêm khóa API để dùng", "🔑 Add an API key to use")) { go("key") }
                 f.id == "dj" -> Btn(if (dj && AiConsent.has("dj")) s("📻 Đang BẬT — bấm để tắt", "📻 ON — press to turn off") else if (dj) s("📻 Cần xác nhận để AI DJ hoạt động", "📻 Confirmation needed for AI DJ to run") else s("📻 Bật AI DJ", "📻 Turn on AI DJ")) {
@@ -235,7 +243,7 @@ private fun AiMenuPage(go: (String) -> Unit) {
     T(s("KHÁC", "OTHER"), 12, C.Muted, spaced = true)
     Btn(s("📂 Playlist đã lưu (${UserPlaylists.list.size}) — cục bộ, không cần khóa", "📂 Saved playlists (${UserPlaylists.list.size}) — local, no key needed")) { go("plist") }
     Btn(s("🌙 Màn hình chờ thông minh: ", "🌙 Smart screensaver: ") + if (AiSaver.on.value) s("BẬT (${AiSaver.minutes.value} phút)", "ON (${AiSaver.minutes.value} min)") else s("TẮT", "OFF")) { go("saver") }
-    T(s("Màn hình chờ (cần khóa API) gửi tên bài, nghệ sĩ, album để AI viết dòng giới thiệu khi chờ.", "The screensaver (needs an API key) sends track, artist and album names so the AI can write an intro line while idle."), 12, C.Muted, lines = 3)
+    if (!hasKey) T(s("Màn hình chờ (cần khóa API) gửi tên bài, nghệ sĩ, album để AI viết dòng giới thiệu khi chờ.", "The screensaver (needs an API key) sends track, artist and album names so the AI can write an intro line while idle."), 12, C.Muted, lines = 3)
     Btn(s("🔑 Dịch vụ AI & khóa API (Gemini, Groq, OpenRouter, Cloudflare, NVIDIA)", "🔑 AI services & API keys (Gemini, Groq, OpenRouter, Cloudflare, NVIDIA)")) { go("key") }
 }
 
