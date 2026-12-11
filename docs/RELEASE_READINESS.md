@@ -1,41 +1,21 @@
-# GRAPE2Play — Sẵn sàng phát hành (chuẩn bị, CHƯA phát hành)
+# GRAPE2Play — Tình trạng phát hành
 
-Repo: `PhungP/GRAPE2Play` (remote `origin`). Bản đang phát hành: **v3.2.2** (versionCode 125). Mã nguồn đã nâng lên **3.3.0 / 126**.
+Repo: `PhungP/GRAPE2Play` (remote `origin`). Bản đang phát hành (Latest): **v3.3.0** (versionCode 126), tag `v3.3.0`, asset `GRAPE2Play-3.3.0.apk`, SHA-256 `9d581993812a28ede7b3f07b4390ac586b44508771e1501c28c555dbe36b3f8e` (đã tải lại và đối chiếu khớp). Chứng chỉ ký khớp `853ecf48…06f4`.
 
-## Phiên bản (đã được chủ dự án phê duyệt)
-`versionName 3.3.0`, `versionCode 126`. `Updater` so tag với versionName (`v3.3.0`) và cần đúng **một** tệp `.apk` đính kèm.
+`Updater` so tag với versionName (`v3.3.0`) và cần đúng **một** tệp `.apk` đính kèm.
 
-## Điều kiện còn thiếu để phát hành chính thức
-1. Keystore release của chủ dự án (chứng chỉ SHA-256 mong đợi `853ecf48…06f4`) — không có trên máy này.
-2. Xác nhận bản phát hành và số phiên bản.
-3. Kiểm tra trên thiết bị thật (`docs/REAL_DEVICE_TEST_PLAN.md`) — tối thiểu A1–A4, B1–B3, G1 (cài đè giữ dữ liệu) trước khi gọi là Stable.
-4. Quyết định về bản build release chưa thu gọn (R8 đang tắt, xem dưới) và các cảnh báo lint đã biết.
+## Mức kiểm chứng của 3.3.0
+- Đạt: test lõi 10416 pass / 0 fail; build release ký thành công; chứng chỉ khớp.
+- Chưa có: kiểm tra trên thiết bị thật (`docs/REAL_DEVICE_TEST_PLAN.md`, tối thiểu A1–A4, B1–B3, G1 trước khi gọi là Stable); Drive công khai với thư mục thật. Chi tiết: `TEST_REPORT.md`.
 
-## Các lệnh (chủ dự án chạy; mật khẩu chỉ gõ tại máy, không ghi vào repo/log/lệnh)
-```bash
-cd <thư mục gốc của repo GRAPE2Play đã clone>
-git status --short                    # phải sạch
-# 1) Version 3.1.9/122, CHANGELOG, RELEASE_NOTES đã được cập nhật trong mã nguồn.
-./run_core_tests.sh                   # kỳ vọng passed=… failed=0
-# 2) Build release có ký
-export GRAPE_KEYSTORE=/đường/dẫn/khoá.jks GRAPE_KEY_ALIAS=<alias>
-read -rs GRAPE_KEYSTORE_PASSWORD; export GRAPE_KEYSTORE_PASSWORD
-~/.gradle/wrapper/dists/gradle-8.7-bin/*/gradle-8.7/bin/gradle clean :app:testDebugUnitTest :app:assembleRelease
-unset GRAPE_KEYSTORE_PASSWORD
-APK=app/build/outputs/apk/release/app-release.apk
-# 3) Xác minh chữ ký + tương thích cài đè với bản 3.1.4 đã phát hành
-gh release download v3.1.4 -R PhungP/GRAPE2Play -p '*.apk' -D /tmp/old309
-scripts/verify_ota.sh /tmp/old309/*.apk "$APK"        # phải thoát 0
-cp "$APK" GRAPE2Play-3.1.9.apk && shasum -a 256 GRAPE2Play-3.1.9.apk
-# 4) Thử trên thiết bị: adb install -r GRAPE2Play-3.1.9.apk (đè lên 3.1.8), mở app, kiểm dữ liệu (ACCEPTANCE_GUIDE §9)
-# 5) Phát hành (chỉ khi mọi điều kiện đạt)
-git push origin main
-git tag -a v3.1.9 -m "GRAPE2Play 3.1.9" && git push origin v3.1.9
-# Ghi chú phát hành lấy từ mục 3.1.9 của RELEASE_NOTES.md (phần trước dòng '---' đầu tiên); không duy trì bản sao riêng
-awk '/^---$/{exit} {print}' RELEASE_NOTES.md > release-notes-3.1.9.md
-gh release create v3.1.9 GRAPE2Play-3.1.9.apk -R PhungP/GRAPE2Play --title "GRAPE2Play 3.1.9" --notes-file release-notes-3.1.9.md --latest
-```
-Không dùng `--prerelease`/`--draft`. Không commit tệp `.apk`/keystore (`.apk` đã bị `.gitignore`); xoá `release-notes-3.1.9.md` sau khi dùng.
+## Quy trình phát hành (chủ dự án chạy; mật khẩu chỉ gõ tại máy, không ghi vào repo/log/lệnh)
+1. Nâng `versionCode`/`versionName` trong `app/build.gradle.kts`; cập nhật `RELEASE_NOTES.md` (mới ở trên), `CHANGELOG.md` (mới ở dưới), `TEST_REPORT.md`, tệp này.
+2. `./run_core_tests.sh` phải `failed=0`.
+3. `build/release_local.sh` (thư mục `build/` bị .gitignore; script đặt `GRAPE_KEYSTORE`, `GRAPE_KEY_ALIAS`, đọc mật khẩu bằng `read -s`, chạy `gradle clean :app:testDebugUnitTest :app:assembleRelease`, `apksigner verify`, so SHA-256 chứng chỉ). Phải thấy `CERT MATCH`.
+4. Kiểm cài đè giữ dữ liệu: `scripts/verify_ota.sh <apk bản cũ> <apk mới>` phải thoát 0.
+5. Commit → push `main` → `git tag -a vX.Y.Z` + push tag → `gh release create --draft --verify-tag --notes-file` (ghi chú = mục đầu `RELEASE_NOTES.md` tới dòng `---` đầu tiên) → `gh release upload --clobber` → `gh release edit --draft=false --latest` → tải lại và so SHA-256.
+
+Không dùng `--prerelease`. Không commit `.apk`/keystore. Không đổi applicationId hay khoá ký.
 
 ## Kiểm tra tự động đã chạy (tại thời điểm soạn)
 Xem mục "Kết quả" trong `docs/CHECKPOINT_phase1-4_2026-11-27.md`. Release không ký: `app-release-unsigned.apk` (≈17 MB, 3 dex, không có thư viện native; `apksigner verify` báo không ký — đúng mong đợi).

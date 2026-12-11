@@ -1,5 +1,19 @@
-# TEST REPORT — 3.1.9
+# TEST REPORT — 3.3.0
 
+## 3.3.0 — kết quả (2026-12-12)
+| Loại | Kết quả |
+|---|---|
+| Unit test lõi (`./run_core_tests.sh`) | `passed=10416 failed=0` [UNIT] (gồm MediaToolsTests MT-1..23: truy vấn có/không dấu, chấm điểm bìa, nhận link Drive, đọc trang thư mục công khai, làm sạch lời) |
+| Build | Gradle release build + unit test thành công (bản 3.3.0 đã ký, chứng chỉ khớp `853ecf48…06f4`) |
+| Gọi thử dịch vụ ngoài (curl, 2026-12-11) | Deezer, iTunes, LRCLIB, MusicBrainz trả cấu trúc dữ liệu đúng như app đọc [INTEGRATION, không qua app] |
+| **Chưa kiểm tra** | Giao diện mới (công cụ bìa/lời, form link Drive, thanh hệ thống, đăng nhập trực tiếp) trên điện thoại/tablet/TV; Drive công khai với thư mục thật; quét thư viện lớn tìm album thiếu bìa (chưa đo); tải ảnh mzstatic độ phân giải cao; sửa lỗi SMB 3.2.1/3.2.2 trên NAS thật; hiệu năng; phần cứng |
+| Lint | Chưa chạy lại cho 3.3.0; lần gần nhất còn 149 lỗi cũ (xem `docs/RELEASE_READINESS.md`) |
+
+Các bản 3.2.0–3.2.2 không có mục riêng trong tệp này; số test của chúng không được ghi lại ở đây nên không suy đoán.
+
+---
+
+## 3.1.9 — kết quả (2026-12-09)
 ## 3.1.9 — kết quả (2026-12-09)
 | Loại | Kết quả |
 |---|---|
