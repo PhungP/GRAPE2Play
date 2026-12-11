@@ -31,6 +31,8 @@ object Cloud {
     private val cache = HashMap<String, Tok>()
 
     fun isCloud(type: String) = type == "gdrive" || type == "onedrive"
+    /** Nguồn "gdlink": thư mục Google Drive công khai dán bằng link, không đăng nhập (xem [PublicDrive]). */
+    fun isLink(type: String) = type == "gdlink"
     fun configured(type: String) = if (type == "gdrive") GoogleClient.configured() else OAuthConfig.MS_CLIENT_ID.isNotBlank()
     private fun title(type: String) = if (type == "gdrive") "Google Drive" else "OneDrive"
 
@@ -97,6 +99,7 @@ object Cloud {
     /** Liệt kê con trực tiếp của một thư mục (gdrive: "" hoặc "root" = gốc; onedrive: "" = gốc). */
     fun list(s: Source, folderId: String): List<CloudItem> {
         val out = ArrayList<CloudItem>()
+        if (isLink(s.type)) return PublicDrive.list(folderId)
         if (s.type == "gdrive") {
             if (folderId == DriveRules.SHARED_DRIVES) return listSharedDrives(s)
             val fields = "nextPageToken,files(id,name,mimeType,size,modifiedTime,shortcutDetails(targetId,targetMimeType))"
@@ -191,7 +194,7 @@ object Cloud {
 
     /** Quét toàn bộ cây thư mục (không đệ quy; chống vòng lặp shortcut và file trùng — xem [DriveWalker]). Lỗi ở thư mục gốc được ném ra; lỗi ở thư mục con thì bỏ qua thư mục đó. */
     fun walk(s: Source, cancelled: () -> Boolean, progress: (folders: Int, files: Int) -> Unit, rep: ScanResult.Report?, sink: (CloudFile) -> Unit): Int {
-        val prefix = if (s.type == "gdrive") "gd" else "od"
+        val prefix = if (isLink(s.type)) "gl" else if (s.type == "gdrive") "gd" else "od"
         val roots = DriveRules.splitRoots(s.root)
         val seen = HashSet<String>()   // file xuất hiện ở nhiều thư mục gốc (vd. cùng file nằm cả trong Drive của tôi lẫn mục được chia sẻ) chỉ tính một lần
         var failed = 0; var firstErr: Exception? = null; var okRoots = 0
@@ -223,6 +226,7 @@ object Cloud {
         val rest = path.substringAfter("://")
         val sid = rest.substringBefore('/'); val fid = rest.substringAfter('/', "")
         val s = SourceStore.get(sid) ?: throw IOException("Nguồn đã bị xoá")
+        if (scheme == "gl") return HttpReader(PublicDrive.fileUrl(fid), null, rejectHtml = true)
         val url = if (scheme == "gd") "https://www.googleapis.com/drive/v3/files/${Uri.encode(fid)}?alt=media&supportsAllDrives=true"
         else if (DriveRules.oneDriveShared(fid) != null) DriveRules.oneDriveShared(fid)!!.let { "https://graph.microsoft.com/v1.0/drives/${Uri.encode(it[0])}/items/${Uri.encode(it[1])}/content" }
         else "https://graph.microsoft.com/v1.0/me/drive/items/${Uri.encode(fid)}/content"

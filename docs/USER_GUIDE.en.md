@@ -77,6 +77,9 @@ Choose the **OneDrive** tab, enter the code shown on your phone (device code), c
 
 Since 3.1.7: to use folders other people shared, turn on **“Allow reading shared folders”** before signing in (Microsoft asks for an extra permission), then pick **Shared with me** in the folder picker. Mostly suited to personal OneDrive. *Not yet tested with real accounts.*
 
+### Public Google Drive link (no sign-in)
+Add source ▸ “Public Google Drive link”: paste the link(s) of folders shared as “Anyone with the link”. The app reads the file list through Google's public view page and downloads files through the public download link; Google may limit downloads and owners can revoke sharing at any time. Not yet tested against real Google.
+
 ### Changing the folder of a signed-in source (Drive / OneDrive)
 Since 3.1.9: each NAS/cloud source shows a status (Ready, Offline, Wrong username/password…) and always uses the saved copy when the NAS is off; NAS libraries no longer vanish after reopening. The **AI assistant** menu now describes each feature, says whether an API key is needed and what data is sent; AI DJ and lyrics translation ask for confirmation the first time. *Not yet tested on a real NAS.*
 
@@ -144,11 +147,17 @@ Open **Settings** (gear icon). Main sections:
 - If you rename or move files, Favorites/History follow the new path when exactly one file matches; if it is ambiguous the app does nothing and deletes nothing.
 - Smart lists: Recently added, Most played, Never played, Hi-Res, DSD, Random.
 
+## 8b. Covers and lyrics (no AI)
+Settings ▸ “Covers & lyrics”.
+- **Cover of the current track** and **Albums/folders without a cover**: the app searches Deezer, iTunes and MusicBrainz/Cover Art Archive by title, artist, album and file name (with and without diacritics); each image shows its source, size (px, KB) and match so you can choose. On phones you can edit the search text.
+- **Find lyrics by title** (LRCLIB): preview, compare length, then confirm.
+- Everything is stored inside the app only, never in your music files, and only after you confirm. Track/artist/album names are sent to those services when you search.
+
 ## 9. AI Assistant (optional)
 
 Open it from the **AI Assistant** menu. Every AI feature only runs when you press the button. To use it you enter your own AI-service API key (for example Google Gemini, from https://aistudio.google.com/apikey); the key is stored encrypted on the device. Without a key the app plays music normally.
 
-Features include listening suggestions by weather, holidays and mood; quick search; and AI cover-art selection (with a preview and confirmation step; the image is stored only in the app, never written into your music files). When you use AI, track/artist/album names and measured values may be sent to the AI service you chose.
+Features include listening suggestions by weather, holidays and mood; and quick search. (Cover art and lyrics search do NOT use AI: see “Covers & lyrics” in Settings.) When you use AI, track/artist/album names and measured values may be sent to the AI service you chose.
 
 ## 10. TV remote controls
 

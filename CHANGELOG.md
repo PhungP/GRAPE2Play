@@ -184,3 +184,6 @@ Google/OneDrive đăng nhập không cần QR trên điện thoại/tablet; inse
 
 ## 3.2.2 — Sửa phát SMB lỗi "DiskShare has already been closed" (versionCode 125)
 Bỏ timeout đọc socket 30 giây; reader chỉ bỏ kết nối hiện hành; quét thử thư mục gốc và dựng lại kết nối nếu chết.
+
+## 3.3.0 — Ảnh bìa & lời bài hát ngoài AI, link Drive công khai (versionCode 126)
+Ảnh bìa: tách khỏi AI, tìm Deezer/iTunes/MusicBrainz theo tên bài/nghệ sĩ/album/tên file (có dấu + không dấu), hiện nguồn + kích cỡ, lọc album chưa có bìa. Lời bài hát: tìm theo tiêu đề (LRCLIB), xem trước rồi xác nhận. Nguồn mới "Link Google Drive công khai".

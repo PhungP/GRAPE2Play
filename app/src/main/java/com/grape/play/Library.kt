@@ -373,7 +373,7 @@ object Library {
                     acc += it; view.offer(it); tick()
                 }
                 acc
-            } else if (Cloud.isCloud(s.type)) {
+            } else if (Cloud.isCloud(s.type) || Cloud.isLink(s.type)) {
                 val files = ArrayList<CloudFile>()
                 val failed = Cloud.walk(s, { stopped() }, { f, n -> status.value = "Đang liệt kê ${s.name}: $n file nhạc · $f thư mục" }, rep) { files += it }
                 val acc = Collections.synchronizedList(ArrayList<Track>())

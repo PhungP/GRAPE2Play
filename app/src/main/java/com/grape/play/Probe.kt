@@ -72,7 +72,7 @@ object Covers {
     private const val SIZE = 720
     private val names = listOf("cover.jpg", "folder.jpg", "front.jpg", "cover.png", "folder.png", "front.png")
 
-    // Ảnh bìa KHÔNG còn được tự động tải từ mạng. Nguồn ảnh: DLNA, nhúng trong file, thư mục, hoặc ảnh người dùng đã xác nhận (qua "Chọn ảnh bìa bằng AI").
+    // Ảnh bìa KHÔNG còn được tự động tải từ mạng. Nguồn ảnh: DLNA, nhúng trong file, thư mục, hoặc ảnh người dùng đã xác nhận (qua "Ảnh bìa & lời bài hát").
     private lateinit var userDir: File   // ảnh bìa người dùng đã xác nhận (ưu tiên cao nhất, chỉ dùng để hiển thị trong app)
 
     fun init(ctx: Context) {
@@ -121,7 +121,9 @@ object Covers {
         return null
     }
 
-    // ---- Ảnh bìa do người dùng chọn và xác nhận (qua "Chọn ảnh bìa bằng AI"): chỉ lưu trong app, KHÔNG ghi vào file nhạc ----
+    // ---- Ảnh bìa do người dùng chọn và xác nhận (qua "Ảnh bìa & lời bài hát"): chỉ lưu trong app, KHÔNG ghi vào file nhạc ----
+    /** Khoá nhóm ảnh bìa: nghệ sĩ + album, hoặc thư mục khi không có album. Dùng cho lưu ảnh người dùng và gom "album thiếu ảnh". */
+    fun groupKey(t: Track): String = userId(t)
     private fun userId(t: Track): String {
         val base = if (norm(t.album).isEmpty()) "f|" + t.folder else norm(t.artist) + "|" + norm(t.album)
         return "%08x%08x".format(base.hashCode(), base.reversed().hashCode())

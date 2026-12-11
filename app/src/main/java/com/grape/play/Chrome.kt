@@ -36,6 +36,9 @@ object Overlay {
     /** Câu hỏi chuyển từ Tìm nhanh sang Hỏi AI. */
     var aiAsk = ""
     var aiStart = "menu"
+    /** Hộp thoại "Ảnh bìa & lời bài hát" (không AI). */
+    val media = mutableStateOf(false)
+    var mediaStart = "menu"
 }
 
 /**

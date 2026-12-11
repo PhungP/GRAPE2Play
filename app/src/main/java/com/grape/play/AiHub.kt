@@ -103,7 +103,7 @@ class AiPhoneLink(
 private val ui = Handler(Looper.getMainLooper())
 
 @Composable
-private fun AiFrame(title: String, back: String?, onBack: () -> Unit, onClose: () -> Unit, content: @Composable ColumnScope.() -> Unit) {
+internal fun AiFrame(title: String, back: String?, onBack: () -> Unit, onClose: () -> Unit, showStatus: Boolean = true, content: @Composable ColumnScope.() -> Unit) {
     val first = remember { FocusRequester() }
     LaunchedEffect(title) { runCatching { first.requestFocus() } }
     val maxH = if (Device.tv) 520.dp else (LocalConfiguration.current.screenHeightDp * 0.9f).dp
@@ -138,13 +138,13 @@ private fun AiFrame(title: String, back: String?, onBack: () -> Unit, onClose: (
             }
             Column(Modifier.weight(1f, fill = false).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp), content = content)
             val st by Ai.status
-            if (st.isNotEmpty()) T(st, 12, if (st.startsWith("↪")) C.Gold else if (st.startsWith("✗")) androidx.compose.ui.graphics.Color(0xFFE5575A) else C.Muted, lines = 3)
+            if (showStatus && st.isNotEmpty()) T(st, 12, if (st.startsWith("↪")) C.Gold else if (st.startsWith("✗")) androidx.compose.ui.graphics.Color(0xFFE5575A) else C.Muted, lines = 3)
         }
     }
 }
 
 @Composable
-private fun Btn(text: String, modifier: Modifier = Modifier, onClick: () -> Unit) =
+internal fun Btn(text: String, modifier: Modifier = Modifier, onClick: () -> Unit) =
     Focusable(onClick, modifier.fillMaxWidth(), RoundedCornerShape(8.dp)) { T(text, 15, C.Gold, Modifier.padding(12.dp, 7.dp), bold = true, lines = 2) }
 
 @Composable
@@ -173,7 +173,6 @@ fun AiHubDialog(onClose: () -> Unit, onPlayed: () -> Unit) {
         page == "lyrics" -> AiFrame("Lời bài hát", "Menu", goMenu, ::close) { LyricsPage() }
         page == "suggest" -> AiFrame("Gợi ý theo bối cảnh", "Menu", goMenu, ::close) { SuggestPage(lib, ::play) }
         page == "info" -> AiFrame("Giới thiệu bài đang phát", "Menu", goMenu, ::close) { InfoPage() }
-        page == "cover" -> AiFrame("Chọn ảnh bìa", "Menu", goMenu, ::close) { CoverPage() }
         page == "clean" -> AiFrame("Làm sạch thư viện", "Menu", goMenu, ::close) { CleanPage(lib) }
         else -> AiFrame("✨ Trợ lý AI", null, goMenu, ::close) { AiMenuPage { page = it } }
     }
@@ -236,7 +235,6 @@ private fun AiMenuPage(go: (String) -> Unit) {
             if (f.id == "cleanup" && hasKey) {
                 Btn(s("🧹 Làm sạch tên và thể loại thư mục", "🧹 Clean folder names and genres")) { go("clean") }
                 Btn(s("🏷 Sửa tag, gộp tên nghệ sĩ/album trùng", "🏷 Fix tags, merge duplicate artists/albums")) { go("tags") }
-                Btn(s("🖼 Chọn ảnh bìa (có xem trước, hỏi xác nhận)", "🖼 Pick cover art (preview + confirmation)")) { go("cover") }
             }
         }
     }
@@ -636,48 +634,6 @@ private fun InfoPage() {
         T(text, 16, lines = 40)
         T("Nội dung do AI viết, có thể chưa chính xác.", 12, C.Muted)
     }
-}
-
-@Composable
-private fun CoverPage() {
-    val queue by Playback.queue.collectAsState()
-    val idx by Playback.index.collectAsState()
-    val t = queue.getOrNull(idx)
-    val scope = rememberCoroutineScope()
-    var busy by remember { mutableStateOf(false) }
-    var res by remember { mutableStateOf<AiCover.Result?>(null) }
-    var shown by remember { mutableStateOf<AiCover.Cand?>(null) }
-    var msg by remember { mutableStateOf("") }
-    var hasUser by remember { mutableStateOf(false) }
-    if (t == null) { T("Chưa có bài nào đang phát.", 16, C.Muted); return }
-    LaunchedEffect(t.path) { res = null; shown = null; msg = ""; hasUser = Covers.hasUser(t) }
-    T(t.title, 20, bold = true, lines = 2)
-    T("${t.artist} · ${t.album}", 15, C.Muted, lines = 2)
-    T("Khi bạn bấm tìm, app sẽ gửi tên bài, nghệ sĩ, album tới Deezer, MusicBrainz và iTunes để lấy ảnh bìa, rồi gửi tên và các số đo ảnh (không gửi ảnh) tới dịch vụ AI để chọn ảnh tốt nhất. Ảnh chỉ được lưu sau khi bạn đồng ý, chỉ lưu trong app, không ghi vào file nhạc.", 13, C.Muted, lines = 8)
-    if (!busy && shown == null) Btn("🔍 Đồng ý, tìm ảnh bìa") {
-        busy = true; msg = ""
-        scope.launch {
-            try { val r = AiCover.run(t); res = r; shown = r.chosen; if (r.chosen == null) msg = r.reason }
-            catch (e: kotlinx.coroutines.CancellationException) { throw e }
-            catch (e: Exception) { msg = "✗ " + errText(e) }
-            busy = false
-        }
-    }
-    if (busy) T("Đang tìm và kiểm tra ảnh…", 15, C.Gold)
-    if (msg.isNotEmpty()) T(msg, 14, C.Gold, lines = 4)
-    val c = shown
-    val r = res
-    if (c != null && r != null) {
-        val bmp = remember(c.url) { Covers.preview(c.bytes) }
-        if (bmp != null) androidx.compose.foundation.Image(bmp.asImageBitmap(), null, Modifier.size(220.dp).clip(RoundedCornerShape(8.dp)))
-        T("Nguồn: ${c.label} · ${c.w}×${c.h}" + if (c.square) " · vuông" else "", 14, bold = true, lines = 2)
-        T(if (c === r.chosen) (if (r.byAi) "AI: " else "") + r.reason else "Ảnh do bạn chọn xem thêm.", 13, C.Muted, lines = 5)
-        Btn("✓ Đồng ý dùng ảnh này") { msg = if (Covers.setUser(t, c.bytes)) "Đã lưu ✓ — ảnh bìa mới sẽ hiện khi bài được vẽ lại." else "✗ Không lưu được ảnh."; hasUser = Covers.hasUser(t); shown = null; res = null }
-        r.cands.filter { it !== c && !it.placeholder }.forEach { o -> Btn("Xem ảnh khác: ${o.label} (${o.w}×${o.h})") { shown = o } }
-        if (c !== r.chosen && r.chosen != null) Btn("↺ Xem lại ảnh được chọn") { shown = r.chosen }
-        Btn("✕ Không dùng, giữ ảnh hiện tại") { shown = null; res = null; msg = "Đã giữ nguyên ảnh bìa hiện tại." }
-    }
-    if (hasUser && !busy) Btn("↩ Bỏ ảnh đã chọn, quay về ảnh gốc") { Covers.clearUser(t); hasUser = false; msg = "Đã bỏ ảnh đã chọn." }
 }
 
 @Composable

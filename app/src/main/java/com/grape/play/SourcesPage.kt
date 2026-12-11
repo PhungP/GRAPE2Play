@@ -32,7 +32,7 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
 private data class Found(val type: String, val label: String, val host: String = "", val name: String = "", val url: String = "")
-private fun typeLabel(t: String) = when (t) { "smb" -> "SMB"; "dav" -> "WebDAV"; "gdrive" -> "Google Drive"; "onedrive" -> "OneDrive"; else -> "UPnP/DLNA" }
+private fun typeLabel(t: String) = when (t) { "smb" -> "SMB"; "dav" -> "WebDAV"; "gdrive" -> "Google Drive"; "gdlink" -> "Drive (link công khai)"; "onedrive" -> "OneDrive"; else -> "UPnP/DLNA" }
 
 private class SrcType(val id: String, val icon: ImageVector, val title: String, val subtitle: String)
 
@@ -42,6 +42,7 @@ private fun srcTypes() = listOf(
     SrcType("dav", Icons.Outlined.Language, "WebDAV", "Nextcloud, Synology WebDAV, máy chủ web"),
     SrcType("dlna", Icons.Outlined.SettingsInputAntenna, "Máy chủ UPnP / DLNA", "Minimserver, Plex, Jellyfin…"),
     SrcType("gdrive", Icons.Outlined.CloudQueue, "Google Drive", "Cá nhân hoặc Workspace"),
+    SrcType("gdlink", Icons.Outlined.Language, "Link Google Drive công khai", "Dán link thư mục chia sẻ, không cần đăng nhập"),
     SrcType("onedrive", Icons.Outlined.Cloud, "OneDrive", "Cá nhân hoặc Microsoft 365"),
 )
 
@@ -171,6 +172,30 @@ fun SourcesPage(onNav: (Screen) -> Unit) {
                 Row(horizontalArrangement = Arrangement.End, modifier = Modifier.fillMaxWidth()) { GhostButton("Quét lại") { Library.rescanAllAsync(ctx) } }
             }
             Cloud.isCloud(type) -> CloudLoginPanel(type) { onNav(Screen.LIB) }
+            Cloud.isLink(type) -> {
+                // Dán link thư mục Google Drive công khai: không đăng nhập, không lưu mật khẩu/token
+                val ids = DriveLink.folderIds(url)
+                T("Dán link thư mục Google Drive đã được chia sẻ công khai (“Bất kỳ ai có đường liên kết”). Có thể dán nhiều link, cách nhau bằng dấu cách hoặc xuống dòng. Không cần đăng nhập.", 16, C.Muted, lines = 5)
+                Field("Link thư mục Drive", url, { url = it; msg = "" })
+                Field("Tên hiển thị (tuỳ chọn)", name, { name = it })
+                T(if (ids.isEmpty()) "Chưa nhận được link thư mục nào." else "Nhận được ${ids.size} thư mục.", 14, C.Muted)
+                T("Lưu ý: app đọc danh sách file qua trang xem công khai của Google và tải file qua đường tải công khai; Google có thể giới hạn số lượt tải của file công khai. Thư mục chỉ-xem do người khác chia sẻ có thể bị chủ sở hữu thu hồi bất cứ lúc nào.", 13, C.Muted, lines = 5)
+                if (msg.isNotEmpty()) T(msg, 16, C.Gold, lines = 4)
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp, Alignment.End)) {
+                    GhostButton("Huỷ") { onNav(Screen.LIB) }
+                    PrimaryButton(if (busy) "Đang kiểm tra…" else "Kiểm tra & quét nhạc") {
+                        if (busy) return@PrimaryButton
+                        if (ids.isEmpty()) { msg = if (DriveLink.hasFileLink(url)) "Đây là link của một FILE. Hãy dán link của THƯ MỤC chứa nhạc." else "Không thấy link thư mục Google Drive. Link có dạng drive.google.com/drive/folders/…"; return@PrimaryButton }
+                        scope.launch {
+                            busy = true; msg = "Đang kiểm tra link…"
+                            val s = Source("s" + java.util.UUID.randomUUID().toString().replace("-", "").take(8), "gdlink", name.ifBlank { "Drive công khai" }.trim(), root = DriveRules.joinRoots(ids), url = ids.joinToString("\n") { DriveLink.url(it) })
+                            val err = withContext(Dispatchers.IO) { runCatching { ids.forEach { PublicDrive.list(it) } }.exceptionOrNull() }
+                            if (err != null) { msg = "Không đọc được: ${err.message ?: err.javaClass.simpleName}"; busy = false }
+                            else { SourceStore.add(s); Library.scanSourceAsync(ctx, s); busy = false; onNav(Screen.LIB) }
+                        }
+                    }
+                }
+            }
             else -> {
                 if (type != "dav") {
                     Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {

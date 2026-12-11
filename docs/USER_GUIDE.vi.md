@@ -77,6 +77,9 @@ Chọn tab **OneDrive**, nhập mã hiển thị trên điện thoại (device c
 
 Từ 3.1.7: muốn dùng thư mục người khác chia sẻ, bật ô **“Cho phép đọc thư mục được chia sẻ”** trước khi đăng nhập (Microsoft sẽ hỏi thêm quyền), rồi ở bước chọn thư mục bấm **Được chia sẻ với tôi**. Chủ yếu hợp với OneDrive cá nhân. *Chưa thử với tài khoản thật.*
 
+### Link Google Drive công khai (không đăng nhập)
+Thêm nguồn ▸ “Link Google Drive công khai”: dán link thư mục đã chia sẻ “Bất kỳ ai có đường liên kết” (có thể dán nhiều link). App đọc danh sách qua trang xem công khai của Google và tải file qua đường tải công khai; Google có thể giới hạn lượt tải, và chủ sở hữu có thể thu hồi chia sẻ bất cứ lúc nào. Chưa được kiểm tra với Google thật.
+
 ### Đổi thư mục của nguồn đã đăng nhập (Drive / OneDrive)
 Từ 3.1.9: mỗi nguồn NAS/đám mây hiện trạng thái (Sẵn sàng, Ngoại tuyến, Sai tài khoản/mật khẩu…) và luôn dùng bản đã lưu khi NAS tắt; thư viện NAS không còn mất sau khi mở lại. Menu **Trợ lý AI** nay mô tả từng chức năng, ghi rõ cần khoá API không và dữ liệu nào được gửi đi; AI DJ và dịch lời bài hát hỏi xác nhận lần đầu. *Chưa thử trên NAS thật.*
 
@@ -144,11 +147,17 @@ Vào **Cài đặt** (biểu tượng bánh răng; điện thoại: mục Cài �
 - Nếu bạn đổi tên hoặc chuyển file, Yêu thích/Lịch sử tự theo đường dẫn mới khi chỉ có đúng một file khớp; mơ hồ thì app không làm gì và không xoá gì.
 - Danh sách thông minh: Mới thêm, Nghe nhiều, Chưa nghe, Hi-Res, DSD, Ngẫu nhiên.
 
+## 8b. Ảnh bìa và lời bài hát (không cần AI)
+Cài đặt ▸ “Ảnh bìa & lời bài hát”.
+- **Ảnh bìa bài đang phát** và **Album/thư mục chưa có ảnh bìa**: app tìm ở Deezer, iTunes, MusicBrainz/Cover Art Archive theo tên bài, nghệ sĩ, album, tên file (có dấu và không dấu); mỗi ảnh hiện nguồn, kích thước (px, KB) và độ khớp để bạn chọn. Trên điện thoại có thể sửa nội dung tìm.
+- **Tìm lời bài hát theo tiêu đề** (LRCLIB): xem trước, so thời lượng rồi mới xác nhận.
+- Mọi thứ chỉ lưu trong app, không ghi vào file nhạc, và chỉ sau khi bạn xác nhận. Tên bài/nghệ sĩ/album được gửi tới các dịch vụ trên khi bạn tìm.
+
 ## 9. Trợ lý AI (tuỳ chọn)
 
 Mở từ menu **Trợ lý AI**. Mọi tính năng AI chỉ chạy khi bạn chủ động bấm. Để dùng, bạn tự nhập khoá API của dịch vụ AI (ví dụ Google Gemini, lấy tại https://aistudio.google.com/apikey); khoá được lưu mã hoá trên máy. Không có khoá thì app vẫn phát nhạc bình thường.
 
-Tính năng gồm gợi ý nghe nhạc theo thời tiết, lễ hội, tâm trạng; tìm nhanh; chọn ảnh bìa bằng AI (có bước xem trước và xác nhận, ảnh chỉ lưu trong app, không ghi vào file nhạc). Khi dùng AI, tên bài/nghệ sĩ/album và các số đo có thể được gửi tới dịch vụ AI bạn chọn.
+Tính năng gồm gợi ý nghe nhạc theo thời tiết, lễ hội, tâm trạng; tìm nhanh. (Chọn ảnh bìa và tìm lời bài hát KHÔNG dùng AI: xem “Ảnh bìa & lời bài hát” ở Cài đặt.) Khi dùng AI, tên bài/nghệ sĩ/album và các số đo có thể được gửi tới dịch vụ AI bạn chọn.
 
 ## 10. Điều khiển bằng remote TV
 

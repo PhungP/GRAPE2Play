@@ -79,7 +79,8 @@ class LocalReader(path: String, cacheKb: Int = 256) : RemoteReader {
 }
 
 /** HTTP/WebDAV/DLNA: giữ một kết nối đọc tuần tự, chỉ mở lại khi tua. */
-class HttpReader(private val url: String, private val auth: String?, private val authFn: (() -> String?)? = null) : RemoteReader {
+class HttpReader(private val url: String, private val auth: String?, private val rejectHtml: Boolean = false, private val authFn: (() -> String?)? = null) : RemoteReader {
+    private fun checkType(r: Response) { if (rejectHtml && r.header("Content-Type").orEmpty().startsWith("text/html", true)) throw IOException("Google Drive từ chối tải file này (quá nhiều lượt tải gần đây, hoặc file không còn công khai)") }
     private var resp: Response? = null
     private var ins: InputStream? = null
     private var spos = -1L
@@ -89,11 +90,13 @@ class HttpReader(private val url: String, private val auth: String?, private val
     private fun probeSize(): Long {
         runCatching {
             Http.client.newCall(req(Request.Builder().url(url).head()).build()).execute().use { r ->
+                checkType(r)
                 if (r.isSuccessful) { val l = r.header("Content-Length")?.toLongOrNull(); if (l != null && l > 0) return l }
             }
         }
         Http.client.newCall(req(Request.Builder().url(url).header("Range", "bytes=0-0")).build()).execute().use { r ->
             if (!r.isSuccessful) throw IOException("HTTP ${r.code}")
+            checkType(r)
             r.header("Content-Range")?.substringAfterLast('/')?.toLongOrNull()?.let { return it }
             if (r.code == 200) r.header("Content-Length")?.toLongOrNull()?.let { return it }
         }
@@ -106,6 +109,7 @@ class HttpReader(private val url: String, private val auth: String?, private val
             closeStream()
             val r = Http.client.newCall(req(Request.Builder().url(url).header("Range", "bytes=$pos-")).build()).execute()
             if (!r.isSuccessful) { r.close(); throw IOException("HTTP ${r.code}") }
+            try { checkType(r) } catch (e: IOException) { r.close(); throw e }
             resp = r; ins = r.body!!.byteStream()
             if (r.code == 200 && pos > 0) { var s = pos; while (s > 0) { val k = ins!!.skip(s); if (k <= 0) break; s -= k } }
             spos = pos
@@ -268,7 +272,7 @@ object Remote {
         path.startsWith("/") -> LocalReader(path)
         path.startsWith("smb://") -> { val (id, rel) = split(path, "smb://"); SmbReader(SourceStore.get(id) ?: throw IOException("Nguồn đã bị xoá"), rel) }
         path.startsWith("dav://") -> { val (id, rel) = split(path, "dav://"); val s = SourceStore.get(id) ?: throw IOException("Nguồn đã bị xoá"); HttpReader(davUrl(s, rel), basic(s)) }
-        path.startsWith("gd://") || path.startsWith("od://") -> Cloud.reader(path)
+        path.startsWith("gd://") || path.startsWith("od://") || path.startsWith("gl://") -> Cloud.reader(path)
         else -> HttpReader(path, null)
     }
 
@@ -276,7 +280,7 @@ object Remote {
         path.startsWith("/storage/") && !path.startsWith("/storage/emulated") ->
             Uri.Builder().scheme("usb").encodedPath(path.split('/').joinToString("/") { Uri.encode(it) }).build()
         path.startsWith("/") -> Uri.fromFile(File(path))
-        path.startsWith("smb://") || path.startsWith("dav://") || path.startsWith("gd://") || path.startsWith("od://") -> {
+        path.startsWith("smb://") || path.startsWith("dav://") || path.startsWith("gd://") || path.startsWith("od://") || path.startsWith("gl://") -> {
             val sch = path.substringBefore("://"); val (id, rel) = split(path, "$sch://")
             Uri.Builder().scheme(sch).authority(id).encodedPath("/" + rel.split('/').joinToString("/") { Uri.encode(it) }).build()
         }
@@ -288,7 +292,7 @@ object Remote {
         return if (Decoders.isDecoded(t.ext) && u.path.orEmpty().lowercase().endsWith("." + t.ext).not()) u.buildUpon().fragment(Decoders.hint(t.ext)).build() else u
     }
     fun fromUri(u: Uri): String = when (u.scheme) {
-        "smb", "dav", "gd", "od" -> "${u.scheme}://${u.authority}/${u.path.orEmpty().removePrefix("/")}"
+        "smb", "dav", "gd", "od", "gl" -> "${u.scheme}://${u.authority}/${u.path.orEmpty().removePrefix("/")}"
         "file", "usb" -> u.path.orEmpty()
         "http", "https" -> u.buildUpon().fragment(null).build().toString()
         else -> u.toString()

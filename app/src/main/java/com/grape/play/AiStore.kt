@@ -95,15 +95,10 @@ object TagFix {
 
 /** Đọc lời bài hát: file .lrc/.txt cùng tên, hoặc lời nhúng trong tag (MP3 USLT, FLAC LYRICS). Không có thì trả null — không bao giờ để AI tự bịa lời. */
 object Lyrics {
-    private val lrcTag = Regex("\\[\\d{1,3}:\\d{2}(?:[.:]\\d{1,3})?]")
-    private val lrcMeta = Regex("^\\[[A-Za-z]+:.*]$")
-
-    fun clean(raw: String): String = raw.replace("\r", "").lines()
-        .filter { !lrcMeta.matches(it.trim()) }
-        .map { lrcTag.replace(it, "").trim() }
-        .joinToString("\n").replace(Regex("\n{3,}"), "\n\n").trim()
+    fun clean(raw: String): String = LyricsText.clean(raw)
 
     fun load(t: Track): String? {
+        UserLyrics.get(t)?.let { return it }   // lời người dùng đã tìm và xác nhận (cả bài trên NAS/đám mây)
         if (!t.path.startsWith("/")) return null
         return runCatching { sidecar(t.path) ?: embedded(t.path) }.getOrNull()?.let { clean(it) }?.takeIf { it.length > 8 }
     }

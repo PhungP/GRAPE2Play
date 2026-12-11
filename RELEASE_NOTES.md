@@ -1,3 +1,17 @@
+# GRAPE2Play 3.3.0 — Ghi chú phát hành
+
+**Ảnh bìa và lời bài hát không cần AI, và nguồn nhạc mới: link Google Drive công khai.** Cùng applicationId `com.grape.play` và cùng khoá ký với 3.2.2.
+
+**Chưa được thử trên thiết bị thật; phần Drive công khai chưa thử với Google thật (xem "Mức kiểm chứng").**
+
+- **Ảnh bìa tách khỏi AI** (Cài đặt ▸ "Ảnh bìa & lời bài hát"): tìm ở Deezer, iTunes, MusicBrainz / Cover Art Archive theo tên bài, nghệ sĩ, album, tên file — cả có dấu và không dấu. Mỗi ảnh hiện nguồn, kích thước (px, KB) và độ khớp để bạn chọn; trên điện thoại có thể sửa nội dung tìm. Mục "Album/thư mục chưa có ảnh bìa" tự lọc những nhóm chưa có ảnh rồi đề xuất ảnh. Ảnh chỉ lưu trong app sau khi bạn xác nhận. Mục chọn ảnh bìa trong menu AI đã bỏ.
+- **Tìm lời bài hát theo tiêu đề** (LRCLIB, không AI): xem trước, so thời lượng, rồi xác nhận mới lưu (chỉ trong app, dùng được cả bài trên NAS/đám mây).
+- **Nguồn "Link Google Drive công khai"**: dán link thư mục chia sẻ "Bất kỳ ai có đường liên kết" (nhiều link được), không cần đăng nhập. Google có thể giới hạn lượt tải file công khai và định dạng trang có thể đổi; khi bị từ chối app báo lỗi rõ.
+
+**Mức kiểm chứng:** biên dịch và test lõi đạt (10416 pass, gồm phần dựng câu tìm có dấu/không dấu, chấm điểm, nhận link Drive, đọc trang thư mục, làm sạch lời). Đã gọi thử Deezer, iTunes, LRCLIB, MusicBrainz và cấu trúc dữ liệu khớp. Chưa xem giao diện mới trên điện thoại/tablet/TV; chưa thử quét NAS lớn để tìm album thiếu bìa; chưa thử Drive công khai với thư mục thật.
+
+---
+
 # GRAPE2Play 3.2.2 — Ghi chú phát hành
 
 Sửa lỗi **bấm phát file trên SMB không chạy** ("DiskShare has already been closed"). Cùng applicationId `com.grape.play` và cùng khoá ký với 3.2.1.

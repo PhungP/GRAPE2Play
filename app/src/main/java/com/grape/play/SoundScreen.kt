@@ -46,6 +46,7 @@ fun SoundScreen(onNav: (Screen) -> Unit, onSources: () -> Unit, onOut: () -> Uni
                 BackgroundCard()
                 GaplessCard()
                 TvHomeCard()
+                MediaCard()
                 AiCard()
                 LanguageCard()
                 UpdateCard()

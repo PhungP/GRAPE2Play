@@ -161,7 +161,7 @@ private class SourceBrand(val bg: Color)
 /** Nguồn từ xa có ảnh bìa riêng thay cho ảnh bài hát: NAS/DLNA = máy chủ, Google Drive/OneDrive = logo của dịch vụ. Ổ cục bộ giữ kiểu cũ. */
 private fun sourceBrand(type: String): SourceBrand? = when (type) {
     "smb", "dav", "dlna" -> SourceBrand(Color(0xFF2F4F5F))
-    "gdrive" -> SourceBrand(Color(0xFFF4F6F8))
+    "gdrive", "gdlink" -> SourceBrand(Color(0xFFF4F6F8))
     "onedrive" -> SourceBrand(Color(0xFFEAF3FB))
     // Ổ lưu trữ cục bộ (xem [StorageVolumes]): mỗi loại một màu nền dịu + biểu tượng riêng, khác hẳn thư mục thường
     "vol:TV" -> SourceBrand(Color(0xFF3A3F6B))
@@ -183,7 +183,7 @@ private val DRIVE_PATHS = listOf(
 @Composable
 private fun SourceLogo(type: String?, modifier: Modifier) {
     when (type) {
-        "gdrive" -> Canvas(modifier) {
+        "gdrive", "gdlink" -> Canvas(modifier) {
             val k = size.minDimension / 87.3f
             val dy = (size.height - 78f * k) / 2f
             for ((c, d) in DRIVE_PATHS) {

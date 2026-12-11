@@ -1,9 +1,9 @@
 # GRAPE2Play — Sẵn sàng phát hành (chuẩn bị, CHƯA phát hành)
 
-Repo: `PhungP/GRAPE2Play` (remote `origin`). Bản đang phát hành: **v3.2.1** (versionCode 124). Mã nguồn đã nâng lên **3.2.2 / 125**.
+Repo: `PhungP/GRAPE2Play` (remote `origin`). Bản đang phát hành: **v3.2.2** (versionCode 125). Mã nguồn đã nâng lên **3.3.0 / 126**.
 
 ## Phiên bản (đã được chủ dự án phê duyệt)
-`versionName 3.2.2`, `versionCode 125`. `Updater` so tag với versionName (`v3.2.2`) và cần đúng **một** tệp `.apk` đính kèm.
+`versionName 3.3.0`, `versionCode 126`. `Updater` so tag với versionName (`v3.3.0`) và cần đúng **một** tệp `.apk` đính kèm.
 
 ## Điều kiện còn thiếu để phát hành chính thức
 1. Keystore release của chủ dự án (chứng chỉ SHA-256 mong đợi `853ecf48…06f4`) — không có trên máy này.
