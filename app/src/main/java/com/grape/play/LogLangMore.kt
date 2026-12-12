@@ -60,6 +60,8 @@ internal object LogLangMore {
         ": nguồn này đang được quét — bỏ qua yêu cầu quét thêm" to ": this source is already being scanned — ignoring the extra scan request",
         " thư mục con không đọc được — bỏ qua, lần quét ghi nhận là chưa đầy đủ" to " subfolders could not be read — skipped, the scan is recorded as incomplete",
         ": nguồn đã bị xoá trong lúc quét — bỏ kết quả" to ": the source was removed during the scan — result discarded",
+        ": ≥8 file liên tiếp không đọc được nội dung — ngừng đọc thẻ nhạc, giữ danh sách file (kiểm tra quyền tải/hạn mức của Google Drive)" to ": ≥8 files in a row could not be read — stopped reading tags, keeping the file list (check Google Drive download permission/quota)",
+        "Google Drive từ chối đọc nội dung file (quyền tải/hạn mức) — chỉ có danh sách tên" to "Google Drive refused to read file contents (download permission/quota) — names only",
         " · quá thời gian" to " · timed out", " · đạt giới hạn" to " · limit reached",
         // Hàng đợi / phát
         "Chưa đo được khoảng lặng thực tế." to "The actual gap has not been measured.",

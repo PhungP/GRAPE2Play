@@ -1,3 +1,26 @@
+# GRAPE2Play 3.3.2 — Ghi chú phát hành
+
+**Sửa quét Google Drive bị kẹt khi Google từ chối đọc nội dung file (HTTP 403).** Cùng applicationId `com.grape.play` và cùng khoá ký với 3.3.1.
+
+**Chưa được thử trên thiết bị thật (TV/điện thoại); chỉ có unit test và biên dịch.**
+
+- **Quét Drive không còn "quét mãi":** sau 8 file liên tiếp không đọc được nội dung, app ngừng đọc thẻ nhạc, giữ danh sách tên file và kết thúc lần quét (trạng thái báo rõ). Các file này được đọc lại ở lần quét sau.
+- **Báo rõ lý do HTTP 403** trong nhật ký và lỗi phát: vượt hạn mức tải của Google, chủ file đã tắt quyền tải xuống, hoặc Google giới hạn tốc độ. Nếu là hạn mức hoặc quyền tải thì chủ thư mục phải đổi cài đặt chia sẻ trên Drive.
+- Chưa thay đổi gì ở UPnP/WiiM (lỗi "không phát được bài" WAV tới WiiM còn đang theo dõi).
+
+<!-- EN -->
+# GRAPE2Play 3.3.2 — Release notes
+
+**Fixes Google Drive scans that hung when Google refused to read file contents (HTTP 403).** Same applicationId `com.grape.play` and signing key as 3.3.1.
+
+**Not tested on real devices (TV/phone); unit tests and build only.**
+
+- **Drive scans no longer run forever:** after 8 files in a row cannot be read, the app stops reading tags, keeps the file-name list and finishes the scan (status says so). Those files are read again on the next scan.
+- **HTTP 403 now explains why** in logs and playback errors: Google download quota exceeded, the owner disabled downloading, or Google rate limiting. For quota or download permission the folder owner must change sharing settings on Drive.
+- No change to UPnP/WiiM (the WAV "could not play the track" issue on WiiM is still under investigation).
+
+---
+
 # GRAPE2Play 3.3.1 — Ghi chú phát hành
 
 **Giao diện English đầy đủ hơn, nhập link Drive bằng QR trên TV, xem thông tin file + lời bài hát ở màn Đang phát, và lưu kết quả tìm ảnh bìa.** Cùng applicationId `com.grape.play` và cùng khoá ký với 3.3.0.

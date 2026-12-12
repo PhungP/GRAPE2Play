@@ -378,6 +378,9 @@ object Library {
                 val failed = Cloud.walk(s, { stopped() }, { f, n -> status.value = "Đang liệt kê ${s.name}: $n file nhạc · $f thư mục" }, rep) { files += it }
                 val acc = Collections.synchronizedList(ArrayList<Track>())
                 val sem = Semaphore(4); val done = AtomicInteger(0)
+                // Cầu dao: Drive liên tục từ chối đọc nội dung (403: hết hạn mức tải/cấm tải/giới hạn tốc độ) thì ngừng đọc thẻ phần còn lại —
+                // vẫn liệt kê đủ file (giữ tên), tránh "quét mãi". Thẻ rỗng có ver=0 nên lần quét sau sẽ đọc lại.
+                val metaFails = AtomicInteger(0); val breaker = AtomicBoolean(false)
                 coroutineScope {
                     files.map { cf ->
                         async {
@@ -386,7 +389,11 @@ object Library {
                                     // Dùng lại thẻ đã cache khi size/mtime khớp (hoặc chưa biết — cache cũ/OneDrive); size/mtime mới được ghi vào để lần sau so khớp (xem [DriveRules.reuse])
                                     val o = old[cf.path]
                                     val t = if (o != null && o.ver >= META_VER && DriveRules.reuse(o.size, o.mtime, cf.size, cf.mtime)) { if (o.size == 0L && o.mtime == 0L && (cf.size > 0L || cf.mtime > 0L)) o.copy(size = cf.size, mtime = cf.mtime) else o }
-                                    else readCloudMeta(cf, s.id).let { n -> (o?.takeIf { n.durationMs == 0L && it.durationMs > 0 } ?: n).copy(size = cf.size, mtime = cf.mtime) }
+                                    else if (breaker.get()) (o ?: Track(cf.path, cf.name.substringBeforeLast('.'), "Không rõ nghệ sĩ", cf.dir.substringAfterLast('/').ifEmpty { s.name }, "Không rõ thể loại", 0L, 0, s.id, dir = cf.dir, format = Cloud.extOf(cf.name), ver = 0)).copy(size = cf.size, mtime = cf.mtime)
+                                    else readCloudMeta(cf, s.id).let { n ->
+                                        if (n.ver == 0 && n.durationMs == 0L) { if (metaFails.incrementAndGet() >= 8 && breaker.compareAndSet(false, true)) AppLog.i("Library", "quét ${s.name}: ≥8 file liên tiếp không đọc được nội dung — ngừng đọc thẻ nhạc, giữ danh sách file (kiểm tra quyền tải/hạn mức của Google Drive)") } else metaFails.set(0)
+                                        (o?.takeIf { n.durationMs == 0L && it.durationMs > 0 } ?: n).copy(size = cf.size, mtime = cf.mtime)
+                                    }
                                     acc.add(t); view.offer(t)
                                     val d = done.incrementAndGet()
                                     if (d % 20 == 0) status.value = "Đọc thẻ nhạc ${s.name}: $d/${files.size}"
@@ -398,6 +405,7 @@ object Library {
                 }
                 if (stopped()) note = "đã dừng"
                 if (failed > 0) note += (if (note.isEmpty()) "" else " · ") + "$failed thư mục lỗi"
+                if (breaker.get()) note += (if (note.isEmpty()) "" else " · ") + "Google Drive từ chối đọc nội dung file (quyền tải/hạn mức) — chỉ có danh sách tên"
                 synchronized(acc) { acc.toList() }
             } else {
                 class RF(val path: String, val size: Long, val mtime: Long)

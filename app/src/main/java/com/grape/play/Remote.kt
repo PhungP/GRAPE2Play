@@ -80,6 +80,20 @@ class LocalReader(path: String, cacheKb: Int = 256) : RemoteReader {
 
 /** HTTP/WebDAV/DLNA: giữ một kết nối đọc tuần tự, chỉ mở lại khi tua. */
 class HttpReader(private val url: String, private val auth: String?, private val rejectHtml: Boolean = false, private val authFn: (() -> String?)? = null) : RemoteReader {
+    /** HTTP lỗi → IOException có lý do thật của Google (downloadQuotaExceeded, cannotDownloadFile, rateLimit…) để log/giao diện nói rõ vì sao 403. */
+    private fun httpError(r: Response): IOException {
+        val body = runCatching { r.body?.string().orEmpty() }.getOrDefault("")
+        val reason = DriveRules.reason(body)
+        val en = Lang.en.value
+        val why = when {
+            reason == "downloadQuotaExceeded" -> if (en) " — Google download quota exceeded for this file" else " — file này đã vượt hạn mức tải của Google"
+            reason == "cannotDownloadFile" || reason == "cannotDownloadAbusiveFile" -> if (en) " — the owner disabled downloading for viewers" else " — chủ file đã tắt quyền tải xuống cho người xem"
+            reason == "rateLimitExceeded" || reason == "userRateLimitExceeded" -> if (en) " — Google rate limit, too many requests" else " — Google giới hạn tốc độ, quá nhiều yêu cầu"
+            reason.isNotEmpty() -> " ($reason)"
+            else -> ""
+        }
+        return IOException("HTTP ${r.code}$why")
+    }
     private fun checkType(r: Response) { if (rejectHtml && r.header("Content-Type").orEmpty().startsWith("text/html", true)) throw IOException("Google Drive từ chối tải file này (quá nhiều lượt tải gần đây, hoặc file không còn công khai)") }
     private var resp: Response? = null
     private var ins: InputStream? = null
@@ -95,7 +109,7 @@ class HttpReader(private val url: String, private val auth: String?, private val
             }
         }
         Http.client.newCall(req(Request.Builder().url(url).header("Range", "bytes=0-0")).build()).execute().use { r ->
-            if (!r.isSuccessful) throw IOException("HTTP ${r.code}")
+            if (!r.isSuccessful) throw httpError(r)
             checkType(r)
             r.header("Content-Range")?.substringAfterLast('/')?.toLongOrNull()?.let { return it }
             if (r.code == 200) r.header("Content-Length")?.toLongOrNull()?.let { return it }
@@ -108,7 +122,7 @@ class HttpReader(private val url: String, private val auth: String?, private val
         if (ins == null || spos != pos) {
             closeStream()
             val r = Http.client.newCall(req(Request.Builder().url(url).header("Range", "bytes=$pos-")).build()).execute()
-            if (!r.isSuccessful) { r.close(); throw IOException("HTTP ${r.code}") }
+            if (!r.isSuccessful) { val e = httpError(r); r.close(); throw e }
             try { checkType(r) } catch (e: IOException) { r.close(); throw e }
             resp = r; ins = r.body!!.byteStream()
             if (r.code == 200 && pos > 0) { var s = pos; while (s > 0) { val k = ins!!.skip(s); if (k <= 0) break; s -= k } }

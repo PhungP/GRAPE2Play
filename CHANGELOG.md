@@ -190,3 +190,6 @@ Bỏ timeout đọc socket 30 giây; reader chỉ bỏ kết nối hiện hành;
 
 ## 3.3.1 — Giao diện English đầy đủ, QR nhập link Drive, thông tin & lời ở Đang phát, lưu kết quả tìm ảnh bìa (versionCode 127)
 Dịch bổ sung giao diện/nhật ký/lỗi sang English (LangFix, LogLangMore); ghi chú phát hành song ngữ trong cửa sổ cập nhật. TV: QR để nhập link Drive công khai bằng điện thoại; cửa sổ lời bài hát rộng hai cột; nút "Thông tin & lời" (không AI) ở màn Đang phát. Ảnh bìa: lưu kết quả tìm (CoverCache), nhớ danh sách album thiếu bìa, mục "Đã tìm, chưa cập nhật", nút tìm trước hàng loạt. Không đổi audio engine.
+
+## 3.3.2 — Sửa quét Google Drive bị kẹt khi HTTP 403
+`HttpReader` ghi rõ lý do Google trả 403 (hạn mức tải, cấm tải, giới hạn tốc độ); vòng quét Drive có "cầu dao": ≥8 file liên tiếp không đọc được nội dung thì ngừng đọc thẻ nhạc, giữ danh sách tên và kết thúc lần quét. Không đổi UPnP/âm thanh. Chưa thử trên thiết bị thật.

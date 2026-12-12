@@ -1,6 +1,6 @@
 # GRAPE2Play — Tình trạng phát hành
 
-Repo: `PhungP/GRAPE2Play` (remote `origin`). Bản đang phát hành (Latest): **v3.3.0** (versionCode 126). Mã nguồn đã nâng lên **3.3.1 / 127** (chuẩn bị phát hành; cập nhật mục này sau khi release xong).
+Bản đang phát hành (Latest): **v3.3.2** (versionCode 128, APK SHA-256 `01079116e10978172804252322cf5b734e45717cb4fecea33ae358d7023f0a52`). Bản trước: v3.3.1 (127).
 
 `Updater` so tag với versionName (`v3.3.0`) và cần đúng **một** tệp `.apk` đính kèm.
 
