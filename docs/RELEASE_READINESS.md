@@ -1,10 +1,10 @@
 # GRAPE2Play — Tình trạng phát hành
 
-Bản đang phát hành (Latest): **v3.5.1** (versionCode 132, APK SHA-256 `a69536c3d45a27debb760479c5a150a85ad7672b860a3b1063a58ab79c4d2c8c`). Bản trước: v3.5.0 (131).
+Bản đang phát hành (Latest): **v3.5.2** (versionCode 133, APK SHA-256 `56c932f644e25db30535000f1a28dc4703824749b371d6fcf79f467ad9ad0515`). Bản trước: v3.5.1 (132).
 
-`Updater` so tag với versionName (`v3.3.0`) và cần đúng **một** tệp `.apk` đính kèm.
+`Updater` đọc tag của release "latest" trên GitHub (bỏ tiền tố `v`/`V`), so từng số với `versionName` đang chạy (`Versions.isNewer`) và cần đúng **một** tệp `.apk` đính kèm; không có số phiên bản nào được ghi cứng trong mã. Tag, `versionName` và nội dung `RELEASE_NOTES.md` phải khớp nhau mỗi lần phát hành.
 
-## Mức kiểm chứng của 3.3.0
+## Mức kiểm chứng (3.3.0, chưa cập nhật cho 3.4–3.5; FTP/FTPS: xem `docs/FTP_NAS_TEST_CHECKLIST.md`)
 - Đạt: test lõi 10416 pass / 0 fail; build release ký thành công; chứng chỉ khớp.
 - Chưa có: kiểm tra trên thiết bị thật (`docs/REAL_DEVICE_TEST_PLAN.md`, tối thiểu A1–A4, B1–B3, G1 trước khi gọi là Stable); Drive công khai với thư mục thật. Chi tiết: `TEST_REPORT.md`.
 

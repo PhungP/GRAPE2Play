@@ -1,3 +1,30 @@
+# GRAPE2Play 3.5.2 — Ghi chú phát hành
+
+**Bản bổ sung test và tài liệu cho FTP/FTPS; không đổi hành vi ứng dụng.** Cùng applicationId `com.grape.play` và cùng khoá ký với 3.5.1.
+
+**Chưa được thử trên NAS thật (Synology…) hay thiết bị thật (TV/điện thoại); chỉ có unit test (máy chủ FTP giả, không có TLS), mô phỏng và biên dịch. FTPS chưa có test tự động.**
+
+- Thêm test cho lỗi khi mở thư mục FTP: không có quyền đọc, thư mục rỗng, timeout, NAS tắt rồi bật lại, refresh lặp không nhân bản dữ liệu.
+- Thêm test so phiên bản cho bộ cập nhật (tag `v3.5.x` so với `versionName`).
+- Thêm `docs/FTP_NAS_TEST_CHECKLIST.md`: checklist thử thủ công trên NAS.
+- Sửa tài liệu cũ (README, RELEASE_READINESS còn ghi 3.3.0). Bộ cập nhật không ghi cứng phiên bản.
+- Còn tồn tại: "Làm mới toàn bộ" chưa có trần thời gian (chỉ dừng thủ công bằng "Dừng quét").
+
+<!-- EN -->
+# GRAPE2Play 3.5.2 — Release notes
+
+**Tests and docs for FTP/FTPS; no change in app behaviour.** Same applicationId `com.grape.play` and signing key as 3.5.1.
+
+**Not tested on a real NAS (Synology…) or real devices (TV/phone); only unit tests (fake FTP server, no TLS), simulation and build. FTPS has no automated test.**
+
+- Added tests for FTP folder-open failures: permission denied, empty folder, timeout, NAS off then on, repeated refresh without duplicates.
+- Added a version-comparison test for the updater (`v3.5.x` tag vs `versionName`).
+- Added `docs/FTP_NAS_TEST_CHECKLIST.md`: manual NAS test checklist.
+- Fixed stale docs (README and RELEASE_READINESS still said 3.3.0). The updater hard-codes no version.
+- Known: "Refresh everything" has no time cap (stop manually with "Stop scan").
+
+---
+
 # GRAPE2Play 3.5.1 — Ghi chú phát hành
 
 **FTP/FTPS: bỏ hẳn việc quét cả cây NAS. Thêm nguồn chỉ liệt kê thư mục gốc; mỗi thư mục chỉ được liệt kê và đọc thẻ nhạc khi bạn mở nó.** Cùng applicationId `com.grape.play` và cùng khoá ký với 3.5.0.
