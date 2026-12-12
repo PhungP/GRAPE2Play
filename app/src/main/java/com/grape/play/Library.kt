@@ -394,6 +394,9 @@ object Library {
                 val failed = Cloud.walk(s, { stopped() }, { f, n -> status.value = "Đang liệt kê ${s.name}: $n file nhạc · $f thư mục" }, rep) { files += it }
                 val acc = Collections.synchronizedList(ArrayList<Track>())
                 val sem = Semaphore(4); val done = AtomicInteger(0)
+                // Nguồn lớn (hàng nghìn file): chỉ liệt kê, KHÔNG tải đầu từng file để đọc thẻ; thẻ đọc khi người dùng mở thư mục ([openCloudFolder]). Thẻ đã cache còn khớp size/mtime vẫn được giữ.
+                val lazyCloud = files.size > LAZY_CLOUD_MIN
+                if (lazyCloud) AppLog.i("Library", "quét ${s.name}: ${files.size} file — chỉ liệt kê, thẻ nhạc đọc khi mở thư mục")
                 // Cầu dao: Drive liên tục từ chối đọc nội dung (403: hết hạn mức tải/cấm tải/giới hạn tốc độ) thì ngừng đọc thẻ phần còn lại —
                 // vẫn liệt kê đủ file (giữ tên), tránh "quét mãi". Thẻ rỗng có ver=0 nên lần quét sau sẽ đọc lại.
                 val metaFails = AtomicInteger(0); val breaker = AtomicBoolean(false)
@@ -405,6 +408,7 @@ object Library {
                                     // Dùng lại thẻ đã cache khi size/mtime khớp (hoặc chưa biết — cache cũ/OneDrive); size/mtime mới được ghi vào để lần sau so khớp (xem [DriveRules.reuse])
                                     val o = old[cf.path]
                                     val t = if (o != null && o.ver >= META_VER && DriveRules.reuse(o.size, o.mtime, cf.size, cf.mtime)) { if (o.size == 0L && o.mtime == 0L && (cf.size > 0L || cf.mtime > 0L)) o.copy(size = cf.size, mtime = cf.mtime) else o }
+                                    else if (lazyCloud) (o?.copy(ver = 0) ?: Track(cf.path, cf.name.substringBeforeLast('.'), "Không rõ nghệ sĩ", cf.dir.substringAfterLast('/').ifEmpty { s.name }, "Không rõ thể loại", 0L, 0, s.id, dir = cf.dir, format = Cloud.extOf(cf.name), ver = 0)).copy(size = cf.size, mtime = cf.mtime)
                                     else if (breaker.get()) (o ?: Track(cf.path, cf.name.substringBeforeLast('.'), "Không rõ nghệ sĩ", cf.dir.substringAfterLast('/').ifEmpty { s.name }, "Không rõ thể loại", 0L, 0, s.id, dir = cf.dir, format = Cloud.extOf(cf.name), ver = 0)).copy(size = cf.size, mtime = cf.mtime)
                                     else readCloudMeta(cf, s.id).let { n ->
                                         if (n.ver == 0 && n.durationMs == 0L) { if (metaFails.incrementAndGet() >= 8 && breaker.compareAndSet(false, true)) AppLog.i("Library", "quét ${s.name}: ≥8 file liên tiếp không đọc được nội dung — ngừng đọc thẻ nhạc, giữ danh sách file (kiểm tra quyền tải/hạn mức của Google Drive)") } else metaFails.set(0)
@@ -517,6 +521,10 @@ object Library {
     val folderBusy = MutableStateFlow<Set<String>>(emptySet())
     private val folderInFlight = java.util.concurrent.ConcurrentHashMap.newKeySet<String>()
     private const val FOLDER_BATCH = 20
+    /** Nguồn Drive/OneDrive/link có nhiều file hơn ngưỡng này: quét chỉ liệt kê, đọc thẻ khi mở thư mục. */
+    const val LAZY_CLOUD_MIN = 2000
+    /** Thư mục FTP người dùng mở gần nhất của mỗi nguồn: việc đọc thẻ nhạc của thư mục khác tự dừng (còn lại làm tiếp khi mở lại), nhờ đó mở thư mục mới không phải chờ thư mục cũ đọc xong. */
+    private val activeFolder = java.util.concurrent.ConcurrentHashMap<String, String>()
     private const val FOLDER_TTL_MS = 6 * 3600_000L
 
     fun openFolderAsync(ctx: Context, srcId: String, rel: String, force: Boolean = false) { val app = ctx.applicationContext; scope.launch { scanFolder(app, srcId, rel, force) } }
@@ -540,6 +548,8 @@ object Library {
         val s = SourceStore.get(srcId) ?: return@withContext
         if (s.type != "ftp") return@withContext
         val key = "$srcId|$rel"
+        if (!listOnly) activeFolder[srcId] = key
+        fun superseded() = !listOnly && activeFolder[srcId] != key
         val store = folderStore(ctx)
         val prefix = "ftp://$srcId/"
         val rec0 = store.get(srcId)[rel]
@@ -554,7 +564,7 @@ object Library {
         try {
             // chờ lần quét toàn nguồn (hoặc quét thư mục khác của nguồn này) xong; tối đa 60 giây
             var waited = 0
-            while (!guard.tryAcquire(srcId)) { if (waited >= 60_000) { AppLog.i("Library", "mở thư mục $key: nguồn đang bận — bỏ qua lần này"); return@withContext }; delay(250); waited += 250 }
+            while (!guard.tryAcquire(srcId)) { if (superseded()) return@withContext; if (waited >= 60_000) { AppLog.i("Library", "mở thư mục $key: nguồn đang bận — bỏ qua lần này"); return@withContext }; delay(250); waited += 250 }
             held = true
             begin(); counted = true
             val ep = guard.epoch()
@@ -596,13 +606,13 @@ object Library {
                 val sem = Semaphore(workers); val fails = AtomicInteger(0); val consec = AtomicInteger(0); val done = AtomicInteger(0)
                 var lastW = System.currentTimeMillis()
                 for (batch in todo.chunked(FOLDER_BATCH)) {
-                    if (stopped() || consec.get() >= 5) break
+                    if (stopped() || superseded() || consec.get() >= 5) break
                     val out = Collections.synchronizedMap(HashMap<String, Track>())
                     coroutineScope {
                         batch.map { o ->
                             async {
                                 sem.withPermit {
-                                    if (!stopped() && consec.get() < 5) {
+                                    if (!stopped() && !superseded() && consec.get() < 5) {
                                         val n = ss.within { readMeta(o.path, srcId) }
                                         if (n.ver == 0) { fails.incrementAndGet(); consec.incrementAndGet() }
                                         else { consec.set(0); out[o.path] = (o.takeIf { n.durationMs == 0L && it.durationMs > 0 } ?: n).copy(size = o.size, mtime = o.mtime) }
@@ -619,7 +629,7 @@ object Library {
                 error = fails.get() > 0 || consec.get() >= 5
                 direct = FolderReconcile.direct(cached(srcId), prefix, rel)
                 commitFolder(ctx, srcId, emptyMap(), emptyList(), emptySet(), true)    // ghi cache lần cuối (không đổi nội dung, chỉ chốt đĩa)
-                if (stopped()) error = false
+                if (stopped() || superseded()) error = false
             }
             val pendingLeft = FolderReconcile.pending(direct, META_VER).size
             val now = System.currentTimeMillis()
@@ -635,6 +645,68 @@ object Library {
             if (counted) end()
             if (held) guard.release(srcId)
             folderInFlight.remove(key); folderBusy.value = folderBusy.value - key
+        }
+    }
+
+    fun openCloudFolderAsync(ctx: Context, srcId: String, dir: String) { val app = ctx.applicationContext; scope.launch { openCloudFolder(app, srcId, dir) } }
+
+    /** Khoá thư mục (đường dẫn hiển thị, không gồm tên nguồn) của một bài Drive/OneDrive/link: khớp với cây của [segs]. */
+    fun cloudDirKey(t: Track): String { val n = SourceStore.name(t.src); return t.dir.split('/').filter { it.isNotEmpty() && it != n }.joinToString("/") }
+
+    /**
+     * Mở một thư mục của nguồn Drive/OneDrive/link đã quét kiểu "chỉ liệt kê": đọc thẻ nhạc CHỈ các file trực tiếp trong thư mục còn thiếu thẻ (ver < META_VER), theo lô, ghi sau mỗi lô.
+     * Không liệt kê lại, không đụng thư mục khác. Mở thư mục khác thì việc đọc này tự dừng (còn lại làm tiếp khi mở lại). Cầu dao: ≥8 file liên tiếp lỗi thì dừng.
+     */
+    suspend fun openCloudFolder(ctx: Context, srcId: String, dir: String) = withContext(Dispatchers.IO) {
+        val s = SourceStore.get(srcId) ?: return@withContext
+        if (!(Cloud.isCloud(s.type) || Cloud.isLink(s.type))) return@withContext
+        val key = "$srcId|cloud|$dir"
+        activeFolder[srcId] = key
+        fun superseded() = activeFolder[srcId] != key
+        fun pendingNow() = cached(srcId).filter { it.ver < META_VER && cloudDirKey(it) == dir && (it.path.startsWith("gd://") || it.path.startsWith("gl://") || it.path.startsWith("od://")) }
+        if (pendingNow().isEmpty()) return@withContext
+        if (!folderInFlight.add(key)) return@withContext
+        var held = false; var counted = false
+        try {
+            var waited = 0
+            while (!guard.tryAcquire(srcId)) { if (superseded()) return@withContext; if (waited >= 60_000) { AppLog.i("Library", "mở thư mục $key: nguồn đang bận — bỏ qua lần này"); return@withContext }; delay(250); waited += 250 }
+            held = true; begin(); counted = true
+            val ep = guard.epoch()
+            fun stopped() = guard.cancelledSince(ep) || !sourceExists(srcId) || superseded()
+            val todo = pendingNow()
+            val sem = Semaphore(4); val done = AtomicInteger(0); val consec = AtomicInteger(0); var lastW = System.currentTimeMillis(); var fails = 0
+            for (batch in todo.chunked(FOLDER_BATCH)) {
+                if (stopped() || consec.get() >= 8) break
+                val out = Collections.synchronizedMap(HashMap<String, Track>())
+                coroutineScope {
+                    batch.map { o ->
+                        async {
+                            sem.withPermit {
+                                if (!stopped() && consec.get() < 8) {
+                                    val n = readCloudMeta(CloudFile(o.path, o.title + (if (o.format.isNotEmpty()) "." + o.format else ""), o.dir, o.size, o.mtime), srcId)
+                                    if (n.ver == 0 && n.durationMs == 0L) consec.incrementAndGet() else { consec.set(0); out[o.path] = n.copy(size = o.size, mtime = o.mtime) }
+                                    val d = done.incrementAndGet()
+                                    if (d % 10 == 0 || d == todo.size) status.value = "Đọc thẻ nhạc ${s.name}/$dir: $d/${todo.size}"
+                                }
+                            }
+                        }
+                    }.awaitAll()
+                }
+                fails += batch.size - out.size
+                val nowW = System.currentTimeMillis(); val persist = nowW - lastW >= 3000
+                if (out.isNotEmpty()) { commitFolder(ctx, srcId, out, emptyList(), emptySet(), persist); if (persist) lastW = nowW }
+            }
+            commitFolder(ctx, srcId, emptyMap(), emptyList(), emptySet(), true)
+            val left = pendingNow().size
+            status.value = if (left == 0) "Đã đọc thẻ thư mục ${s.name}/$dir" else "Thư mục ${s.name}/$dir: còn $left file chưa đọc thẻ"
+            AppLog.i("Library", "mở thư mục $key: xong · ${todo.size} file · còn chờ $left")
+        } catch (e: Exception) {
+            AppLog.i("Library", "mở thư mục $key lỗi: ${e.message ?: e.javaClass.simpleName} — giữ nguyên dữ liệu đã có")
+            if (e is CancellationException) throw e
+        } finally {
+            if (counted) end()
+            if (held) guard.release(srcId)
+            folderInFlight.remove(key)
         }
     }
 

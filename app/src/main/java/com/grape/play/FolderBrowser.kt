@@ -44,6 +44,8 @@ import java.util.TreeMap
 internal class Node(val name: String) {
     /** Thư mục của nguồn FTP/FTPS: (id nguồn, đường dẫn tương đối). null = không phải FTP. Có thể là thư mục chưa liệt kê (không có bài). */
     var ftp: Pair<String, String>? = null
+    /** Thư mục của nguồn Drive/OneDrive/link: (id nguồn, đường dẫn thư mục không gồm tên nguồn). Mở thư mục đọc thẻ nhạc các file trực tiếp còn thiếu thẻ. */
+    var cloud: Pair<String, String>? = null
     val dirs = TreeMap<String, Node>(String.CASE_INSENSITIVE_ORDER)
     val tracks = ArrayList<Track>()
     fun all(): List<Track> = tracks + dirs.values.flatMap { it.all() }
@@ -56,7 +58,12 @@ internal fun build(all: List<Track>, ftpIds: Collection<String> = emptyList(), s
     val root = Node("")
     for (t in all) {
         val s = segs(t); var n = root
-        for (i in 0 until s.size - 1) n = n.dirs.getOrPut(s[i]) { Node(s[i]) }
+        val cl = t.path.startsWith("gd://") || t.path.startsWith("gl://") || t.path.startsWith("od://")
+        var key = ""
+        for (i in 0 until s.size - 1) {
+            n = n.dirs.getOrPut(s[i]) { Node(s[i]) }
+            if (cl) { if (i >= 1) key = if (key.isEmpty()) s[i] else "$key/${s[i]}"; n.cloud = t.src to key }
+        }
         n.tracks += t
     }
     // Nguồn FTP/FTPS: thêm thư mục đã liệt kê nhưng chưa có bài (và thư mục con chưa mở) từ hồ sơ thư mục; gắn khoá (nguồn, đường dẫn) cho mọi thư mục của nguồn
@@ -277,6 +284,8 @@ fun FolderBrowser(all: List<Track>, onNav: (Screen) -> Unit, onScope: ((List<Tra
     // Thư mục FTP/FTPS: mở thư mục mới kích hoạt quét (liệt kê + đọc thẻ) CHỈ thư mục này, nền, theo lô; dữ liệu cache hiện sẵn (xem Library.scanFolder)
     val ftpSrc = node.ftp
     LaunchedEffect(crumbs, ftpSrc) { ftpSrc?.let { Library.openFolderAsync(appCtx, it.first, it.second) } }
+    val cloudSrc = node.cloud
+    LaunchedEffect(crumbs, cloudSrc) { cloudSrc?.let { Library.openCloudFolderAsync(appCtx, it.first, it.second) } }
     val folderBusy by Library.folderBusy.collectAsState()
     val updating = ftpSrc != null && "${ftpSrc.first}|${ftpSrc.second}" in folderBusy
     /** Ghi chú trạng thái cho ô thư mục FTP chưa có bài: chưa mở / đang cập nhật / trống. null = hiện số bài như thường. */

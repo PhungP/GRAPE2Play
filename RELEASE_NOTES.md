@@ -1,3 +1,28 @@
+# GRAPE2Play 3.5.4 — Ghi chú phát hành
+
+**Google Drive/OneDrive nguồn lớn không còn quét hàng giờ; FTP mở thư mục lồng nhau không còn bị bỏ qua.** Cùng applicationId `com.grape.play` và cùng khoá ký với 3.5.3.
+
+**Chưa được thử với Drive thật (30.000 bài) hay NAS/thiết bị thật sau bản sửa này; chỉ có unit test, mô phỏng và biên dịch. Phần đọc thẻ khi mở thư mục không có test tự động. Ngưỡng 2000 file là số chọn, chưa có số đo.**
+
+- **Drive/OneDrive/link có trên 2000 file:** quét chỉ liệt kê tên, kích thước, ngày sửa (không tải đầu từng file). Mở thư mục nào thì chỉ đọc thẻ nhạc các file trực tiếp trong đó còn thiếu thẻ, theo lô; mở thư mục khác thì việc đọc dừng và làm tiếp khi mở lại. Thẻ đã cache còn khớp được giữ. Nguồn từ 2000 file trở xuống quét như cũ.
+- **Với nguồn lớn,** Album/Nghệ sĩ/Tìm kiếm chỉ có thẻ đầy đủ ở các thư mục đã mở.
+- **FTP:** mở thư mục mới thì việc đọc thẻ của thư mục cũ tự dừng (trước đây thư mục con có thể bị bỏ qua sau 60 giây vì "nguồn đang bận").
+- Không đổi âm thanh, UPnP, SMB, WebDAV.
+
+<!-- EN -->
+# GRAPE2Play 3.5.4 — Release notes
+
+**Large Google Drive/OneDrive sources no longer scan for hours; opening nested FTP folders is no longer skipped.** Same applicationId `com.grape.play` and signing key as 3.5.3.
+
+**Not tested with a real Drive (30,000 tracks) or a real NAS/device after this change; only unit tests, simulation and build. Tag reading on folder open has no automated test. The 2000-file threshold is a chosen value, not measured.**
+
+- **Drive/OneDrive/link sources over 2000 files:** scanning only lists names, sizes and dates (no per-file header download). Opening a folder reads tags only for files directly in it that still lack tags, in batches; opening another folder stops that work and it resumes when you return. Cached tags that still match are kept. Sources of 2000 files or fewer scan as before.
+- **For large sources,** Album/Artist/Search have full tags only for folders you have opened.
+- **FTP:** opening a new folder stops tag reading of the previous one (before, a subfolder could be skipped after 60 s as "source busy").
+- No change to audio, UPnP, SMB or WebDAV.
+
+---
+
 # GRAPE2Play 3.5.3 — Ghi chú phát hành
 
 **Sửa lỗi: nguồn FTP/FTPS vừa thêm hiện "Không tìm thấy nhạc" và không thấy thư mục con.** Cùng applicationId `com.grape.play` và cùng khoá ký với 3.5.2.
