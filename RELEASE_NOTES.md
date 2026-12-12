@@ -1,3 +1,26 @@
+# GRAPE2Play 3.4.1 — Ghi chú phát hành
+
+**Sửa lỗi: ảnh bìa của các bài trong cùng thư mục/album bị hiện giống ảnh của bài đầu tiên.** Cùng applicationId `com.grape.play` và cùng khoá ký với 3.4.0.
+
+**Chưa được thử trên thiết bị thật (TV/điện thoại) hay NAS thật; chỉ có unit test (bộ đọc ảnh giả) và biên dịch. Chưa có Compose UI test.**
+
+- **Nguyên nhân:** bộ nhớ đệm ảnh bìa dùng khoá "nguồn + thư mục + album" cho cả ảnh nhúng riêng của từng file, nên ảnh của bài nạp đầu tiên bị trả lại cho mọi bài còn lại; ngoài ra ô ảnh trong danh sách không tải lại khi đổi sang bài khác cùng thư mục/album.
+- **Sửa:** ảnh riêng của từng file (nhúng/DLNA) có khoá riêng theo nguồn + đường dẫn + kích thước + ngày sửa (file đổi nội dung thì ảnh tự cập nhật); ảnh thư mục (cover.jpg…) chỉ là dự phòng dùng chung; ảnh bạn đã chọn vẫn ưu tiên cao nhất và không mất. Ô ảnh bỏ ngay ảnh cũ khi đổi bài.
+- Không đổi âm thanh, UPnP, SMB, WebDAV, FTP.
+
+<!-- EN -->
+# GRAPE2Play 3.4.1 — Release notes
+
+**Fix: tracks in the same folder/album all showed the first track's cover.** Same applicationId `com.grape.play` and same signing key as 3.4.0.
+
+**Not tested on real devices (TV/phone) or a real NAS; only unit tests (fake cover loaders) and compilation. No Compose UI test.**
+
+- **Cause:** the cover cache used a "source + folder + album" key even for each file's own embedded art, so the first track's image was returned for all the others; also the list cover did not reload when switching to another track in the same folder/album.
+- **Fix:** each file's own art (embedded/DLNA) now has its own key (source + path + size + modified time, so a changed file refreshes); the folder image (cover.jpg…) is only a shared fallback; a cover you chose still has top priority and is kept. The cover view drops the old image immediately on track change.
+- No change to audio, UPnP, SMB, WebDAV or FTP.
+
+---
+
 # GRAPE2Play 3.4.0 — Ghi chú phát hành
 
 **Nguồn nhạc mới: NAS qua FTP / FTPS.** Cùng applicationId `com.grape.play` và cùng khoá ký với 3.3.2.

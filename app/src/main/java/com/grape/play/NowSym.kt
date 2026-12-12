@@ -70,7 +70,7 @@ fun SymNow(style: Int, onNav: (Screen) -> Unit, onOut: () -> Unit) {
 @Composable
 private fun rememberCoverTint(t: Track?): Color {
     val fallback = C.Plum
-    val c by produceState(fallback, t?.folder, t?.album) {
+    val c by produceState(fallback, t?.src, t?.path, t?.size, t?.mtime, t?.folder, t?.album) {
         value = fallback
         val tr = t ?: return@produceState
         val bmp = Covers.get(tr) ?: return@produceState

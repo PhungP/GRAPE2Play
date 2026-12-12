@@ -196,3 +196,6 @@ Dịch bổ sung giao diện/nhật ký/lỗi sang English (LangFix, LogLangMore
 
 ## 3.4.0 — NAS qua FTP / FTPS (versionCode 129)
 Nguồn mới "NAS · FTP / FTPS" (commons-net 3.11.1, Apache 2.0): kết nối, quét thư viện (MLSD, dự phòng LIST) và phát (REST để tua) qua `ftp://<id>/<đường dẫn>`. FTPS tường minh có kiểm chứng chứng chỉ, không tự hạ xuống FTP; FTPS chưa thử với máy chủ thật. Chưa thử trên NAS thật. Không đổi âm thanh/SMB/WebDAV.
+
+## 3.4.1 — Sửa ảnh bìa bị dùng chung giữa các bài (versionCode 130)
+Khoá cache ảnh riêng của file tách khỏi ảnh thư mục/album (`CoverResolver`, `CoverKeys`); `CoverImage` đổi khoá theo bài; thêm 11 test hồi quy. Chưa thử trên thiết bị thật.

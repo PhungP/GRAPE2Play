@@ -5,12 +5,10 @@ import android.content.SharedPreferences
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
 import android.media.MediaFormat
-import android.util.LruCache
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import okhttp3.Request
 import java.io.File
-import java.util.concurrent.ConcurrentHashMap
 
 /** Đọc thông số kỹ thuật thật của file (FLAC/WAV đọc từ header, còn lại qua MediaExtractor). Hỗ trợ cả file trên NAS. */
 object Probe {
@@ -67,8 +65,12 @@ object Probe {
 
 /** Ảnh bìa: ảnh từ DLNA, ảnh nhúng trong file, hoặc cover/folder/front.jpg|png cùng thư mục (cả trên NAS). */
 object Covers {
-    private val cache = object : LruCache<String, Bitmap>(40 * 1024 * 1024) { override fun sizeOf(k: String, v: Bitmap) = v.byteCount }
-    private val none = ConcurrentHashMap.newKeySet<String>()
+    // Khoá cache tách riêng ảnh người dùng / ảnh riêng của file / ảnh thư mục — xem [CoverKeys], [CoverResolver].
+    private val resolver = CoverResolver<Bitmap>(
+        40L * 1024 * 1024, { it.byteCount }, ::userId,
+        loadUser = ::fromUser, loadOwn = { t -> fromArt(t) ?: fromFlacPicture(t) ?: fromEmbedded(t) },
+        loadFolder = ::fromFolder, hasUser = ::hasUser,
+    )
     private const val SIZE = 720
     private val names = listOf("cover.jpg", "folder.jpg", "front.jpg", "cover.png", "folder.png", "front.png")
 
@@ -128,7 +130,7 @@ object Covers {
         val base = if (norm(t.album).isEmpty()) "f|" + t.folder else norm(t.artist) + "|" + norm(t.album)
         return "%08x%08x".format(base.hashCode(), base.reversed().hashCode())
     }
-    private fun invalidate(t: Track) { val key = t.src + "|" + t.folder + "|" + t.album; cache.remove(key); none.remove(key) }
+    private fun invalidate(t: Track) = resolver.invalidateUser(t)
     fun hasUser(t: Track): Boolean = ::userDir.isInitialized && File(userDir, userId(t) + ".jpg").exists()
     fun setUser(t: Track, bytes: ByteArray): Boolean {
         if (!::userDir.isInitialized || decode(bytes) == null) return false
@@ -143,12 +145,5 @@ object Covers {
     /** Giải mã ảnh để xem trước (dùng chung cho cửa sổ chọn ảnh bìa). */
     internal fun preview(bytes: ByteArray): Bitmap? = runCatching { decode(bytes) }.getOrNull()
 
-    suspend fun get(t: Track): Bitmap? = withContext(Dispatchers.IO) {
-        val key = t.src + "|" + t.folder + "|" + t.album
-        cache.get(key)?.let { return@withContext it }
-        if (key in none) return@withContext null
-        val bmp = fromUser(t) ?: fromArt(t) ?: fromFlacPicture(t) ?: fromEmbedded(t) ?: fromFolder(t)
-        if (bmp != null) cache.put(key, bmp) else none.add(key)
-        bmp
-    }
+    suspend fun get(t: Track): Bitmap? = withContext(Dispatchers.IO) { resolver.get(t) }
 }

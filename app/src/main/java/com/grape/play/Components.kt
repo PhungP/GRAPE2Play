@@ -184,7 +184,10 @@ fun Pill(text: String) = Box(Modifier.border(1.dp, C.Gold, RoundedCornerShape(4.
 
 @Composable
 fun CoverImage(t: Track?, modifier: Modifier = Modifier, corner: Int = 6) {
-    val bmp by produceState<Bitmap?>(null, t?.folder, t?.album) { value = if (t == null) null else Covers.get(t) }
+    val bmp by produceState<Bitmap?>(null, t?.src, t?.path, t?.size, t?.mtime, t?.folder, t?.album) {
+        value = null   // đổi bài: bỏ ngay ảnh cũ, không giữ ảnh của bài trước trong lúc tải
+        value = if (t == null) null else Covers.get(t)
+    }
     Box(modifier.clip(RoundedCornerShape(corner.dp)).background(Brush.linearGradient(listOf(Color(0xFF3A2F1E), Color(0xFF14110C))))) {
         val b = bmp
         if (b != null) Image(b.asImageBitmap(), null, Modifier.fillMaxSize(), contentScale = ContentScale.Crop)

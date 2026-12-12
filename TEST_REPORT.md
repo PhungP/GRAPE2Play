@@ -1,4 +1,13 @@
-# TEST REPORT — 3.4.0
+# TEST REPORT — 3.4.1
+
+## 3.4.1 — ảnh bìa riêng từng file (2026-12-12)
+| Loại | Kết quả |
+|---|---|
+| `CoverResolverTests` (Gradle, 11 ca) | Đạt [UNIT, bộ đọc ảnh giả]: 5 file cùng thư mục ảnh khác nhau; cùng album; cover.jpg dùng chung; hai album một thư mục; ưu tiên ảnh người dùng; size/mtime đổi thì làm mới; hai nguồn cùng đường dẫn; LRU. Đối chứng: đặt lại khoá cũ thì 5/11 ca thất bại |
+| Toàn bộ Gradle / lõi | 36 ca JUnit 0 lỗi / `passed=10423 failed=0` |
+| **Chưa kiểm tra** | Compose UI (tái sử dụng item), TV/điện thoại thật, SMB/NAS thật, MP3/M4A/WAV thật, tốc độ quét/tải lưới trên NAS chậm |
+
+---
 
 ## 3.4.0 — NAS qua FTP / FTPS (2026-12-12)
 | Loại | Kết quả |
