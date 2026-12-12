@@ -32,7 +32,7 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
 private data class Found(val type: String, val label: String, val host: String = "", val name: String = "", val url: String = "")
-private fun typeLabel(t: String) = when (t) { "smb" -> "SMB"; "dav" -> "WebDAV"; "gdrive" -> "Google Drive"; "gdlink" -> "Drive (link công khai)"; "onedrive" -> "OneDrive"; else -> "UPnP/DLNA" }
+private fun typeLabel(t: String) = when (t) { "smb" -> "SMB"; "dav" -> "WebDAV"; "ftp" -> "FTP/FTPS"; "gdrive" -> "Google Drive"; "gdlink" -> "Drive (link công khai)"; "onedrive" -> "OneDrive"; else -> "UPnP/DLNA" }
 
 private class SrcType(val id: String, val icon: ImageVector, val title: String, val subtitle: String)
 
@@ -40,6 +40,7 @@ private fun srcTypes() = listOf(
     SrcType("local", Icons.Outlined.Usb, if (Device.tv) "Bộ nhớ TV & USB" else "Bộ nhớ máy & USB", "Tự động thêm"),
     SrcType("smb", Icons.Outlined.Dns, "NAS · SMB", "Synology, QNAP, thư mục chia sẻ Windows"),
     SrcType("dav", Icons.Outlined.Language, "WebDAV", "Nextcloud, Synology WebDAV, máy chủ web"),
+    SrcType("ftp", Icons.Outlined.Dns, "NAS · FTP / FTPS", "Synology, QNAP và NAS có bật dịch vụ FTP (không phải SFTP)"),
     SrcType("dlna", Icons.Outlined.SettingsInputAntenna, "Máy chủ UPnP / DLNA", "Minimserver, Plex, Jellyfin…"),
     SrcType("gdrive", Icons.Outlined.CloudQueue, "Google Drive", "Cá nhân hoặc Workspace"),
     SrcType("gdlink", Icons.Outlined.Language, "Link Google Drive công khai", "Dán link thư mục chia sẻ, không cần đăng nhập"),
@@ -80,6 +81,9 @@ fun SourcesPage(onNav: (Screen) -> Unit) {
     var url by remember { mutableStateOf("") }
     var user by remember { mutableStateOf("") }
     var pass by remember { mutableStateOf("") }
+    var ftpPort by remember { mutableStateOf("21") }
+    var ftps by remember { mutableStateOf(false) }
+    var passive by remember { mutableStateOf(true) }
     var found by remember { mutableStateOf<List<Found>>(emptyList()) }
     var msg by remember { mutableStateOf("") }
     var busy by remember { mutableStateOf(false) }
@@ -99,17 +103,25 @@ fun SourcesPage(onNav: (Screen) -> Unit) {
         }
     }
 
-    fun connect() {
+    fun newSource(): Source {
+        val id = "s" + java.util.UUID.randomUUID().toString().replace("-", "").take(8)
+        if (type == "ftp") {
+            val p = ftpPort.trim().toIntOrNull()?.takeIf { it in 1..65535 } ?: 21
+            return Source(id, "ftp", name.ifBlank { host.trim() }.ifBlank { "FTP" }, host.trim().let { if (p == 21) it else "$it:$p" },
+                share = if (ftps) "ftps" else "ftp", root = root.trim().ifEmpty { "/" }, url = if (passive) "" else "active", user = user.trim(), pass = pass)
+        }
+        return Source(id, type, name.ifBlank { when (type) { "smb" -> host; else -> url }.ifBlank { typeLabel(type) } },
+            host.trim(), share.trim().trim('/'), root.trim(), url.trim(), user.trim(), pass)
+    }
+
+    fun connect(save: Boolean = true) {
         if (busy) return
         scope.launch {
             busy = true; msg = "Đang kết nối…"
-            val s = Source(
-                "s" + java.util.UUID.randomUUID().toString().replace("-", "").take(8), type,
-                name.ifBlank { when (type) { "smb" -> host; else -> url }.ifBlank { typeLabel(type) } },
-                host.trim(), share.trim().trim('/'), root.trim(), url.trim(), user.trim(), pass,
-            )
+            val s = newSource()
             val err = withContext(Dispatchers.IO) { runCatching { Remote.test(s) }.exceptionOrNull() }
             if (err != null) { msg = "Không kết nối được: ${err.message ?: err.javaClass.simpleName}"; busy = false }
+            else if (!save) { msg = "Kết nối thành công — bấm “Kết nối & quét nhạc” để lưu nguồn."; busy = false }
             else { SourceStore.add(s); Library.scanSourceAsync(ctx, s); busy = false; onNav(Screen.LIB) }
         }
     }
@@ -198,7 +210,7 @@ fun SourcesPage(onNav: (Screen) -> Unit) {
                 }
             }
             else -> {
-                if (type != "dav") {
+                if (type != "dav" && type != "ftp") {
                     Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                         GhostButton(if (busy) "Đang tìm…" else "Tìm thiết bị trên mạng", color = C.Gold) { discover() }
                     }
@@ -213,6 +225,16 @@ fun SourcesPage(onNav: (Screen) -> Unit) {
                         FieldPair({ m2 -> Field("Thư mục chia sẻ (share)", share, { share = it }, m2) }, { m2 -> Field("Thư mục con (tuỳ chọn)", root, { root = it }, m2) })
                         FieldPair({ m2 -> Field("Tài khoản (trống = khách)", user, { user = it }, m2) }, { m2 -> Field("Mật khẩu", pass, { pass = it }, m2, password = true) })
                     }
+                    "ftp" -> {
+                        FieldPair({ m2 -> Field("Địa chỉ máy chủ (IP hoặc tên)", host, { host = it }, m2) }, { m2 -> Field("Cổng (mặc định 21)", ftpPort, { ftpPort = it.filter { c -> c.isDigit() }.take(5) }, m2) })
+                        FieldPair({ m2 -> Field("Tài khoản (trống = ẩn danh)", user, { user = it }, m2) }, { m2 -> Field("Mật khẩu", pass, { pass = it }, m2, password = true) })
+                        Field("Thư mục gốc (mặc định /)", root, { root = it })
+                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+                            Focusable({ ftps = !ftps }) { T(if (ftps) "Chế độ: FTPS (TLS tường minh)" else "Chế độ: FTP thường (không mã hoá)", 15, C.Gold, Modifier.padding(12.dp, 8.dp)) }
+                            Focusable({ passive = !passive }) { T(if (passive) "Passive: bật" else "Passive: tắt (active)", 15, C.Gold, Modifier.padding(12.dp, 8.dp)) }
+                        }
+                        T(if (ftps) "FTPS xác minh chứng chỉ của NAS theo kho chứng chỉ của hệ thống; NAS dùng chứng chỉ tự ký sẽ bị từ chối, và app không tự chuyển về FTP thường. FTPS CHƯA được kiểm thử với NAS thật." else "FTP thường gửi mật khẩu và nhạc không mã hoá trong mạng nội bộ; chỉ nên dùng ở mạng tin cậy.", 13, C.Muted, lines = 4)
+                    }
                     "dav" -> {
                         Field("Địa chỉ WebDAV, vd http://192.168.1.20:5005/music", url, { url = it })
                         FieldPair({ m2 -> Field("Tài khoản", user, { user = it }, m2) }, { m2 -> Field("Mật khẩu", pass, { pass = it }, m2, password = true) })
@@ -222,6 +244,7 @@ fun SourcesPage(onNav: (Screen) -> Unit) {
                 if (msg.isNotEmpty()) T(msg, 16, C.Gold, lines = 3)
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp, Alignment.End)) {
                     GhostButton("Huỷ") { onNav(Screen.LIB) }
+                    if (type == "ftp") GhostButton("Kiểm tra kết nối", color = C.Gold) { connect(save = false) }
                     PrimaryButton(if (busy) "Đang xử lý…" else "Kết nối & quét nhạc") { connect() }
                 }
             }

@@ -3,7 +3,7 @@ package com.grape.play
 import android.content.Context
 import kotlinx.coroutines.flow.MutableStateFlow
 
-/** type: "smb" | "dav" | "dlna" | "gdrive" | "onedrive".  smb: host+share+root.  dav: url.  dlna: url = ContentDirectory control URL.
+/** type: "smb" | "dav" | "ftp" | "dlna" | "gdrive" | "onedrive".  smb: host+share+root.  dav: url.  ftp: host[:cổng] + root + share="ftp"|"ftps" + url=""|"active" (xem [FtpConfig]).  dlna: url = ContentDirectory control URL.
  *  gdrive/onedrive: pass = refresh token, user = tài khoản, root = id thư mục gốc, host = "personal"/"work", url = đường dẫn thư mục (để hiển thị). */
 data class Source(
     val id: String, val type: String, val name: String,

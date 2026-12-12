@@ -19,8 +19,8 @@ android {
         applicationId = "com.grape.play"
         minSdk = 26          // Android 8.0
         targetSdk = 34
-        versionCode = 128
-        versionName = "3.3.2"
+        versionCode = 129
+        versionName = "3.4.0"
         buildConfigField("String", "GOOGLE_CLIENT_ID", "\"${secret("GOOGLE_CLIENT_ID")}\"")
         buildConfigField("String", "GOOGLE_CLIENT_SECRET", "\"${secret("GOOGLE_CLIENT_SECRET")}\"")
         // Client ID của Microsoft là public client, không có secret.
@@ -57,6 +57,7 @@ dependencies {
     implementation("androidx.lifecycle:lifecycle-runtime-ktx:2.8.2")
     implementation("androidx.media3:media3-exoplayer:1.3.1")
     implementation("com.hierynomus:smbj:0.13.0")          // SMB (NAS)
+    implementation("commons-net:commons-net:3.11.1")      // FTP/FTPS (NAS) — Apache 2.0
     implementation("com.squareup.okhttp3:okhttp:4.12.0")  // WebDAV, UPnP/DLNA, Google Drive, OneDrive
     implementation("androidx.tvprovider:tvprovider:1.0.0")  // hàng GRAPEPlay trên trang chủ Android TV
     implementation("com.google.zxing:core:3.5.3")         // mã QR khi đăng nhập đám mây

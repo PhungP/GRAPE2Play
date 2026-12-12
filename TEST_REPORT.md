@@ -1,4 +1,13 @@
-# TEST REPORT — 3.3.1
+# TEST REPORT — 3.4.0
+
+## 3.4.0 — NAS qua FTP / FTPS (2026-12-12)
+| Loại | Kết quả |
+|---|---|
+| `FtpTests` (Gradle, 21 ca) | Đạt [UNIT, máy chủ FTP giả cùng JVM + commons-net thật]: phân tích `ftp://id/đường-dẫn` (dấu tiếng Việt, khoảng trắng, `&`, `()`), chặn `..`, cấu hình từ nguồn; MLSD, LIST (kể cả server không có MLSD/SYST); kích thước (SIZE và dự phòng qua liệt kê); đọc tuần tự, đọc tại offset bất kỳ + tua lùi bằng REST, server không hỗ trợ REST; rớt kết nối giữa lần đọc → kết nối lại đúng một lần; timeout không treo; sai mật khẩu → AUTH_FAILED và không lộ mật khẩu; NAS tắt → OFFLINE; đóng reader giải phóng kết nối; quét đệ quy chỉ lấy nhạc (bỏ `@eaDir`), thư mục con lỗi → PARTIAL và giữ bài cũ, lỗi thư mục gốc/xác thực → FAILED, huỷ quét |
+| Unit test lõi / toàn bộ Gradle | `passed=10423 failed=0` / 25 ca JUnit, 0 lỗi |
+| **Chưa kiểm tra** | NAS thật (Synology), MP3/FLAC thật qua FTP, ngắt mạng khi đang phát trên thiết bị, đóng/mở app khôi phục cache (logic cache dùng chung với SMB/WebDAV, chưa chạy riêng cho FTP), giao diện mới trên TV/điện thoại, **FTPS** (có mã nhưng chưa thử với bất kỳ máy chủ TLS nào), hồi quy SMB/WebDAV trên thiết bị. Chưa đo benchmark; quét metadata FTP chạy 1 luồng (SMB/WebDAV vẫn 4). |
+
+---
 
 ## 3.3.1 — kết quả (2026-12-12)
 | Loại | Kết quả |

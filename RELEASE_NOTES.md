@@ -1,3 +1,28 @@
+# GRAPE2Play 3.4.0 — Ghi chú phát hành
+
+**Nguồn nhạc mới: NAS qua FTP / FTPS.** Cùng applicationId `com.grape.play` và cùng khoá ký với 3.3.2.
+
+**Chưa được thử trên NAS thật hay thiết bị thật; chỉ có unit test (máy chủ FTP giả) và biên dịch. FTPS chưa thử với bất kỳ máy chủ nào.**
+
+- **Thêm nguồn "NAS · FTP / FTPS"** (Thêm nguồn nhạc): địa chỉ, cổng, tài khoản, mật khẩu, thư mục gốc, chế độ FTP/FTPS, passive; nút "Kiểm tra kết nối".
+- **Quét thư viện và phát** qua FTP: liệt kê bằng MLSD (dự phòng LIST), tên tiếng Việt/khoảng trắng, tua bằng REST, kết nối lại một lần khi rớt. Lỗi thư mục con → "quét chưa đầy đủ" và giữ bài cũ; NAS tắt hoặc sai mật khẩu không xoá thư viện đã lưu.
+- **FTPS (thử nghiệm):** TLS tường minh, kiểm chứng chứng chỉ theo kho hệ thống, không tự hạ xuống FTP thường; NAS dùng chứng chỉ tự ký sẽ bị từ chối.
+- FTP thường không mã hoá mật khẩu và nhạc trên mạng; chỉ dùng ở mạng tin cậy. SFTP chưa hỗ trợ. Không đổi âm thanh, SMB, WebDAV.
+
+<!-- EN -->
+# GRAPE2Play 3.4.0 — Release notes
+
+**New music source: NAS over FTP / FTPS.** Same applicationId `com.grape.play` and signing key as 3.3.2.
+
+**Not tested on a real NAS or real devices; unit tests (fake FTP server) and build only. FTPS has not been tested with any server.**
+
+- **New "NAS · FTP / FTPS" source** (Add music source): host, port, username, password, root folder, FTP/FTPS mode, passive; "Test connection" button.
+- **Library scan and playback** over FTP: MLSD listing (LIST fallback), Vietnamese/space names, REST seeking, one reconnect on drop. A failed subfolder → "incomplete scan" and old tracks are kept; an offline NAS or wrong password never deletes the saved library.
+- **FTPS (experimental):** explicit TLS, certificate verified against the system store, never falls back to plain FTP; a NAS with a self-signed certificate is rejected.
+- Plain FTP does not encrypt the password or music on the network; use it only on a trusted network. SFTP is not supported. No change to audio, SMB or WebDAV.
+
+---
+
 # GRAPE2Play 3.3.2 — Ghi chú phát hành
 
 **Sửa quét Google Drive bị kẹt khi Google từ chối đọc nội dung file (HTTP 403).** Cùng applicationId `com.grape.play` và cùng khoá ký với 3.3.1.

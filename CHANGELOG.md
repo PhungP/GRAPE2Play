@@ -193,3 +193,6 @@ Dịch bổ sung giao diện/nhật ký/lỗi sang English (LangFix, LogLangMore
 
 ## 3.3.2 — Sửa quét Google Drive bị kẹt khi HTTP 403
 `HttpReader` ghi rõ lý do Google trả 403 (hạn mức tải, cấm tải, giới hạn tốc độ); vòng quét Drive có "cầu dao": ≥8 file liên tiếp không đọc được nội dung thì ngừng đọc thẻ nhạc, giữ danh sách tên và kết thúc lần quét. Không đổi UPnP/âm thanh. Chưa thử trên thiết bị thật.
+
+## 3.4.0 — NAS qua FTP / FTPS (versionCode 129)
+Nguồn mới "NAS · FTP / FTPS" (commons-net 3.11.1, Apache 2.0): kết nối, quét thư viện (MLSD, dự phòng LIST) và phát (REST để tua) qua `ftp://<id>/<đường dẫn>`. FTPS tường minh có kiểm chứng chứng chỉ, không tự hạ xuống FTP; FTPS chưa thử với máy chủ thật. Chưa thử trên NAS thật. Không đổi âm thanh/SMB/WebDAV.

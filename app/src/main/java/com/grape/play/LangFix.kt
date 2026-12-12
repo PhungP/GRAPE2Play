@@ -6,6 +6,17 @@ package com.grape.play
  */
 internal object LangFix {
     val MAP: Map<String, String> = mapOf(
+        // NAS · FTP / FTPS (3.4.0)
+        "Synology, QNAP và NAS có bật dịch vụ FTP (không phải SFTP)" to "Synology, QNAP and NAS with the FTP service enabled (not SFTP)",
+        "Cổng (mặc định 21)" to "Port (default 21)", "Tài khoản (trống = ẩn danh)" to "Username (empty = anonymous)",
+        "Thư mục gốc (mặc định /)" to "Root folder (default /)", "Kiểm tra kết nối" to "Test connection",
+        "Chế độ: FTPS (TLS tường minh)" to "Mode: FTPS (explicit TLS)", "Chế độ: FTP thường (không mã hoá)" to "Mode: plain FTP (unencrypted)",
+        "Passive: bật" to "Passive: on", "Passive: tắt (active)" to "Passive: off (active)",
+        "FTPS xác minh chứng chỉ của NAS theo kho chứng chỉ của hệ thống; NAS dùng chứng chỉ tự ký sẽ bị từ chối, và app không tự chuyển về FTP thường. FTPS CHƯA được kiểm thử với NAS thật." to
+            "FTPS verifies the NAS certificate against the system certificate store; a NAS with a self-signed certificate is rejected, and the app never falls back to plain FTP. FTPS has NOT been tested with a real NAS.",
+        "FTP thường gửi mật khẩu và nhạc không mã hoá trong mạng nội bộ; chỉ nên dùng ở mạng tin cậy." to "Plain FTP sends the password and music unencrypted on the local network; use it only on a trusted network.",
+        "Kết nối thành công — bấm “Kết nối & quét nhạc” để lưu nguồn." to "Connected — press “Connect & scan music” to save the source.",
+        "Cần nhập địa chỉ máy chủ FTP" to "Enter the FTP server address",
         // Hàng đợi / playlist (menu giữ OK)
         "♥  Bỏ yêu thích" to "♥  Remove from favorites", "⏭  Phát tiếp theo" to "⏭  Play next",
         "⬆  Chuyển lên" to "⬆  Move up", "⬇  Chuyển xuống" to "⬇  Move down",

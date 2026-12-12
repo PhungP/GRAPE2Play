@@ -350,7 +350,7 @@ object Library {
             val old = oldList.associateBy { it.path }
             val view = IncrementalView(oldList, { it.path }, 1000L, System.currentTimeMillis())
             var lastCkpt = System.currentTimeMillis(); var sinceCkpt = 0
-            val remote = s.type == "smb" || s.type == "dav"
+            val remote = s.type == "smb" || s.type == "dav" || s.type == "ftp"
             SourceState.set(s.id, ScanState.State.CONNECTING)
             fun tick() {
                 val n = System.currentTimeMillis()
@@ -417,11 +417,12 @@ object Library {
                 val onFailed = { n: Int -> repeat(n) { rep.error() }; AppLog.i("Library", "quét ${s.name}: $n thư mục con không đọc được — bỏ qua, lần quét ghi nhận là chưa đầy đủ") }
                 val onProg = { f: Int, n: Int -> status.value = "Đang liệt kê ${s.name}: $n file nhạc · $f thư mục" }
                 if (s.type == "smb") Remote.walkSmb(s, { stopped() }, ScanConfig.parallel(), ScanConfig.depth(), listOps, onProg, onFailed) { p, sz, mt -> files += RF("smb://${s.id}/$p", sz, mt) }
+                else if (s.type == "ftp") Remote.walkFtp(s, { stopped() }, ScanConfig.depth(), onProg, onFailed) { p, sz, mt -> files += RF(FtpPaths.uriPath(s.id, p), sz, mt) }
                 else Remote.walkDav(s, { stopped() }, onProg, onFailed) { files += RF("dav://${s.id}/$it", 0L, 0L) }
                 mx.traversalDiscoveryNs = System.nanoTime() - tList; mx.totalFiles = files.size
                 SourceState.set(s.id, ScanState.State.SCANNING)
                 val acc = Collections.synchronizedList(ArrayList<Track>())
-                val sem = Semaphore(4); val done = AtomicInteger(0)
+                val sem = Semaphore(if (s.type == "ftp") 1 else 4); val done = AtomicInteger(0)
                 coroutineScope {
                     files.toList().map { f ->
                         async {

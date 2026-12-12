@@ -17,7 +17,7 @@ public final class ScanState {
         if (m.contains("logon_failure") || m.contains("wrong_password") || m.contains("account_disabled") || m.contains("account_locked")
             || m.contains("authentication") || m.contains("401") || m.contains("unauthorized") || m.contains("access_denied") && m.contains("logon")) return State.AUTH_FAILED;
         if (c.contains("ConnectException") || c.contains("SocketTimeout") || c.contains("UnknownHost") || c.contains("NoRouteToHost") || c.contains("TransportException")
-            || c.contains("SocketException") || c.contains("ConnectionException") || c.contains("TimeoutException")
+            || c.contains("SocketException") || c.contains("ConnectionException") || c.contains("ConnectionClosed") || c.contains("TimeoutException")
             || m.contains("timed out") || m.contains("timeout") || m.contains("unable to connect") || m.contains("connection refused") || m.contains("unreachable")
             || m.contains("failed to connect") || m.contains("connection reset")) return State.OFFLINE;
         return State.FAILED;

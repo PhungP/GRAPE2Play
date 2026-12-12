@@ -224,7 +224,7 @@ class RemoteMds(private val r: RemoteReader) : MediaDataSource() {
     override fun close() { r.close() }
 }
 
-/** DataSource cho ExoPlayer: smb://, dav:// tự xử lý; http(s) (DLNA) giao cho DefaultHttpDataSource. */
+/** DataSource cho ExoPlayer: smb://, dav://, ftp:// tự xử lý; http(s) (DLNA) giao cho DefaultHttpDataSource. */
 class NasDataSource : BaseDataSource(true) {
     private var inner: DataSource? = null
     private var rd: RemoteReader? = null
@@ -286,6 +286,7 @@ object Remote {
         path.startsWith("/") -> LocalReader(path)
         path.startsWith("smb://") -> { val (id, rel) = split(path, "smb://"); SmbReader(SourceStore.get(id) ?: throw IOException("Nguồn đã bị xoá"), rel) }
         path.startsWith("dav://") -> { val (id, rel) = split(path, "dav://"); val s = SourceStore.get(id) ?: throw IOException("Nguồn đã bị xoá"); HttpReader(davUrl(s, rel), basic(s)) }
+        path.startsWith("ftp://") -> { val (id, rel) = FtpPaths.parse(path)!!; val s = SourceStore.get(id) ?: throw IOException("Nguồn đã bị xoá"); val c = FtpConfig.from(s); FtpReader(c, FtpPaths.join(c.root, rel)) }
         path.startsWith("gd://") || path.startsWith("od://") || path.startsWith("gl://") -> Cloud.reader(path)
         else -> HttpReader(path, null)
     }
@@ -294,7 +295,7 @@ object Remote {
         path.startsWith("/storage/") && !path.startsWith("/storage/emulated") ->
             Uri.Builder().scheme("usb").encodedPath(path.split('/').joinToString("/") { Uri.encode(it) }).build()
         path.startsWith("/") -> Uri.fromFile(File(path))
-        path.startsWith("smb://") || path.startsWith("dav://") || path.startsWith("gd://") || path.startsWith("od://") || path.startsWith("gl://") -> {
+        path.startsWith("smb://") || path.startsWith("dav://") || path.startsWith("ftp://") || path.startsWith("gd://") || path.startsWith("od://") || path.startsWith("gl://") -> {
             val sch = path.substringBefore("://"); val (id, rel) = split(path, "$sch://")
             Uri.Builder().scheme(sch).authority(id).encodedPath("/" + rel.split('/').joinToString("/") { Uri.encode(it) }).build()
         }
@@ -306,7 +307,7 @@ object Remote {
         return if (Decoders.isDecoded(t.ext) && u.path.orEmpty().lowercase().endsWith("." + t.ext).not()) u.buildUpon().fragment(Decoders.hint(t.ext)).build() else u
     }
     fun fromUri(u: Uri): String = when (u.scheme) {
-        "smb", "dav", "gd", "od", "gl" -> "${u.scheme}://${u.authority}/${u.path.orEmpty().removePrefix("/")}"
+        "smb", "dav", "ftp", "gd", "od", "gl" -> "${u.scheme}://${u.authority}/${u.path.orEmpty().removePrefix("/")}"
         "file", "usb" -> u.path.orEmpty()
         "http", "https" -> u.buildUpon().fragment(null).build().toString()
         else -> u.toString()
@@ -339,6 +340,33 @@ object Remote {
             },
             root, 100_000, ScanFilter.clampParallel(parallel), cancelled, { f, n -> onProgress(f, n) }, { isAudioName(it.name) }, { x, _ -> sink(x.id, x.size, x.mtime) })
         if (r.failed > 0) onFailed(r.failed)
+    }
+
+    /**
+     * Liệt kê file nhạc trên NAS FTP/FTPS: MỘT kết nối điều khiển, duyệt tuần tự qua [DriveWalker] (không song song — một phiên FTP không chạy hai lệnh liệt kê cùng lúc).
+     * Lỗi ở thư mục GỐC/kết nối/xác thực được ném ra (quét THẤT BẠI, giữ cache); lỗi ở thư mục con chỉ bị đếm qua [onFailed] (quét "chưa đầy đủ").
+     * Rớt kết nối giữa chừng: thử kết nối lại đúng một lần cho thao tác liệt kê đó. Liên kết tượng trưng (symlink) bị bỏ qua trừ file nhạc (tránh vòng lặp).
+     */
+    fun walkFtp(s: Source, cancelled: () -> Boolean, maxDepth: Int, onProgress: (Int, Int) -> Unit, onFailed: (Int) -> Unit, sink: (String, Long, Long) -> Unit) {
+        val cfg = FtpConfig.from(s)
+        FtpConn(cfg).use { conn ->
+            conn.connect()
+            val r = DriveWalker.walk(
+                { dir ->
+                    if (ScanFilter.depthOf(dir) >= maxDepth) emptyList()
+                    else {
+                        val abs = FtpPaths.join(cfg.root, dir)
+                        val entries = try { conn.list(abs) } catch (e: IOException) {
+                            if (e is FtpAuthException || cancelled()) throw e
+                            conn.connect(); conn.list(abs)
+                        }
+                        entries.filter { !ScanFilter.excludedName(it.name) && (!it.symlink || (!it.dir && isAudioName(it.name))) }
+                            .map { DriveWalker.Item(if (dir.isEmpty()) it.name else "$dir/${it.name}", it.name, it.dir, "", it.size, it.mtime) }
+                    }
+                },
+                "", 100_000, cancelled, { f, n -> onProgress(f, n) }, { isAudioName(it.name) }, { x, _ -> sink(x.id, x.size, x.mtime) })
+            if (r.failed > 0) onFailed(r.failed)
+        }
     }
 
     private fun propfind(s: Source, rel: String): List<Pair<String, Boolean>> {
@@ -392,6 +420,11 @@ object Remote {
                 Smb.reset(s.id); Smb.share(s).list(s.root.trim('/').replace('/', '\\'))
             }
             "dav" -> { require(s.url.startsWith("http")) { "Địa chỉ phải bắt đầu bằng http:// hoặc https://" }; propfind(s, "") }
+            "ftp" -> {
+                require(s.host.isNotBlank()) { "Cần nhập địa chỉ máy chủ FTP" }
+                val c = FtpConfig.from(s)
+                FtpConn(c).use { it.connect(); it.list(FtpPaths.join(c.root, "")) }
+            }
             else -> { require(s.url.startsWith("http")) { "Chưa chọn máy chủ DLNA" }; Upnp.browse(s.url, "0", 0, 1) }
         }
     }

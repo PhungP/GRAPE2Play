@@ -73,7 +73,7 @@ fun localRoot(p: String): String? {
 }
 fun rootLabelOf(r: String) = StorageVolumes.label(r)
 fun dirLabel(dir: String): String {
-    if (dir.startsWith("smb://") || dir.startsWith("dav://")) {
+    if (dir.startsWith("smb://") || dir.startsWith("dav://") || dir.startsWith("ftp://")) {
         val rest = dir.substringAfter("://")
         return if (!rest.contains('/')) SourceStore.name(rest) else rest.substringAfterLast('/')
     }
@@ -90,7 +90,7 @@ fun segs(t: Track): List<String> {
             if (t.dir.isNotEmpty()) listOf(head) + t.dir.split('/') + p.substringAfterLast('/')
             else listOf(head) + p.removePrefix(r).trim('/').split('/')
         }
-        p.startsWith("smb://") || p.startsWith("dav://") -> listOf(SourceStore.name(t.src)) + p.substringAfter("://").substringAfter('/').split('/')
+        p.startsWith("smb://") || p.startsWith("dav://") || p.startsWith("ftp://") -> listOf(SourceStore.name(t.src)) + p.substringAfter("://").substringAfter('/').split('/')
         else -> { val n = SourceStore.name(t.src); listOf(n) + t.dir.split('/').filter { it.isNotEmpty() && it != n } + t.title }
     }
 }
