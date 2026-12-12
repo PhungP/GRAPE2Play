@@ -1,3 +1,26 @@
+# GRAPE2Play 3.5.3 — Ghi chú phát hành
+
+**Sửa lỗi: nguồn FTP/FTPS vừa thêm hiện "Không tìm thấy nhạc" và không thấy thư mục con.** Cùng applicationId `com.grape.play` và cùng khoá ký với 3.5.2.
+
+**Chưa được thử trên NAS thật sau bản sửa này; chỉ có unit test, mô phỏng và biên dịch. Không có test giao diện (Compose); cuộn/focus trên Android TV chưa kiểm.**
+
+- **Nguyên nhân (từ log máy thật):** thêm nguồn chỉ liệt kê thư mục gốc, nên chưa có bài nào; màn Thư viện coi như trống và không vẽ màn Thư mục. Lỗi có từ 3.5.1.
+- **Sửa:** ở tab Thư mục, nếu có nguồn FTP/FTPS đang hiện thì luôn hiện màn Thư mục (điện thoại và TV), kể cả khi chưa có bài nào, để thấy và mở các thư mục con.
+- Không đổi âm thanh, UPnP, SMB, WebDAV, Google Drive.
+
+<!-- EN -->
+# GRAPE2Play 3.5.3 — Release notes
+
+**Fix: a newly added FTP/FTPS source showed "No music found" and no subfolders.** Same applicationId `com.grape.play` and signing key as 3.5.2.
+
+**Not tested on a real NAS after this fix; only unit tests, simulation and build. No Compose UI tests; scrolling/focus on Android TV unchecked.**
+
+- **Cause (from a real-device log):** adding a source lists only the root folder, so there were no tracks yet; the Library screen treated that as empty and never drew the Folders view. Present since 3.5.1.
+- **Fix:** on the Folders tab, if an FTP/FTPS source is shown, the Folders view is always drawn (phone and TV), even with no tracks, so you can see and open subfolders.
+- No change to audio, UPnP, SMB, WebDAV or Google Drive.
+
+---
+
 # GRAPE2Play 3.5.2 — Ghi chú phát hành
 
 **Bản bổ sung test và tài liệu cho FTP/FTPS; không đổi hành vi ứng dụng.** Cùng applicationId `com.grape.play` và cùng khoá ký với 3.5.1.

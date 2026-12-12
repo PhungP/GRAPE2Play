@@ -259,6 +259,9 @@ private fun MobileLibrary(hasPerm: Boolean, askPerm: () -> Unit, onNav: (Screen)
                 tab == Tab.PLAYLIST -> PlaylistsView(allTracks, cur, 2.dp, onNav)
                 tab == Tab.HISTORY -> HistoryView(allTracks, cur, 2.dp, onNav)
                 tab == Tab.RECENT -> RecentView(allTracks, cur, 2.dp, onNav)
+                // FTP/FTPS chỉ liệt kê thư mục gốc nên chưa có bài nào: vẫn phải vào màn Thư mục để thấy và mở các thư mục con
+                tab == Tab.FOLDER && all.isEmpty() && (if (srcFilter != null) listOf(srcFilter!!) else sources.map { it.id }.filter { it !in hidden }).any { SourceStore.get(it)?.type == "ftp" } ->
+                    FolderBrowser(all, onNav, grid = grid, wanted = (if (srcFilter != null) listOf(srcFilter!!) else sources.map { it.id }.filter { it !in hidden }))
                 all.isEmpty() -> T(if (scanning) "Đang quét nhạc…" else "Không tìm thấy nhạc. Bấm làm mới để quét lại, hoặc thêm nguồn NAS bằng dấu +.", 18, C.Muted, lines = 4)
                 tab == Tab.FOLDER -> FolderBrowser(all, onNav, grid = grid, wanted = (if (srcFilter != null) listOf(srcFilter!!) else sources.map { it.id }.filter { it !in hidden }))
                 sel != null -> MDetail(sel!!, cur, onNav)

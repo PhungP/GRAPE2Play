@@ -120,6 +120,8 @@ fun LibraryScreen(hasPerm: Boolean, askPerm: () -> Unit, onNav: (Screen) -> Unit
                     tab == Tab.HISTORY -> HistoryView(all, cur, 4.dp, onNav)
                     tab == Tab.SEARCH -> SearchView(all, cur, 4.dp, onNav)
                     visibleIds.isEmpty() -> T("Chưa chọn nguồn nào. Bấm “Nguồn” ở đầu trang để tick nguồn muốn hiện.", 24, C.Muted, lines = 2)
+                    tab == Tab.FOLDER && all.isEmpty() && visibleIds.any { SourceStore.get(it)?.type == "ftp" } ->
+                        FolderBrowser(all, onNav, onScope = { folderScope = it }, grid = grid, wanted = visibleIds.filter { it != "local" })
                     all.isEmpty() -> T(if (scanning) "Đang quét nhạc…" else "Không tìm thấy nhạc trong các nguồn đã chọn. Cắm USB rồi quét lại (trong hộp “Nguồn”), hoặc thêm nguồn ở menu “Nguồn nhạc”.", 24, C.Muted, lines = 3)
                     tab == Tab.FOLDER -> FolderBrowser(all, onNav, onScope = { folderScope = it }, grid = grid, wanted = visibleIds.filter { it != "local" })
                     sel != null -> Detail(sel!!, onNav)
