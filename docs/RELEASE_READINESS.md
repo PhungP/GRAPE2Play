@@ -1,6 +1,6 @@
 # GRAPE2Play — Tình trạng phát hành
 
-Bản đang phát hành (Latest): **v3.4.1** (versionCode 130, APK SHA-256 `763252615af3fbe92df7240b06af4600a7eb6e7e3c5ab75b308ccb41974fa924`). Bản trước: v3.4.0 (129).
+Bản đang phát hành (Latest): **v3.5.0** (versionCode 131, APK SHA-256 `abd55c7774cf66ad2fb60ef6316f332ca8aff08ce3395c51bc85cb71a1b64c11`). Bản trước: v3.4.1 (130).
 
 `Updater` so tag với versionName (`v3.3.0`) và cần đúng **một** tệp `.apk` đính kèm.
 

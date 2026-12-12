@@ -195,6 +195,8 @@ private fun MobileLibrary(hasPerm: Boolean, askPerm: () -> Unit, onNav: (Screen)
     val allTracks = remember(rawTracks, hidden) { if (hidden.isEmpty()) rawTracks else rawTracks.filter { it.src !in hidden } }
     val scanning by Library.scanning.collectAsState()
     val status by Library.status.collectAsState()
+    val pendingMeta by Library.pendingMeta.collectAsState()
+    val incompleteNote = if (pendingMeta > 0) "$pendingMeta bài FTP chưa đọc thẻ nhạc — mở thư mục để cập nhật" else ""
     val sources by SourceStore.list.collectAsState()
     val queue by Playback.queue.collectAsState()
     val idx by Playback.index.collectAsState()
@@ -238,7 +240,7 @@ private fun MobileLibrary(hasPerm: Boolean, askPerm: () -> Unit, onNav: (Screen)
             }
         }
         Row(verticalAlignment = Alignment.CenterVertically) {
-            Box(Modifier.weight(1f)) { T(if (status.isNotEmpty()) "${all.size} bài · $status" else "${all.size} bài", 13, C.Muted, lines = 2) }
+            Box(Modifier.weight(1f)) { T(listOf("${all.size} bài", status, incompleteNote).filter { it.isNotEmpty() }.joinToString(" · "), 13, C.Muted, lines = 2) }
             if (tab == Tab.FOLDER) Box(Modifier.clip(RoundedCornerShape(8.dp)).clickable { grid = !grid }.padding(horizontal = 10.dp, vertical = 6.dp)) { T(if (grid) "▦ Lưới  |  ☰ Danh sách" else "☰ Danh sách  |  ▦ Lưới", 14, C.Gold) }
         }
         if (all.isNotEmpty() && !tab.custom) Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {

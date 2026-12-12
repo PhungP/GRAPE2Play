@@ -24,6 +24,13 @@ class FakeFtp(val files: Map<String, ByteArray>, val dirs: Set<String>, val pass
     @Volatile var dropFirstRetrAfter = -1       // cắt luồng dữ liệu + kết nối điều khiển sau ngần này byte, đúng một lần
     @Volatile var stallRetr = false             // không bao giờ trả lời RETR (thử timeout)
     @Volatile var failListFor: Set<String> = emptySet()
+    @Volatile var latencyMs = 0L                // độ trễ mạng giả lập cho MỖI lệnh điều khiển (đơn vị ms)
+    @Volatile var maxControls = Int.MAX_VALUE   // quá số kết nối điều khiển cùng lúc → 421
+    @Volatile var noMtime = false               // MLSD không có fact "modify"
+    val mtimes = java.util.concurrent.ConcurrentHashMap<String, String>()   // đường dẫn → modify (đổi để mô phỏng file bị sửa)
+    val cmd = java.util.concurrent.ConcurrentHashMap<String, AtomicInteger>()   // số lệnh theo tên
+    val peakControls = AtomicInteger(); val totalControls = AtomicInteger()
+    fun count(n: String) = cmd[n]?.get() ?: 0
     val restOffsets = CopyOnWriteArrayList<Long>()
     val openControls = AtomicInteger()
     val listCalls = AtomicInteger()
@@ -44,16 +51,20 @@ class FakeFtp(val files: Map<String, ByteArray>, val dirs: Set<String>, val pass
     }
 
     private fun serve(c: Socket) {
-        openControls.incrementAndGet()
+        val nowOpen = openControls.incrementAndGet(); totalControls.incrementAndGet()
+        peakControls.updateAndGet { maxOf(it, nowOpen) }
         try {
             val inp = BufferedReader(InputStreamReader(c.getInputStream(), Charsets.UTF_8)); val out = c.getOutputStream()
             fun say(s: String) { out.write((s + "\r\n").toByteArray(Charsets.UTF_8)); out.flush() }
+            if (nowOpen > maxControls) { say("421 Too many connections"); return }
             say("220 fake ftp")
             var ok = false; var rest = 0L; var pasv: ServerSocket? = null
             var user = ""
             while (true) {
                 val line = inp.readLine() ?: break
                 val cmd = line.substringBefore(' ').uppercase(); val arg = line.substringAfter(' ', "")
+                this.cmd.getOrPut(cmd) { AtomicInteger() }.incrementAndGet()
+                if (latencyMs > 0) Thread.sleep(latencyMs)
                 if (!ok && cmd !in setOf("USER", "PASS", "QUIT", "FEAT", "OPTS", "AUTH")) { say("530 Please login"); continue }
                 when (cmd) {
                     "USER" -> { user = arg; say("331 password please") }
@@ -76,10 +87,10 @@ class FakeFtp(val files: Map<String, ByteArray>, val dirs: Set<String>, val pass
                         val drop = !dropped && dropFirstRetrAfter >= 0
                         if (drop) { dropped = true }
                         val end = if (drop) minOf(f.size, start + dropFirstRetrAfter) else f.size
-                        d.getOutputStream().apply { write(f, start, end - start); flush() }
-                        d.close()
+                        val aborted = try { d.getOutputStream().apply { write(f, start, end - start); flush() }; false } catch (e: Exception) { true }
+                        runCatching { d.close() }
                         if (drop) { c.close(); return }
-                        say("226 done")
+                        if (aborted) say("426 Connection closed; transfer aborted") else say("226 done")
                     }
                     "MLSD", "LIST", "NLST" -> {
                         val dir = arg.ifEmpty { "/" }
@@ -92,7 +103,7 @@ class FakeFtp(val files: Map<String, ByteArray>, val dirs: Set<String>, val pass
                         val sb = StringBuilder()
                         for ((n, isDir) in children(dir)) {
                             val full = dir.trimEnd('/') + "/" + n; val size = files[full]?.size ?: 0
-                            if (cmd == "MLSD") sb.append("type=${if (isDir) "dir" else "file"};size=$size;modify=20240102030405; $n\r\n")
+                            if (cmd == "MLSD") sb.append("type=${if (isDir) "dir" else "file"};size=$size;" + (if (noMtime) "" else "modify=${mtimes[full] ?: "20240102030405"};") + " $n\r\n")
                             else sb.append("${if (isDir) "d" else "-"}rw-r--r-- 1 user group $size Jan 02 03:04 $n\r\n")
                         }
                         d.getOutputStream().apply { write(sb.toString().toByteArray(Charsets.UTF_8)); flush() }

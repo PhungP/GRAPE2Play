@@ -1,3 +1,34 @@
+# GRAPE2Play 3.5.0 — Ghi chú phát hành
+
+**Quét NAS qua FTP/FTPS nhanh hơn nhiều: chỉ liệt kê cây thư mục khi thêm nguồn, đọc thẻ nhạc khi bạn mở thư mục.** Cùng applicationId `com.grape.play` và cùng khoá ký với 3.4.1.
+
+**Chưa được thử trên NAS thật (Synology…) hay thiết bị thật (TV/điện thoại); chỉ có unit test (máy chủ FTP giả), mô phỏng và biên dịch. FTPS chưa thử với bất kỳ máy chủ nào. Số đo tốc độ đều từ máy chủ giả, không phải NAS thật.**
+
+- **Thêm nguồn FTP/FTPS:** chỉ liệt kê tên/kích thước/ngày sửa (không đọc thẻ nhạc, không gửi SIZE); lưu ngay vào thư viện. Trên máy chủ giả, 1000 file trước đây mất ~20 giây ở lần quét đầu, nay bước liệt kê chỉ ~0,04–1,3 giây tuỳ số thư mục.
+- **Mở thư mục:** hiện dữ liệu đã lưu ngay; chỉ đọc thẻ nhạc của các file nằm trực tiếp trong thư mục đó (không đọc thư mục con), theo lô; có nút "↻ Làm mới" và chữ "Đang cập nhật…". Mở lại thư mục đã đọc không gửi lệnh FTP nào. File mới/đổi (kích thước hoặc ngày sửa) mới bị đọc lại.
+- **Trạng thái từng thư mục** lưu riêng (chưa quét / đã có danh sách / đang đọc / đủ thẻ / cần làm mới / lỗi); NAS tắt hoặc mất mạng không làm mất thư viện đã lưu.
+- **Album/Nghệ sĩ/Thể loại/Tìm kiếm** chỉ đầy đủ với thư mục đã mở; thanh đếm hiện "N bài FTP chưa đọc thẻ nhạc — mở thư mục để cập nhật".
+- Kết nối FTP dùng lại giữa các file, mặc định 2 kết nối song song; phát nhạc luôn có kết nối riêng.
+- Người đã dùng FTP ở 3.4.x: các bài cũ thiếu dấu vết file sẽ được đọc lại thẻ khi bạn mở thư mục.
+- Không đổi âm thanh, UPnP, SMB, WebDAV, Google Drive.
+
+<!-- EN -->
+# GRAPE2Play 3.5.0 — Release notes
+
+**Much faster FTP/FTPS NAS scanning: adding a source only lists the folder tree; tags are read when you open a folder.** Same applicationId `com.grape.play` and signing key as 3.4.1.
+
+**Not tested on a real NAS (Synology…) or real devices (TV/phone); only unit tests (fake FTP server), simulation and build. FTPS has not been tested with any server. All speed figures come from a fake server, not a real NAS.**
+
+- **Adding an FTP/FTPS source:** lists names/sizes/modified times only (no tag reads, no SIZE commands) and saves immediately. On the fake server, 1000 files used to take ~20 s on the first scan; the listing step now takes ~0.04–1.3 s depending on folder count.
+- **Opening a folder:** saved data shows instantly; tags are read only for files directly in that folder (not subfolders), in batches; there is a "↻ Refresh" button and an "Updating…" label. Reopening an already-read folder sends no FTP commands. Only new/changed files (size or modified time) are re-read.
+- **Per-folder state** is stored separately (not scanned / listed / reading / complete / needs refresh / error); a NAS being offline or the connection dropping never wipes the saved library.
+- **Album/Artist/Genre/Search** are complete only for folders you have opened; the counter shows "N FTP tracks without tags yet — open a folder to update".
+- FTP connections are reused across files, 2 in parallel by default; playback always has its own connection.
+- If you used FTP in 3.4.x: older tracks lacking file fingerprints are re-read when you open their folder.
+- No change to audio, UPnP, SMB, WebDAV or Google Drive.
+
+---
+
 # GRAPE2Play 3.4.1 — Ghi chú phát hành
 
 **Sửa lỗi: ảnh bìa của các bài trong cùng thư mục/album bị hiện giống ảnh của bài đầu tiên.** Cùng applicationId `com.grape.play` và cùng khoá ký với 3.4.0.

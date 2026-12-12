@@ -286,7 +286,10 @@ object Remote {
         path.startsWith("/") -> LocalReader(path)
         path.startsWith("smb://") -> { val (id, rel) = split(path, "smb://"); SmbReader(SourceStore.get(id) ?: throw IOException("Nguồn đã bị xoá"), rel) }
         path.startsWith("dav://") -> { val (id, rel) = split(path, "dav://"); val s = SourceStore.get(id) ?: throw IOException("Nguồn đã bị xoá"); HttpReader(davUrl(s, rel), basic(s)) }
-        path.startsWith("ftp://") -> { val (id, rel) = FtpPaths.parse(path)!!; val s = SourceStore.get(id) ?: throw IOException("Nguồn đã bị xoá"); val c = FtpConfig.from(s); FtpReader(c, FtpPaths.join(c.root, rel)) }
+        path.startsWith("ftp://") -> { val (id, rel) = FtpPaths.parse(path)!!; val s = SourceStore.get(id) ?: throw IOException("Nguồn đã bị xoá"); val c = FtpConfig.from(s); val abs = FtpPaths.join(c.root, rel)
+            // Chỉ luồng đang đọc thẻ nhạc của lần quét (FtpScanSession.within) mới dùng nhóm kết nối; phát nhạc luôn có kết nối riêng
+            val sess = FtpScanSession.active()?.takeIf { it.cfg.host == c.host && it.cfg.port == c.port && it.cfg.root == c.root && it.cfg.user == c.user }
+            if (sess != null) FtpReader(c, abs, { sess.pool.lease() }, sizeHint = sess.sizeOf(abs), soft = true) else FtpReader(c, abs) }
         path.startsWith("gd://") || path.startsWith("od://") || path.startsWith("gl://") -> Cloud.reader(path)
         else -> HttpReader(path, null)
     }
@@ -347,9 +350,9 @@ object Remote {
      * Lỗi ở thư mục GỐC/kết nối/xác thực được ném ra (quét THẤT BẠI, giữ cache); lỗi ở thư mục con chỉ bị đếm qua [onFailed] (quét "chưa đầy đủ").
      * Rớt kết nối giữa chừng: thử kết nối lại đúng một lần cho thao tác liệt kê đó. Liên kết tượng trưng (symlink) bị bỏ qua trừ file nhạc (tránh vòng lặp).
      */
-    fun walkFtp(s: Source, cancelled: () -> Boolean, maxDepth: Int, onProgress: (Int, Int) -> Unit, onFailed: (Int) -> Unit, sink: (String, Long, Long) -> Unit) {
+    fun walkFtp(s: Source, cancelled: () -> Boolean, maxDepth: Int, onProgress: (Int, Int) -> Unit, onFailed: (Int) -> Unit, stats: FtpStats? = null, sink: (String, Long, Long) -> Unit) {
         val cfg = FtpConfig.from(s)
-        FtpConn(cfg).use { conn ->
+        FtpConn(cfg, stats).use { conn ->
             conn.connect()
             val r = DriveWalker.walk(
                 { dir ->
@@ -358,7 +361,7 @@ object Remote {
                         val abs = FtpPaths.join(cfg.root, dir)
                         val entries = try { conn.list(abs) } catch (e: IOException) {
                             if (e is FtpAuthException || cancelled()) throw e
-                            conn.connect(); conn.list(abs)
+                            conn.countReconnect(); conn.connect(); conn.list(abs)
                         }
                         entries.filter { !ScanFilter.excludedName(it.name) && (!it.symlink || (!it.dir && isAudioName(it.name))) }
                             .map { DriveWalker.Item(if (dir.isEmpty()) it.name else "$dir/${it.name}", it.name, it.dir, "", it.size, it.mtime) }

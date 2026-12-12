@@ -31,6 +31,8 @@ fun LibraryScreen(hasPerm: Boolean, askPerm: () -> Unit, onNav: (Screen) -> Unit
     val all = remember(rawTracks, hidden) { if (hidden.isEmpty()) rawTracks else rawTracks.filter { it.src !in hidden } }
     val scanning by Library.scanning.collectAsState()
     val status by Library.status.collectAsState()
+    val pendingMeta by Library.pendingMeta.collectAsState()
+    val incompleteNote = if (pendingMeta > 0) "$pendingMeta bài FTP chưa đọc thẻ nhạc — mở thư mục để cập nhật" else ""
     val sources by SourceStore.list.collectAsState()
     val queue by Playback.queue.collectAsState()
     val idx by Playback.index.collectAsState()
@@ -85,7 +87,7 @@ fun LibraryScreen(hasPerm: Boolean, askPerm: () -> Unit, onNav: (Screen) -> Unit
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                 Focusable({ showVis = true }, Modifier.focusProperties { down = tabNow }, shape = RoundedCornerShape(20.dp), requester = srcReq) { T("Nguồn: $srcLabel  ▾", 17, C.Gold, Modifier.padding(16.dp, 8.dp), bold = true) }
                 if (scanning) Focusable({ Library.cancelScan() }) { T("Dừng quét", 16, C.Gold, Modifier.padding(12.dp, 7.dp)) }
-                T(if (status.isNotEmpty()) "${all.size} bài · $status" else "${all.size} bài", 15, C.Muted, Modifier.weight(1f).widthIn(max = 760.dp), lines = 2)
+                T(listOf("${all.size} bài", status, incompleteNote).filter { it.isNotEmpty() }.joinToString(" · "), 15, C.Muted, Modifier.weight(1f).widthIn(max = 760.dp), lines = 2)
             }
             // ---- tab
             LazyRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {

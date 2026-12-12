@@ -37,6 +37,7 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import java.util.TreeMap
 
@@ -257,12 +258,20 @@ fun FolderBrowser(all: List<Track>, onNav: (Screen) -> Unit, onScope: ((List<Tra
     val direct = remember(node) { node.tracks.sortedWith(compareBy({ if (it.no > 0) it.no else Int.MAX_VALUE }, { it.path.lowercase() })) }
     val dirs = remember(node, crumbs, SourceOrder.order.value) { if (crumbs.isEmpty()) node.dirs.values.sortedBy { SourceOrder.rankOfName(it.name) } else node.dirs.values.toList() }
     val cur = Playback.queue.collectAsState().value.getOrNull(Playback.index.collectAsState().value)
+    // Thư mục FTP/FTPS: mở thư mục mới kích hoạt quét (liệt kê + đọc thẻ) CHỈ thư mục này, nền, theo lô; dữ liệu cache hiện sẵn (xem Library.scanFolder)
+    val appCtx = LocalContext.current
+    val ftpSrc = remember(node) { node.tracks.firstOrNull { it.path.startsWith("ftp://") }?.let { it.src to FolderIndex.parentOf(it.path.removePrefix("ftp://${it.src}/")) } }
+    LaunchedEffect(crumbs, ftpSrc) { ftpSrc?.let { Library.openFolderAsync(appCtx, it.first, it.second) } }
+    val folderBusy by Library.folderBusy.collectAsState()
+    val updating = ftpSrc != null && "${ftpSrc.first}|${ftpSrc.second}" in folderBusy
     // TV: hàng nút của Thư viện thao tác trên thư mục đang mở; nút Back của điều khiển đi lên một cấp (đã có BackHandler ở trên).
     if (onScope != null) LaunchedEffect(node) { onScope(node.all()) }
 
     Column(verticalArrangement = Arrangement.spacedBy(14.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
             T(if (crumbs.isEmpty()) "Tất cả ổ & nguồn" else crumbs.last(), if (compact) 16 else 20, C.Text, Modifier.weight(1f), lines = 1)
+            if (updating) T("Đang cập nhật…", if (compact) 13 else 15, C.Muted)
+            else if (ftpSrc != null) Focusable({ Library.openFolderAsync(appCtx, ftpSrc.first, ftpSrc.second, force = true) }) { T("↻ Làm mới", if (compact) 15 else 18, C.Gold, Modifier.padding(16.dp, 8.dp)) }
             if (compact && crumbs.isNotEmpty()) Focusable({ crumbs = crumbs.dropLast(1) }) { T("◂ Lên một cấp", if (compact) 15 else 18, C.Text, Modifier.padding(16.dp, 8.dp)) }
             if (onScope == null && node.count > 0 && crumbs.isNotEmpty()) {
                 Focusable({ Playback.play(node.all(), 0, false); onNav(Screen.NOW) }) { T("▶ Phát cả thư mục", if (compact) 15 else 18, C.Gold, Modifier.padding(16.dp, 8.dp)) }

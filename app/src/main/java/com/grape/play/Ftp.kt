@@ -58,12 +58,93 @@ object FtpPaths {
     }
 }
 
+/** Bộ đếm lệnh/kết nối của MỘT lần quét FTP (chỉ số đếm và thời gian — không chứa tài khoản, mật khẩu, đường dẫn hay nội dung file). */
+class FtpStats {
+    val connects = java.util.concurrent.atomic.AtomicInteger(); val reconnects = java.util.concurrent.atomic.AtomicInteger()
+    val mlsd = java.util.concurrent.atomic.AtomicInteger(); val list = java.util.concurrent.atomic.AtomicInteger()
+    val size = java.util.concurrent.atomic.AtomicInteger(); val mdtm = java.util.concurrent.atomic.AtomicInteger()   // MDTM: app không bao giờ gọi (mtime lấy từ MLSD/LIST)
+    val sizeHinted = java.util.concurrent.atomic.AtomicInteger()   // lần KHÔNG gọi SIZE vì đã biết kích thước từ discovery
+    val softReleases = java.util.concurrent.atomic.AtomicInteger(); val skipForward = java.util.concurrent.atomic.AtomicInteger()
+    val connectNs = java.util.concurrent.atomic.AtomicLong()      // tổng thời gian kết nối + xác thực
+    fun toLine() = "ftp[connects=${connects.get()} reconnects=${reconnects.get()} connectMs=${connectNs.get() / 1_000_000} mlsd=${mlsd.get()} list=${list.get()} size=${size.get()} mdtm=${mdtm.get()} sizeHinted=${sizeHinted.get()} softRelease=${softReleases.get()} skipForward=${skipForward.get()}]"
+}
+
+/**
+ * Quy tắc dùng lại thẻ nhạc đã cache cho FTP — chặt hơn [DriveRules.reuse] (nơi 0/0 = "chưa biết" thì dùng lại):
+ * chỉ dùng lại khi bản ghi cũ đọc ở phiên bản lược đồ hiện hành, CÓ kích thước đã biết và khớp, và mtime khớp.
+ * Server không báo mtime (cả hai bằng 0): dựa vào kích thước khớp (cách dự phòng, ghi rõ). Server không báo cả kích thước: luôn đọc lại (không có cơ sở xác minh).
+ * Bản ghi cũ chưa có size/mtime (cache cũ) → đọc lại một lần rồi lưu dấu vết.
+ */
+object FtpCachePolicy {
+    /** Việc cần làm với một file FTP sau khi liệt kê (Tree Scan), KHÔNG đọc nội dung file. */
+    enum class Plan {
+        /** Đã có thẻ đầy đủ, size+mtime khớp: dùng nguyên. */ REUSE,
+        /** File chưa từng có trong cache: tạo bản ghi giữ chỗ (ver=0), thẻ nhạc đọc khi người dùng mở thư mục. */ NEW,
+        /** Đã là bản giữ chỗ (ver<META_VER) và file không đổi: giữ nguyên, không đọc. */ PENDING,
+        /** Có trong cache nhưng file đổi, hoặc không đủ cơ sở tin cậy (thiếu size/mtime): giữ thẻ cũ, đánh dấu ver=0, đọc lại sau. */ STALE
+    }
+    fun plan(o: Track?, size: Long, mtime: Long, metaVer: Int): Plan = when {
+        o == null -> Plan.NEW
+        reuse(o, size, mtime, metaVer) -> Plan.REUSE
+        o.ver < metaVer && o.size > 0 && size > 0 && o.size == size && o.mtime == mtime -> Plan.PENDING
+        else -> Plan.STALE
+    }
+    fun reuse(o: Track?, size: Long, mtime: Long, metaVer: Int): Boolean =
+        o != null && o.ver >= metaVer && o.size > 0 && size > 0 && o.size == size && o.mtime == mtime
+}
+
+/**
+ * Phiên đọc thẻ nhạc của MỘT lần quét: một nhóm kết nối FTP dùng lại giữa các file (mỗi kết nối chỉ một lệnh tại một thời điểm, không chia sẻ giữa luồng),
+ * kích thước đã biết từ discovery (khỏi gọi SIZE) và bộ đếm. Chỉ luồng đang đọc thẻ trong [within] mới dùng nhóm này — việc phát nhạc luôn có kết nối riêng.
+ */
+class FtpScanSession(val cfg: FtpConfig, workers: Int, val stats: FtpStats = FtpStats()) : Closeable {
+    val pool = FtpPool(cfg, workers.coerceIn(1, 4), stats)
+    private val sizes = java.util.concurrent.ConcurrentHashMap<String, Long>()
+    fun hint(absPath: String, size: Long) { if (size > 0) sizes[absPath] = size }
+    fun sizeOf(absPath: String): Long = sizes[absPath] ?: -1L
+    fun <T> within(block: () -> T): T { val prev = current.get(); current.set(this); try { return block() } finally { current.set(prev) } }
+    override fun close() { pool.close(); sizes.clear() }
+    companion object { private val current = ThreadLocal<FtpScanSession?>(); fun active(): FtpScanSession? = current.get() }
+}
+
+/** Nhóm kết nối tạo lười, tối đa [limit]. Server từ chối kết nối thêm (đầy) → hạ giới hạn xuống số kết nối đang có, không làm hỏng lần quét. */
+class FtpPool(val cfg: FtpConfig, limit: Int, val stats: FtpStats?) : Closeable {
+    @Volatile var limit = limit; private set
+    @Volatile var softDisabled = false          // một lần "đóng luồng mềm" thất bại → các lần sau dùng cách bỏ kết nối
+    private val idle = java.util.concurrent.LinkedBlockingDeque<FtpConn>()
+    private val all = java.util.concurrent.CopyOnWriteArrayList<FtpConn>()
+    private var created = 0
+    @Volatile private var closed = false
+    val leasedNow = java.util.concurrent.atomic.AtomicInteger(); val peakLeased = java.util.concurrent.atomic.AtomicInteger()
+
+    fun lease(): FtpConn {
+        while (true) {
+            if (closed) throw IOException("FTP: nhóm kết nối đã đóng")
+            idle.pollFirst()?.let { return taken(it) }
+            var fresh: FtpConn? = null
+            synchronized(this) { if (created < limit) { created++; fresh = FtpConn(cfg, stats).also { it.owner = this; all += it } } }
+            val c = fresh
+            if (c != null) {
+                try { c.connect(); return taken(c) } catch (e: IOException) {
+                    synchronized(this) { created--; all.remove(c); if (created >= 1) { limit = created; runCatching { AppLog.i("FTP", "server không nhận thêm kết nối — giới hạn còn $created") } } }
+                    c.hardClose()
+                    if (created < 1) throw e
+                }
+            } else idle.pollFirst(200, java.util.concurrent.TimeUnit.MILLISECONDS)?.let { return taken(it) }
+        }
+    }
+    private fun taken(c: FtpConn): FtpConn { peakLeased.updateAndGet { maxOf(it, leasedNow.incrementAndGet()) }; return c }
+    fun release(c: FtpConn) { leasedNow.decrementAndGet(); if (closed) c.hardClose() else idle.addFirst(c) }
+    override fun close() { closed = true; all.forEach { it.hardClose() }; idle.clear() }
+}
+
 /**
  * Một phiên FTP (một kết nối điều khiển). KHÔNG an toàn cho nhiều luồng: mỗi reader/lần quét tự có phiên riêng.
  * FTPS: explicit (AUTH TLS) + PBSZ 0 + PROT P (kênh dữ liệu mã hoá); xác minh chứng chỉ theo kho tin cậy của hệ thống và tên máy; lỗi TLS → báo lỗi, KHÔNG tự hạ xuống FTP thường.
  */
-class FtpConn(val cfg: FtpConfig) : Closeable {
+class FtpConn(val cfg: FtpConfig, private val stats: FtpStats? = null) : Closeable {
     private var client: FTPClient? = null
+    internal var owner: FtpPool? = null       // thuộc nhóm kết nối của lần quét: close() trả về nhóm thay vì ngắt
     private var pending = false          // đang có lệnh truyền dữ liệu chưa hoàn tất (stream đang mở)
     @Volatile private var closed = false
     var restUnsupported = false; private set
@@ -71,6 +152,10 @@ class FtpConn(val cfg: FtpConfig) : Closeable {
     val isOpen get() = client?.isConnected == true && !closed
 
     fun connect() {
+        val t0 = System.nanoTime(); stats?.connects?.incrementAndGet()
+        try { connect0() } finally { stats?.connectNs?.addAndGet(System.nanoTime() - t0) }
+    }
+    private fun connect0() {
         close0()
         closed = false
         val c: FTPClient = if (cfg.ftps) FTPSClient("TLS", false).also {
@@ -103,6 +188,7 @@ class FtpConn(val cfg: FtpConfig) : Closeable {
     /** Kích thước file: SIZE, nếu server không hỗ trợ thì tra trong thư mục cha. -1 nếu không biết. */
     fun size(path: String): Long {
         val c = cl()
+        stats?.size?.incrementAndGet()
         val sz = c.getSize(path)
         if (sz != null && FTPReply.isPositiveCompletion(c.replyCode)) sz.trim().toLongOrNull()?.let { return it }
         val dir = path.substringBeforeLast('/', "/").ifEmpty { "/" }; val name = path.substringAfterLast('/')
@@ -114,10 +200,12 @@ class FtpConn(val cfg: FtpConfig) : Closeable {
         val c = cl()
         var arr: Array<FTPFile>? = null
         if (c.hasFeature("MLST")) {
+            stats?.mlsd?.incrementAndGet()
             val a = c.mlistDir(dir)
             if (FTPReply.isPositiveCompletion(c.replyCode)) arr = a
         }
         if (arr == null) {
+            stats?.list?.incrementAndGet()
             arr = try { c.listFiles(dir) } catch (e: IOException) {
                 // Server không trả lời SYST nên không đoán được định dạng LIST: coi là kiểu Unix (phổ biến nhất ở NAS) và thử lại một lần
                 if (e.message?.contains("system type", true) != true) throw e
@@ -159,11 +247,33 @@ class FtpConn(val cfg: FtpConfig) : Closeable {
     /** Luồng đã đọc hết: nhận phản hồi 226 để phiên dùng tiếp được. */
     fun finish(): Boolean { val c = client ?: return false; pending = false; return runCatching { c.completePendingCommand() }.getOrDefault(false) }
 
+    /**
+     * Đóng luồng dữ liệu giữa chừng NHƯNG giữ kết nối điều khiển (chỉ dùng cho kết nối của nhóm quét): đóng kênh dữ liệu rồi đọc đúng MỘT phản hồi (226/426…).
+     * Không nhận được phản hồi đúng hạn → bỏ kết nối và tắt cách này cho cả lần quét (một số NAS phản hồi sai). Trả về true nếu kết nối dùng tiếp được.
+     */
+    fun softRelease(): Boolean {
+        val c = client ?: return false
+        if (!pending) return c.isConnected
+        pending = false
+        if (owner?.softDisabled == true) { close0(); return false }
+        return try {
+            val old = c.soTimeout; c.soTimeout = minOf(cfg.controlTimeoutMs, 5000)
+            c.completePendingCommand()
+            c.soTimeout = old
+            stats?.softReleases?.incrementAndGet(); true
+        } catch (e: IOException) { owner?.softDisabled = true; close0(); false }
+    }
+    internal fun countSkip() { stats?.skipForward?.incrementAndGet() }
+    internal fun countHint() { stats?.sizeHinted?.incrementAndGet() }
+    internal fun countReconnect() { stats?.reconnects?.incrementAndGet() }
+
     /** Đóng luồng giữa chừng: bỏ cả kết nối (đáng tin hơn ABOR, nhiều NAS phản hồi sai); lần đọc sau tự dựng lại. */
     fun abandon() { close0() }
 
     private fun close0() { pending = false; val c = client; client = null; if (c != null) { runCatching { if (c.isConnected) c.disconnect() } } }
-    override fun close() { closed = true; close0() }
+    /** Kết nối của nhóm quét: trả về nhóm (dùng lại cho file kế tiếp). Ngoài nhóm: ngắt hẳn. */
+    override fun close() { val o = owner; if (o != null && !closed) o.release(this) else hardClose() }
+    internal fun hardClose() { closed = true; close0() }
 }
 
 /**
@@ -173,15 +283,22 @@ class FtpConn(val cfg: FtpConfig) : Closeable {
 class FtpReader(
     private val cfg: FtpConfig, private val path: String,
     private val factory: (FtpConfig) -> FtpConn = { FtpConn(it) }, private val log: (String) -> Unit = { AppLog.w("FTP", it) },
+    /** Kích thước đã biết từ discovery (>0): khỏi gọi SIZE. */
+    sizeHint: Long = -1L,
+    /** Chế độ đọc thẻ trong lần quét: đóng luồng mềm (giữ kết nối) và đọc tiếp qua khoảng tua tới ngắn thay vì mở lại. Phát nhạc luôn để false. */
+    private val soft: Boolean = false,
 ) : RemoteReader {
     private var conn: FtpConn = factory(cfg)
     private var ins: InputStream? = null
     private var spos = -1L
-    override val size: Long = try { conn.connect(); conn.size(path) } catch (e: Exception) { conn.close(); throw e }
+    override val size: Long = try {
+        if (!conn.isOpen) conn.connect()
+        if (sizeHint > 0) { conn.countHint(); sizeHint } else conn.size(path)
+    } catch (e: Exception) { conn.close(); throw e }
 
     private fun closeStream(clean: Boolean = false) {
         val s = ins; ins = null; spos = -1
-        if (s != null) { runCatching { s.close() }; if (clean) conn.finish() else conn.abandon() }
+        if (s != null) { runCatching { s.close() }; if (clean) conn.finish() else if (soft) conn.softRelease() else conn.abandon() }
     }
 
     override fun read(pos: Long, buf: ByteArray, off: Int, len: Int): Int {
@@ -190,6 +307,12 @@ class FtpReader(
         var attempt = 0
         while (true) {
             try {
+                // Đọc thẻ: nhảy tới một đoạn ngắn phía trước thì đọc bỏ (rẻ hơn mở lại luồng bằng REST); lùi hoặc nhảy xa vẫn mở lại như cũ
+                if (soft && ins != null && pos > spos && pos - spos <= SKIP_MAX) {
+                    val st = ins!!; val tmp = ByteArray(8192); var left = pos - spos
+                    while (left > 0) { val k = st.read(tmp, 0, minOf(tmp.size.toLong(), left).toInt()); if (k < 0) break; left -= k; spos += k }
+                    if (left == 0L) conn.countSkip()
+                }
                 if (ins == null || spos != pos) {
                     closeStream()
                     if (!conn.isOpen) conn.connect()
@@ -208,10 +331,11 @@ class FtpReader(
                 if (e is FtpAuthException || attempt >= 1) throw e
                 attempt++
                 log("đọc lỗi @$pos (${e.javaClass.simpleName}: ${e.message?.take(100)}) — kết nối lại và đọc lại: ${path.takeLast(60)}")
-                runCatching { conn.connect() }
+                conn.countReconnect(); runCatching { conn.connect() }
             }
         }
     }
 
     override fun close() { closeStream(); conn.close() }
+    private companion object { const val SKIP_MAX = 256 * 1024L }
 }

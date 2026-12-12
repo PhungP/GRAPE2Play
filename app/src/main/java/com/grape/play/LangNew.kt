@@ -23,6 +23,7 @@ internal object LangNew {
         "Client ID phải có dạng …apps.googleusercontent.com." to "Client ID must look like …apps.googleusercontent.com.",
         "Đã lưu. Bấm đăng nhập để dùng client này." to "Saved. Start sign-in to use this client.",
         "Không lưu được (không mã hoá được Client Secret trên máy này)." to "Could not save (Client Secret could not be encrypted on this device).",
+        "Đang cập nhật…" to "Updating…", "↻ Làm mới" to "↻ Refresh", "Không liệt kê được thư mục — giữ nguyên dữ liệu đã có" to "Could not list the folder — existing data kept",
         "DS phát" to "Playlists", "Lịch sử" to "History", "Mới thêm" to "Recently added", "Nghe nhiều" to "Most played",
         "Kết quả" to "Results", "Đã chọn" to "Selected", "Đang tính…" to "Calculating…",
         "DANH SÁCH PHÁT" to "PLAYLISTS", "DANH SÁCH THÔNG MINH · tự động, không chỉnh sửa" to "SMART LISTS · automatic, not editable",
