@@ -38,6 +38,8 @@ object Overlay {
     var aiStart = "menu"
     /** Hộp thoại "Ảnh bìa & lời bài hát" (không AI). */
     val media = mutableStateOf(false)
+    /** Hộp thoại "Thông tin & lời bài hát" của bài đang phát (không AI). */
+    val info = mutableStateOf(false)
     var mediaStart = "menu"
 }
 

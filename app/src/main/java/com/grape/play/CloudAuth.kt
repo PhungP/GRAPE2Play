@@ -123,20 +123,20 @@ private class GoogleSession(private val port: Int, private val server: PairServe
                     val j = Cloud.postForm(Cloud.GOOGLE_TOKEN, "code" to c, "client_id" to clientId, "client_secret" to clientSecret,
                         "redirect_uri" to redirect, "grant_type" to "authorization_code", "code_verifier" to verifier)
                     val rt = j.optString("refresh_token")
-                    if (rt.isEmpty()) 200 to page(authUrl, "Google không trả về refresh token. Vào myaccount.google.com/permissions gỡ quyền của ứng dụng rồi thử lại.")
+                    if (rt.isEmpty()) 200 to page(authUrl, Lang.tr("Google không trả về refresh token. Vào myaccount.google.com/permissions gỡ quyền của ứng dụng rồi thử lại."))
                     else { done.complete(Tokens(j.getString("access_token"), rt, j.optLong("expires_in", 3600))); 200 to doneHtml() }
-                } catch (e: Exception) { 200 to page(authUrl, "Đổi mã thất bại: ${e.message}. Mã chỉ dùng được một lần — bấm “Đăng nhập Google” làm lại.") }
+                } catch (e: Exception) { 200 to page(authUrl, Lang.tr("Đổi mã thất bại: ${e.message}. Mã chỉ dùng được một lần — bấm “Đăng nhập Google” làm lại.")) }
                 val srv = PairServer(p) { method, path, body ->
                     if (method == "POST" && path.startsWith("/code")) {
                         val raw = URLDecoder.decode(body.substringAfter("u=", "").substringBefore('&'), "UTF-8").trim()
                         val c = Regex("[?&]code=([^&\\s]+)").find(raw)?.groupValues?.get(1)?.let { URLDecoder.decode(it, "UTF-8") } ?: raw
-                        if (c.length < 10) 200 to page(authUrl, "Chưa thấy mã trong nội dung đã dán. Hãy sao chép toàn bộ địa chỉ trên thanh địa chỉ.")
+                        if (c.length < 10) 200 to page(authUrl, Lang.tr("Chưa thấy mã trong nội dung đã dán. Hãy sao chép toàn bộ địa chỉ trên thanh địa chỉ."))
                         else exchange(c)
                     } else if (method == "GET" && Regex("[?&]code=").containsMatchIn(path)) {
                         // Đăng nhập NGAY TRÊN máy này: Google chuyển trình duyệt về 127.0.0.1:cổng/?code=… — chính là máy chủ nhỏ của app → tự nhận mã, không cần dán.
                         exchange(URLDecoder.decode(Regex("[?&]code=([^&\\s]+)").find(path)!!.groupValues[1], "UTF-8"))
                     } else if (method == "GET" && Regex("[?&]error=").containsMatchIn(path)) {
-                        200 to page(authUrl, "Bạn đã từ chối hoặc Google báo lỗi. Hãy quay lại app và bấm “Đăng nhập” để thử lại.")
+                        200 to page(authUrl, Lang.tr("Bạn đã từ chối hoặc Google báo lỗi. Hãy quay lại app và bấm “Đăng nhập” để thử lại."))
                     } else 200 to page(authUrl, null)
                 }
                 directUrl = authUrl

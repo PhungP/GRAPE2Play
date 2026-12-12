@@ -1,4 +1,15 @@
-# TEST REPORT — 3.3.0
+# TEST REPORT — 3.3.1
+
+## 3.3.1 — kết quả (2026-12-12)
+| Loại | Kết quả |
+|---|---|
+| Unit test lõi (`./run_core_tests.sh`) | `passed=10423 failed=0` [UNIT] (thêm RN1..7: ghi chú phát hành song ngữ) |
+| Unit test Gradle | `:app:testDebugUnitTest` đạt, gồm `LangFixTest` (chuỗi giao diện/nhật ký không còn tiếng Việt khi English) [UNIT] |
+| Build | `:app:assembleDebug` thành công; assembleRelease: xem bước phát hành |
+| **Chưa kiểm tra** | Toàn bộ giao diện mới trên TV/điện thoại/tablet (QR nhập link, cửa sổ lời hai cột, nút Thông tin & lời, CoverCache, tìm hàng loạt); kết quả thật của các nguồn ảnh; rà soát dịch chỉ theo danh sách chuỗi đã biết, chưa duyệt từng màn hình |
+
+---
+
 
 ## 3.3.0 — kết quả (2026-12-12)
 | Loại | Kết quả |

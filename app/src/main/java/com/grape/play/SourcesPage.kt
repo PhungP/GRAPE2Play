@@ -177,6 +177,7 @@ fun SourcesPage(onNav: (Screen) -> Unit) {
                 val ids = DriveLink.folderIds(url)
                 T("Dán link thư mục Google Drive đã được chia sẻ công khai (“Bất kỳ ai có đường liên kết”). Có thể dán nhiều link, cách nhau bằng dấu cách hoặc xuống dòng. Không cần đăng nhập.", 16, C.Muted, lines = 5)
                 Field("Link thư mục Drive", url, { url = it; msg = "" })
+                PhoneTextInput("Dán link thư mục Google Drive", "Dán link thư mục Drive đã chia sẻ công khai (có thể nhiều link, cách nhau bằng dấu cách hoặc xuống dòng).") { t -> url = (url.trim() + "\n" + t).trim(); msg = "" }
                 Field("Tên hiển thị (tuỳ chọn)", name, { name = it })
                 T(if (ids.isEmpty()) "Chưa nhận được link thư mục nào." else "Nhận được ${ids.size} thư mục.", 14, C.Muted)
                 T("Lưu ý: app đọc danh sách file qua trang xem công khai của Google và tải file qua đường tải công khai; Google có thể giới hạn số lượt tải của file công khai. Thư mục chỉ-xem do người khác chia sẻ có thể bị chủ sở hữu thu hồi bất cứ lúc nào.", 13, C.Muted, lines = 5)

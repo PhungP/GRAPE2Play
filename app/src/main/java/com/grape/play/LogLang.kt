@@ -122,7 +122,9 @@ internal object LogLang {
         cache[s]?.let { return it }
         var r = s
         for ((rx, rep) in RX) r = rx.replace(r, rep)
+        for ((rx, rep) in LogLangMore.RX) r = rx.replace(r, rep)
         for ((vi, en) in FRAGS) if (r.contains(vi)) r = r.replace(vi, en)
+        for ((vi, en) in LogLangMore.FRAGS) if (r.contains(vi)) r = r.replace(vi, en)
         if (cache.size > 3000) cache.clear()
         cache[s] = r
         return r

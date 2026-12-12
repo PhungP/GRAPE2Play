@@ -1,3 +1,30 @@
+# GRAPE2Play 3.3.1 — Ghi chú phát hành
+
+**Giao diện English đầy đủ hơn, nhập link Drive bằng QR trên TV, xem thông tin file + lời bài hát ở màn Đang phát, và lưu kết quả tìm ảnh bìa.** Cùng applicationId `com.grape.play` và cùng khoá ký với 3.3.0.
+
+**Chưa được thử trên thiết bị thật (TV/điện thoại); chỉ có unit test và biên dịch.**
+
+- **English không còn lẫn tiếng Việt** ở menu hàng đợi/playlist, điều khiển TV từ điện thoại, đăng nhập đám mây, trạng thái quét, nhật ký lỗi và thông báo lỗi. Cửa sổ cập nhật hiện ghi chú đúng ngôn ngữ.
+- **TV: nhập link Google Drive công khai bằng điện thoại** — quét mã QR, dán link, gửi.
+- **Lời bài hát hiện trong cửa sổ rộng** hai cột trên TV.
+- **Nút "Thông tin & lời"** ở màn Đang phát: thông tin file nhạc và lời bài hát, không dùng AI.
+- **Ảnh bìa:** kết quả tìm được lưu để chọn lại sau mà không phải tìm lại; nhớ danh sách album thiếu ảnh; mục "Đã tìm, chưa cập nhật ảnh bìa"; nút tìm trước hàng loạt.
+
+<!-- EN -->
+# GRAPE2Play 3.3.1 — Release notes
+
+**More complete English UI, QR entry of Drive links on TV, file info + lyrics on Now Playing, and saved cover-search results.** Same applicationId `com.grape.play` and signing key as 3.3.0.
+
+**Not tested on real devices (TV/phone); unit tests and build only.**
+
+- **No more Vietnamese in the English UI** in queue/playlist menus, phone-to-TV remote, cloud sign-in, scan status, error logs and error messages. The update dialog shows notes in your language.
+- **TV: enter a public Google Drive link with your phone** — scan the QR code, paste the link, send.
+- **Lyrics open in a wide two-column window** on TV.
+- **"Info & lyrics" button** on Now Playing: file information and lyrics, no AI.
+- **Cover art:** search results are saved so you can pick later without searching again; the list of albums without a cover is remembered; new "Searched, cover not applied" page; bulk pre-search button.
+
+---
+
 # GRAPE2Play 3.3.0 — Ghi chú phát hành
 
 **Ảnh bìa và lời bài hát không cần AI, và nguồn nhạc mới: link Google Drive công khai.** Cùng applicationId `com.grape.play` và cùng khoá ký với 3.2.2.

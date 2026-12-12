@@ -184,6 +184,7 @@ class MainActivity : ComponentActivity() {
                         DeviceConfirmDialog()
                         TrackMenuHost()
                         androidx.compose.runtime.LaunchedEffect(permDone) { if (permDone) DeviceProfiles.check(applicationContext) }
+                        if (Overlay.info.value) TrackInfoDialog(onClose = { Overlay.info.value = false })
                         if (Overlay.media.value) MediaToolsDialog(onClose = { Overlay.media.value = false })
                         if (Overlay.ai.value) AiHubDialog(onClose = { Overlay.ai.value = false }, onPlayed = { screen = Screen.NOW })
                         if (Overlay.exit.value) ExitDialog(onStay = { Overlay.exit.value = false }, onExit = { Overlay.exit.value = false; exitApp() })

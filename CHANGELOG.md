@@ -187,3 +187,6 @@ Bỏ timeout đọc socket 30 giây; reader chỉ bỏ kết nối hiện hành;
 
 ## 3.3.0 — Ảnh bìa & lời bài hát ngoài AI, link Drive công khai (versionCode 126)
 Ảnh bìa: tách khỏi AI, tìm Deezer/iTunes/MusicBrainz theo tên bài/nghệ sĩ/album/tên file (có dấu + không dấu), hiện nguồn + kích cỡ, lọc album chưa có bìa. Lời bài hát: tìm theo tiêu đề (LRCLIB), xem trước rồi xác nhận. Nguồn mới "Link Google Drive công khai".
+
+## 3.3.1 — Giao diện English đầy đủ, QR nhập link Drive, thông tin & lời ở Đang phát, lưu kết quả tìm ảnh bìa (versionCode 127)
+Dịch bổ sung giao diện/nhật ký/lỗi sang English (LangFix, LogLangMore); ghi chú phát hành song ngữ trong cửa sổ cập nhật. TV: QR để nhập link Drive công khai bằng điện thoại; cửa sổ lời bài hát rộng hai cột; nút "Thông tin & lời" (không AI) ở màn Đang phát. Ảnh bìa: lưu kết quả tìm (CoverCache), nhớ danh sách album thiếu bìa, mục "Đã tìm, chưa cập nhật", nút tìm trước hàng loạt. Không đổi audio engine.

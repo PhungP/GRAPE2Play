@@ -151,6 +151,7 @@ internal fun AluPhoneNow(onOut: () -> Unit, onQueue: () -> Unit) {
                 AluButton(40.dp, fav, if (fav) Icons.Filled.Favorite else Icons.Filled.FavoriteBorder, "Yêu thích") { Favorites.toggle(t) }
                 AluButton(40.dp, remote != null, Icons.Filled.Speaker, "Đầu ra") { onOut() }
                 AluButton(40.dp, false, Icons.Filled.GraphicEq, "Phổ tần") { Overlay.spectrum.value = true }
+                AluButton(40.dp, false, Icons.Filled.Info, "Thông tin") { Overlay.info.value = true }
                 AluButton(40.dp, false, Icons.Filled.QueueMusic, "Danh sách") { onQueue() }
             }
         }

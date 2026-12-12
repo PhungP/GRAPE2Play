@@ -39,23 +39,30 @@ object Lang {
 
     fun tr(s: String): String {
         if (!en.value || s.isEmpty()) return s
+        val r = tr0(s)
+        // phần còn lại của chuỗi ghép động (tên thiết bị, mã lỗi, nội dung exception…) vẫn dịch theo cụm; chuỗi ngắn (tên bài…) bỏ qua
+        return if (r.length >= 20 && LogLang.hasVi(r)) LogLang.localize(r) else r
+    }
+
+    private fun tr0(s: String): String {
         val whole = tr1(s)
         if (whole != s) return whole
         val m = marker.find(s)
         if (m != null) return m.value + tr1(s.substring(m.value.length))
         val l = lead.find(s)
         if (l != null) { val rest = tr1(s.substring(l.value.length)); if (rest != s.substring(l.value.length)) return l.value + rest }
-        // thông báo lỗi ghép động (tên thiết bị, mã lỗi, nội dung exception…): dịch theo cụm; chuỗi ngắn (tên bài…) bỏ qua
-        return if (s.length >= 20) LogLang.localize(s) else s
+        return s
     }
 
     private fun tr1(s: String): String {
         MAP[s]?.let { return it }
         LangExtra.MAP[s]?.let { return it }
         LangNew.MAP[s]?.let { return it }
+        LangFix.MAP[s]?.let { return it }
         for ((rx, rep) in RULES) { val m = rx.matchEntire(s) ?: continue; return fill(rep, m) }
         for ((rx, rep) in LangExtra.RULES) { val m = rx.matchEntire(s) ?: continue; return fill(rep, m) }
         for ((rx, rep) in LangNew.RULES) { val m = rx.matchEntire(s) ?: continue; return fill(rep, m) }
+        for ((rx, rep) in LangFix.RULES) { val m = rx.matchEntire(s) ?: continue; return fill(rep, m) }
         // câu ghép "A · B": dịch từng phần
         if (s.contains(" · ")) { val parts = s.split(" · "); val t = parts.map { tr1(it) }; if (t != parts) return t.joinToString(" · ") }
         return s

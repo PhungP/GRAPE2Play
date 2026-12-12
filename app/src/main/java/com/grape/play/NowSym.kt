@@ -13,6 +13,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Favorite
 import androidx.compose.material.icons.filled.FavoriteBorder
 import androidx.compose.material.icons.filled.GraphicEq
+import androidx.compose.material.icons.filled.Info
 import androidx.compose.material.icons.filled.Pause
 import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.QueueMusic
@@ -213,6 +214,7 @@ private fun SymBody(style: Int, tv: Boolean, onOut: () -> Unit, onQueue: () -> U
             fun Actions() = Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceEvenly) {
                 Act(Icons.Filled.Speaker, "Đầu ra") { onOut() }
                 Act(Icons.Filled.GraphicEq, "Phổ tần") { Overlay.spectrum.value = true }
+                Act(Icons.Filled.Info, "Thông tin") { Overlay.info.value = true }
                 Act(Icons.Filled.QueueMusic, "Danh sách") { onQueue() }
             }
 

@@ -25,6 +25,7 @@ import androidx.compose.material.icons.filled.Favorite
 import androidx.compose.material.icons.filled.Visibility
 import androidx.compose.material.icons.filled.FavoriteBorder
 import androidx.compose.material.icons.filled.GraphicEq
+import androidx.compose.material.icons.filled.Info
 import androidx.compose.material.icons.filled.LibraryMusic
 import androidx.compose.material.icons.filled.Pause
 import androidx.compose.material.icons.filled.PlayArrow
@@ -399,6 +400,7 @@ private fun NowControls(t: Track, onOut: () -> Unit, onQueue: () -> Unit) {
             ActionBtn(if (fav) Icons.Filled.Favorite else Icons.Filled.FavoriteBorder, "Yêu thích", if (fav) C.Gold else C.Muted) { Favorites.toggle(t) }
             ActionBtn(Icons.Filled.Speaker, "Đầu ra", C.Muted) { onOut() }
             ActionBtn(Icons.Filled.GraphicEq, "Phổ tần", C.Muted) { Overlay.spectrum.value = true }
+            ActionBtn(Icons.Filled.Info, "Thông tin", C.Muted) { Overlay.info.value = true }
             ActionBtn(Icons.Filled.QueueMusic, "Danh sách", C.Muted) { onQueue() }
         }
         if (err != null) T(err ?: "", 14, Color(0xFFE5575A), lines = 4)

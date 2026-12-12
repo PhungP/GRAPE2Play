@@ -32,9 +32,11 @@ object CoverSearch {
     class Cand(
         val source: String, val label: String, val url: String, val gotAlbum: String, val gotArtist: String,
         val w: Int, val h: Int, val bytes: ByteArray, val score: Int, val placeholder: Boolean,
+        /** Ứng viên đã lưu từ lần tìm trước: [bytes] chỉ là ảnh thu nhỏ để xem trước; [kbOverride] là dung lượng ảnh gốc. */
+        val kbOverride: Int = -1, val cached: Boolean = false,
     ) {
         val square: Boolean get() = w > 0 && h > 0 && abs(w - h) <= maxOf(2, min(w, h) / 50)
-        val kb: Int get() = (bytes.size + 512) / 1024
+        val kb: Int get() = if (kbOverride >= 0) kbOverride else (bytes.size + 512) / 1024
         val title: String get() = listOf(gotArtist, gotAlbum).filter { it.isNotBlank() }.joinToString(" — ")
     }
 
@@ -50,6 +52,7 @@ object CoverSearch {
         val b = r.body
         if (!r.isSuccessful || b == null || b.contentLength() > MAX_BYTES) null else b.bytes().takeIf { it.size in 1..MAX_BYTES }
     }
+    internal fun fetchFull(url: String): ByteArray? = runCatching { fetch(url) }.getOrNull()
     private fun json(url: String): JSONObject? = runCatching { fetch(url)?.let { JSONObject(String(it, Charsets.UTF_8)) } }.getOrNull()
 
     private fun deezer(q: String): List<Hit> {

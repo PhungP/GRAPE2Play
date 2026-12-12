@@ -153,7 +153,7 @@ object UsageStats {
     }
 }
 
-fun fmtHm(ms: Long): String { val m = ms / 60000; return if (m >= 60) "${m / 60} giờ ${m % 60} phút" else "$m phút" }
+fun fmtHm(ms: Long): String { val m = ms / 60000; return if (Lang.en.value) (if (m >= 60) "${m / 60} h ${m % 60} min" else "$m min") else if (m >= 60) "${m / 60} giờ ${m % 60} phút" else "$m phút" }
 
 /** Màn "Thói quen": thời gian nghe hôm nay và 7 ngày, nhạc hay phát / ít phát / chưa nghe bao giờ (kèm thư mục chưa nghe để mở). */
 @Composable
@@ -199,7 +199,7 @@ fun HabitView(all: List<Track>, onNav: (Screen) -> Unit) {
                         }
                     }
                 }
-                T("7 ngày gần nhất: " + fmtHm(days.sumOf { it.second }) + " · " + days.joinToString("  ") { fmtHm(it.second).replace(" giờ ", "g").replace(" phút", "p") }, 13, C.Muted, lines = 2)
+                T("7 ngày gần nhất: " + fmtHm(days.sumOf { it.second }) + " · " + days.joinToString("  ") { fmtHm(it.second).replace(" giờ ", "g").replace(" phút", "p").replace(" h ", "h").replace(" min", "m") }, 13, C.Muted, lines = 2)
             }
         }
         item {

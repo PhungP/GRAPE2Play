@@ -104,7 +104,10 @@ private fun NowPlayingBody(onNav: (Screen) -> Unit, onAdd: () -> Unit, onOut: ()
           Column(Modifier.fillMaxSize().padding(horizontal = if (alu) 0.dp else 40.dp, vertical = if (alu) 0.dp else 20.dp)) {
             if (!alu) Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
                 T("ĐANG PHÁT", 14, sk.inkMuted, spaced = true)
+                Row(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {
+                Focusable({ Overlay.info.value = true }, shape = RoundedCornerShape(6.dp), ring = C.Gold, selColor = C.Sel) { T("ⓘ Thông tin & lời", 16, sk.inkAcc, Modifier.padding(14.dp, 6.dp), bold = true) }
                 Focusable(onOut, shape = RoundedCornerShape(6.dp), ring = if (alu) AluAmberInk else C.Gold, selColor = if (alu) AluAmberInk.copy(alpha = 0.25f) else C.Sel) { T("Đầu ra · $outName  ▾", 16, sk.inkAcc, Modifier.padding(14.dp, 6.dp), bold = true) }
+                }
             }
             if (!alu) Spacer(Modifier.height(8.dp))
             // Ảnh bìa và hộp thông số chia đôi bằng nhau, đường giữa trùng với đường giữa của hàng hộp bên dưới và với nút Phát/Dừng

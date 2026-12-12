@@ -80,21 +80,21 @@ class AiPhoneLink(
         if (method == "POST" && route == "/key") {
             val f = form(body)
             val k = if (prov?.twoPart == true) f["a"].orEmpty().trim() + ":" + f["k"].orEmpty().trim() else f["k"].orEmpty().trim()
-            if (k.length < minKeyLen) return 200 to page("", "<p style='color:#b00020'><b>Khóa quá ngắn — hãy dán đúng toàn bộ khóa.</b></p><p><a href='/$tq'>← Quay lại</a></p>")
-            onKey?.invoke(k); return 200 to page("Đã gửi khóa tới TV ✓ (xem kết quả kiểm tra trên TV)", "<p><a href='/$tq'>← Quay lại</a></p>")
+            if (k.length < minKeyLen) return 200 to page("", "<p style='color:#b00020'><b>${Lang.tr("Khóa quá ngắn — hãy dán đúng toàn bộ khóa.")}</b></p><p><a href='/$tq'>${Lang.tr("← Quay lại")}</a></p>")
+            onKey?.invoke(k); return 200 to page(Lang.tr("Đã gửi khóa tới TV ✓ (xem kết quả kiểm tra trên TV)"), "<p><a href='/$tq'>${Lang.tr("← Quay lại")}</a></p>")
         }
         if (method == "POST" && route == "/ask") {
             val a = form(body)["q"].orEmpty().trim()
-            if (a.isEmpty()) return 200 to page("", "<p><a href='/$tq'>← Quay lại</a></p>")
-            onAsk?.invoke(a); return 200 to page("Đã gửi tới TV ✓", "<p>Câu hỏi: <i>${esc(a)}</i></p><p><a href='/$tq'>Gửi câu khác →</a></p>")
+            if (a.isEmpty()) return 200 to page("", "<p><a href='/$tq'>${Lang.tr("← Quay lại")}</a></p>")
+            onAsk?.invoke(a); return 200 to page(Lang.tr("Đã gửi tới TV ✓"), "<p>${Lang.tr("Câu hỏi:")} <i>${esc(a)}</i></p><p><a href='/$tq'>${Lang.tr("Gửi câu khác →")}</a></p>")
         }
         val sb = StringBuilder()
-        if (onAsk != null) sb.append("<h3>Hỏi / tạo playlist</h3><p style='color:#555'>Gõ hoặc bấm micro trên bàn phím điện thoại để nói. Ví dụ: <i>nhạc Trịnh nghe lúc mưa khoảng 1 giờ</i>, <i>các album DSD hay nghe nhất</i>.</p>" +
-            "<form method=post action='/ask$tq'><textarea name=q rows=3 style='width:100%;font-size:18px' placeholder='Bạn muốn nghe gì?'></textarea><p><button style='font-size:18px;padding:10px 24px'>Gửi tới TV</button></p></form>")
-        if (onKey != null && prov != null) sb.append("<h3>Khóa API ${esc(prov.name)}</h3><p style='color:#555'>Trạng thái: <b>${if (hasKey()) "đã có khóa" else "chưa có khóa"}</b>. Lấy khóa miễn phí tại " +
-            "<a target=_blank rel=noopener href='${prov.keyUrl}'>${esc(prov.keyUrl.removePrefix("https://"))}</a> rồi dán vào ô dưới.</p>" +
-            "<form method=post action='/key$tq'>" + (if (prov.twoPart) "<p>Account ID (dán từ trang Cloudflare):<br><input name=a autocomplete=off style='width:100%;font-size:16px;padding:6px' placeholder='32 ký tự'></p><p>API token (quyền Workers AI):<br>" else "") +
-            "<input name=k autocomplete=off style='width:100%;font-size:16px;padding:6px' placeholder='${esc(if (prov.twoPart) "API token" else prov.keyHint)}'>" + (if (prov.twoPart) "</p>" else "<p>") + "<button style='font-size:18px;padding:10px 24px'>Lưu khóa vào TV</button></p></form>")
+        if (onAsk != null) sb.append("<h3>${Lang.tr("Hỏi / tạo playlist")}</h3><p style='color:#555'>${Lang.tr("Gõ hoặc bấm micro trên bàn phím điện thoại để nói. Ví dụ:")} <i>${Lang.tr("nhạc Trịnh nghe lúc mưa khoảng 1 giờ")}</i>, <i>${Lang.tr("các album DSD hay nghe nhất")}</i>.</p>" +
+            "<form method=post action='/ask$tq'><textarea name=q rows=3 style='width:100%;font-size:18px' placeholder='${Lang.tr("Bạn muốn nghe gì?")}'></textarea><p><button style='font-size:18px;padding:10px 24px'>${Lang.tr("Gửi tới TV")}</button></p></form>")
+        if (onKey != null && prov != null) sb.append("<h3>${Lang.tr("Khóa API")} ${esc(prov.name)}</h3><p style='color:#555'>${Lang.tr("Trạng thái:")} <b>${if (hasKey()) Lang.tr("đã có khóa") else Lang.tr("chưa có khóa")}</b>. ${Lang.tr("Lấy khóa miễn phí tại")} " +
+            "<a target=_blank rel=noopener href='${prov.keyUrl}'>${esc(prov.keyUrl.removePrefix("https://"))}</a> ${Lang.tr("rồi dán vào ô dưới.")}</p>" +
+            "<form method=post action='/key$tq'>" + (if (prov.twoPart) "<p>${Lang.tr("Account ID (dán từ trang Cloudflare):")}<br><input name=a autocomplete=off style='width:100%;font-size:16px;padding:6px' placeholder='${Lang.tr("32 ký tự")}'></p><p>${Lang.tr("API token (quyền Workers AI):")}<br>" else "") +
+            "<input name=k autocomplete=off style='width:100%;font-size:16px;padding:6px' placeholder='${esc(if (prov.twoPart) "API token" else prov.keyHint)}'>" + (if (prov.twoPart) "</p>" else "<p>") + "<button style='font-size:18px;padding:10px 24px'>${Lang.tr("Lưu khóa vào TV")}</button></p></form>")
         val inner = sb.toString()
         return 200 to page("", inner)
     }
@@ -103,10 +103,10 @@ class AiPhoneLink(
 private val ui = Handler(Looper.getMainLooper())
 
 @Composable
-internal fun AiFrame(title: String, back: String?, onBack: () -> Unit, onClose: () -> Unit, showStatus: Boolean = true, content: @Composable ColumnScope.() -> Unit) {
+internal fun AiFrame(title: String, back: String?, onBack: () -> Unit, onClose: () -> Unit, showStatus: Boolean = true, wide: Boolean = false, content: @Composable ColumnScope.() -> Unit) {
     val first = remember { FocusRequester() }
     LaunchedEffect(title) { runCatching { first.requestFocus() } }
-    val maxH = if (Device.tv) 520.dp else (LocalConfiguration.current.screenHeightDp * 0.9f).dp
+    val maxH = if (Device.tv) (if (wide) 720.dp else 520.dp) else (LocalConfiguration.current.screenHeightDp * 0.9f).dp
     Dialog(onDismissRequest = { if (back != null) onBack() else onClose() }, properties = DialogProperties(usePlatformDefaultWidth = false)) {
         val gl by Ai.glass
         val bl by Ai.blur
@@ -122,7 +122,7 @@ internal fun AiFrame(title: String, back: String?, onBack: () -> Unit, onClose: 
             }
         }
         val al = gl / 100f
-        val base = Modifier.dlgW(560).heightIn(max = maxH)
+        val base = (if (wide && Device.tv) Modifier.dlgFrac(0.84f) else Modifier.dlgW(560)).heightIn(max = maxH)
         val surf = when (Themes.style.value) {
             GlassTheme.ID -> if (Ai.dark.value) base.clip(RoundedCornerShape(30.dp)).background(Color(0xFF141226).copy(alpha = al * 0.8f)).border(1.dp, androidx.compose.ui.graphics.Brush.linearGradient(listOf(Color(0x99FFFFFF), Color(0x1AFFFFFF), Color(0x4DFFFFFF))), RoundedCornerShape(30.dp)) else base.clip(RoundedCornerShape(30.dp)).background(Color.Black.copy(alpha = 0.16f)).background(androidx.compose.ui.graphics.Brush.linearGradient(listOf(Color.White.copy(alpha = 0.18f + (al - 0.7f) * 1.07f), Color.White.copy(alpha = (0.18f + (al - 0.7f) * 1.07f) * 0.5f)))).border(1.dp, androidx.compose.ui.graphics.Brush.linearGradient(listOf(Color(0x99FFFFFF), Color(0x1AFFFFFF), Color(0x4DFFFFFF))), RoundedCornerShape(30.dp))
             5, 6, 7, 8, 9, 10 -> base.clip(RoundedCornerShape(12.dp)).background(C.Bg.copy(alpha = al)).sfPanel(12.dp)
@@ -170,7 +170,7 @@ fun AiHubDialog(onClose: () -> Unit, onPlayed: () -> Unit) {
         page == "plist" -> AiFrame("Playlist đã lưu", "Menu", goMenu, ::close) { SavedListsPage(lib, ::play) }
         page == "tags" -> AiFrame("Sửa tag, gộp trùng", "Menu", goMenu, ::close) { TagsPage(lib) }
         page == "forgot" -> AiFrame("Album bị bỏ quên", "Menu", goMenu, ::close) { ForgottenPage(lib, ::play) }
-        page == "lyrics" -> AiFrame("Lời bài hát", "Menu", goMenu, ::close) { LyricsPage() }
+        page == "lyrics" -> AiFrame("Lời bài hát", "Menu", goMenu, ::close, wide = true) { LyricsPage() }
         page == "suggest" -> AiFrame("Gợi ý theo bối cảnh", "Menu", goMenu, ::close) { SuggestPage(lib, ::play) }
         page == "info" -> AiFrame("Giới thiệu bài đang phát", "Menu", goMenu, ::close) { InfoPage() }
         page == "clean" -> AiFrame("Làm sạch thư viện", "Menu", goMenu, ::close) { CleanPage(lib) }
@@ -756,7 +756,6 @@ private fun LyricsPage() {
     var showTrans by remember(t.path) { mutableStateOf(false) }
     var busy by remember(t.path) { mutableStateOf(false) }
     var err by remember(t.path) { mutableStateOf("") }
-    var pageNo by remember(t.path) { mutableStateOf(0) }
     val scope = rememberCoroutineScope()
     LaunchedEffect(t.path) { lyrics = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { Lyrics.load(t) }; loaded = true }
     T(t.title, 18, bold = true, lines = 2)
@@ -768,19 +767,8 @@ private fun LyricsPage() {
         return
     }
     val src = if (showTrans && trans.isNotEmpty()) trans else ly
-    val lines = remember(src) { src.lines() }
-    val per = 12
-    val pages = ((lines.size + per - 1) / per).coerceAtLeast(1)
-    val pg = pageNo.coerceIn(0, pages - 1)
-    lines.drop(pg * per).take(per).forEach { T(it.ifBlank { " " }, 17, lines = 2) }
-    Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
-        if (pages > 1) {
-            Focusable({ pageNo = (pg - 1).coerceAtLeast(0) }) { T("▲ Trước", 14, C.Gold, Modifier.padding(12.dp, 7.dp)) }
-            T("${pg + 1}/$pages", 13, C.Muted)
-            Focusable({ pageNo = (pg + 1).coerceAtMost(pages - 1) }) { T("Sau ▼", 14, C.Gold, Modifier.padding(12.dp, 7.dp)) }
-        }
-        if (trans.isNotEmpty()) Focusable({ showTrans = !showTrans; pageNo = 0 }) { T(if (showTrans) "Xem bản gốc" else "Xem bản dịch", 14, C.Gold, Modifier.padding(12.dp, 7.dp)) }
-    }
+    LyricsPaged(src, t.path to showTrans)
+    if (trans.isNotEmpty()) Focusable({ showTrans = !showTrans }) { T(if (showTrans) "Xem bản gốc" else "Xem bản dịch", 14, C.Gold, Modifier.padding(12.dp, 7.dp)) }
     if (busy) T("Đang hỏi AI…", 15, C.Gold)
     if (err.isNotEmpty()) T(err, 14, androidx.compose.ui.graphics.Color(0xFFE5575A), lines = 3)
     AiConsent.rev.value
@@ -789,7 +777,7 @@ private fun LyricsPage() {
         Focusable({
             busy = true; err = ""
             scope.launch {
-                try { trans = AiLyrics.translate(ly, t); showTrans = true; pageNo = 0 } catch (e: Exception) { err = "✗ " + errText(e) } finally { busy = false }
+                try { trans = AiLyrics.translate(ly, t); showTrans = true } catch (e: Exception) { err = "✗ " + errText(e) } finally { busy = false }
             }
         }) { T("🌐 Dịch", 15, C.Gold, Modifier.padding(14.dp, 8.dp), bold = true) }
         Focusable({

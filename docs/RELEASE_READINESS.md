@@ -1,6 +1,6 @@
 # GRAPE2Play — Tình trạng phát hành
 
-Repo: `PhungP/GRAPE2Play` (remote `origin`). Bản đang phát hành (Latest): **v3.3.0** (versionCode 126), tag `v3.3.0`, asset `GRAPE2Play-3.3.0.apk`, SHA-256 `9d581993812a28ede7b3f07b4390ac586b44508771e1501c28c555dbe36b3f8e` (đã tải lại và đối chiếu khớp). Chứng chỉ ký khớp `853ecf48…06f4`.
+Repo: `PhungP/GRAPE2Play` (remote `origin`). Bản đang phát hành (Latest): **v3.3.0** (versionCode 126). Mã nguồn đã nâng lên **3.3.1 / 127** (chuẩn bị phát hành; cập nhật mục này sau khi release xong).
 
 `Updater` so tag với versionName (`v3.3.0`) và cần đúng **một** tệp `.apk` đính kèm.
 
@@ -13,7 +13,7 @@ Repo: `PhungP/GRAPE2Play` (remote `origin`). Bản đang phát hành (Latest): *
 2. `./run_core_tests.sh` phải `failed=0`.
 3. `build/release_local.sh` (thư mục `build/` bị .gitignore; script đặt `GRAPE_KEYSTORE`, `GRAPE_KEY_ALIAS`, đọc mật khẩu bằng `read -s`, chạy `gradle clean :app:testDebugUnitTest :app:assembleRelease`, `apksigner verify`, so SHA-256 chứng chỉ). Phải thấy `CERT MATCH`.
 4. Kiểm cài đè giữ dữ liệu: `scripts/verify_ota.sh <apk bản cũ> <apk mới>` phải thoát 0.
-5. Commit → push `main` → `git tag -a vX.Y.Z` + push tag → `gh release create --draft --verify-tag --notes-file` (ghi chú = mục đầu `RELEASE_NOTES.md` tới dòng `---` đầu tiên) → `gh release upload --clobber` → `gh release edit --draft=false --latest` → tải lại và so SHA-256.
+5. Commit → push `main` → `git tag -a vX.Y.Z` + push tag → `gh release create --draft --verify-tag --notes-file` (ghi chú = mục đầu `RELEASE_NOTES.md` tới dòng `---` đầu tiên). Ghi chú song ngữ: mục đầu có phần tiếng Việt, một dòng `<!-- EN -->`, rồi phần English — cửa sổ cập nhật chọn phần theo ngôn ngữ giao diện (`ReleaseNotes.java`); bản chỉ tiếng Việt vẫn hiện được → `gh release upload --clobber` → `gh release edit --draft=false --latest` → tải lại và so SHA-256.
 
 Không dùng `--prerelease`. Không commit `.apk`/keystore. Không đổi applicationId hay khoá ký.
 

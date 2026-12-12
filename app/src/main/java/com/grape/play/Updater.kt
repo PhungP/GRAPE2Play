@@ -125,6 +125,9 @@ object Updater {
     }
 
     /** Ghi chú phát hành (Markdown) → các dòng tính năng gọn: bỏ #, **, gạch đầu dòng; tối đa [max] dòng. */
+    /** Ghi chú phát hành song ngữ: phần trước dòng `<!-- EN -->` là tiếng Việt, phần sau là English ([ReleaseNotes]). */
+    fun localNotes(body: String, en: Boolean): String = ReleaseNotes.pick(body, en)
+
     fun featureLines(notes: String, max: Int = 8): List<String> =
         notes.lines().map { it.trim().trimStart('#', '-', '*', '+', '•', ' ').replace("**", "").replace("`", "").trim() }
             .filter { it.isNotEmpty() }.take(max)
@@ -218,7 +221,7 @@ fun UpdateCard() {
                 val r = rel
                 if (r != null) {
                     T("Có bản mới: ${r.version}" + (if (r.size > 0) " · ${mb(r.size)}" else ""), 18, C.Gold, bold = true)
-                    if (r.notes.isNotEmpty()) T(r.notes.lines().filter { it.isNotBlank() }.take(4).joinToString("\n"), 14, C.Muted, lines = 4)
+                    if (r.notes.isNotEmpty()) T(Updater.localNotes(r.notes, Lang.en.value).lines().filter { it.isNotBlank() }.take(4).joinToString("\n"), 14, C.Muted, lines = 4)
                 }
             }
             Updater.St.DOWNLOADING -> T("Đang tải… $pct%", 17, C.Gold)
@@ -264,7 +267,7 @@ fun UpdateDialog() {
             T("CẬP NHẬT ỨNG DỤNG", f(13), C.Muted, spaced = true)
             T("Có phiên bản mới ${r.version}", f(30), serif = true, bold = true, lines = 2)
             T("Bạn đang dùng bản $cur" + (if (r.size > 0) " · dung lượng ${mb(r.size)}" else ""), f(17), C.Muted, lines = 2)
-            val feats = remember(r.notes) { Updater.featureLines(r.notes) }
+            val feats = remember(r.notes, Lang.en.value) { Updater.featureLines(Updater.localNotes(r.notes, Lang.en.value)) }
             T("TÍNH NĂNG / THAY ĐỔI TRONG BẢN NÀY", f(12), C.Muted, spaced = true)
             if (feats.isEmpty()) T("Chưa có mô tả thay đổi cho bản này.", f(16), C.Muted, lines = 2)
             else for (l in feats) T("•  $l", f(16), C.Text, lines = 2)
