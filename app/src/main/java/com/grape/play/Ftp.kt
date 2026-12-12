@@ -133,7 +133,8 @@ class FtpPool(val cfg: FtpConfig, limit: Int, val stats: FtpStats?) : Closeable 
             } else idle.pollFirst(200, java.util.concurrent.TimeUnit.MILLISECONDS)?.let { return taken(it) }
         }
     }
-    private fun taken(c: FtpConn): FtpConn { peakLeased.updateAndGet { maxOf(it, leasedNow.incrementAndGet()) }; return c }
+    /** Đếm số kết nối đang mượn. (Không tăng bộ đếm TRONG lambda của updateAndGet: lambda có thể bị gọi lại khi tranh chấp CAS → đếm dư → peakLeased vượt số luồng.) */
+    private fun taken(c: FtpConn): FtpConn { val n = leasedNow.incrementAndGet(); peakLeased.accumulateAndGet(n) { x, y -> maxOf(x, y) }; return c }
     fun release(c: FtpConn) { leasedNow.decrementAndGet(); if (closed) c.hardClose() else idle.addFirst(c) }
     override fun close() { closed = true; all.forEach { it.hardClose() }; idle.clear() }
 }

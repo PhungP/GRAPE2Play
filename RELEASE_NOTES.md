@@ -1,3 +1,32 @@
+# GRAPE2Play 3.6.0 — Music Edition — Ghi chú phát hành
+
+**Bản Music Edition: tập trung nghe nhạc. Đã gỡ WebDAV, tìm lời bài hát qua mạng và trợ lý AI.** Cùng applicationId `com.grape.play` và cùng khoá ký với 3.5.5 — cài đè lên bản cũ, giữ thư viện, playlist, yêu thích.
+
+**Chưa được kiểm chứng trên NAS, USB, Cast hay thiết bị thật sau thay đổi này; chỉ có unit test (test lõi 10414/0), build và một lần mở app trên emulator. Âm thanh, decoder, quét thư viện không bị sửa.**
+
+- **Đã gỡ:** WebDAV; tìm lời qua LRCLIB; trợ lý AI (hỏi/tạo playlist, AI DJ, gợi ý, giới thiệu, dọn thư viện, dịch lời, Buổi thử dàn, màn hình chờ AI) và khoá API.
+- **Giữ nguyên:** Tìm nhanh (cục bộ, có giọng nói), Playlist đã lưu, sửa tag/tên thư mục đã duyệt, đọc lời từ `.lrc`/`.txt`/tag và lời đã lưu, tìm ảnh bìa.
+- **Nguồn WebDAV đã thêm:** không bị xoá nhưng bị ẩn và không quét; bài `dav://` trong hàng đợi cũ sẽ báo lỗi khi phát.
+- **Lần chạy đầu:** xoá cài đặt và khoá API của AI cũ trên máy.
+- Sửa bộ đếm kết nối mượn của nhóm kết nối FTP (đếm dư khi tranh chấp luồng; chỉ ảnh hưởng số liệu thống kê, từng làm một test chập chờn).
+- Kích thước: APK −155.706 B (−0,88%) so với 3.5.5 (build không ký, cùng điều kiện).
+
+<!-- EN -->
+# GRAPE2Play 3.6.0 — Music Edition — Release notes
+
+**Music Edition: focused on listening. WebDAV, online lyrics search and the AI assistant have been removed.** Same applicationId `com.grape.play` and signing key as 3.5.5 — installs over the old version and keeps your library, playlists and favorites.
+
+**Not tested on a NAS, USB, Cast or real devices after this change; only unit tests (core 10414/0), build and one app launch on an emulator. Audio, decoders and library scanning were not modified.**
+
+- **Removed:** WebDAV; LRCLIB lyrics search; the AI assistant (ask/create playlist, AI DJ, suggestions, info, library cleanup, lyrics translation, speaker test set, AI screensaver) and API keys.
+- **Kept:** Quick search (local, with voice), saved playlists, approved tag/folder-name fixes, lyrics from `.lrc`/`.txt`/tags and saved lyrics, cover art search.
+- **Existing WebDAV sources:** not deleted but hidden and not scanned; `dav://` tracks in an old queue will report an error when played.
+- **First launch:** deletes the old AI settings and API keys on the device.
+- Fixed the FTP connection pool's leased-connection counter (over-counted under thread contention; statistics only, it made one test flaky).
+- Size: APK −155,706 B (−0.88%) vs 3.5.5 (unsigned builds, same conditions).
+
+---
+
 # GRAPE2Play 3.5.5 — Ghi chú phát hành
 
 **Sửa thư mục FTP có dấu [ ] ( ) * ? trong tên (vd. "Album … [24bit-96kHz]") hiện trống dù có file.** Cùng applicationId `com.grape.play` và cùng khoá ký với 3.5.4.
