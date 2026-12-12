@@ -3,6 +3,7 @@ package com.grape.play
 import android.content.Context
 import android.content.SharedPreferences
 import androidx.compose.runtime.mutableStateListOf
+import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
 import org.json.JSONArray
 import org.json.JSONObject
@@ -10,7 +11,7 @@ import java.io.File
 import java.io.RandomAccessFile
 import java.nio.charset.Charset
 
-/** Playlist do người dùng/AI tạo (lưu đường dẫn bài). */
+/** Playlist do người dùng tạo (lưu đường dẫn bài). */
 object UserPlaylists {
     class P(val name: String, val paths: List<String>, val at: Long)
     val list = mutableStateListOf<P>()
@@ -93,12 +94,12 @@ object TagFix {
     }
 }
 
-/** Đọc lời bài hát: file .lrc/.txt cùng tên, hoặc lời nhúng trong tag (MP3 USLT, FLAC LYRICS). Không có thì trả null — không bao giờ để AI tự bịa lời. */
+/** Đọc lời bài hát: file .lrc/.txt cùng tên, hoặc lời nhúng trong tag (MP3 USLT, FLAC LYRICS). Không có thì trả null. */
 object Lyrics {
     fun clean(raw: String): String = LyricsText.clean(raw)
 
     fun load(t: Track): String? {
-        UserLyrics.get(t)?.let { return it }   // lời người dùng đã tìm và xác nhận (cả bài trên NAS/đám mây)
+        UserLyrics.get(t)?.let { return it }   // lời người dùng đã lưu từ bản cũ (cả bài trên NAS/đám mây)
         if (!t.path.startsWith("/")) return null
         return runCatching { sidecar(t.path) ?: embedded(t.path) }.getOrNull()?.let { clean(it) }?.takeIf { it.length > 8 }
     }
@@ -185,25 +186,34 @@ object Lyrics {
     }
 }
 
-/** Chế độ AI DJ: khi danh sách đang phát sắp hết, tự thêm bài tiếp theo hợp mạch. */
-object AiDj {
-    val on = mutableStateOf(false)
-    val note = mutableStateOf("")
-    @Volatile var busy = false
-    private lateinit var sp: SharedPreferences
+/** Tên hiển thị gọn + thể loại thư mục đã được người dùng duyệt từ trước (chỉ đọc; không đổi tên file thật). */
+object FolderMeta {
+    class M(val title: String, val genre: String)
+    val map = mutableStateMapOf<String, M>()
+    private lateinit var sp: android.content.SharedPreferences
+
     fun init(ctx: Context) {
         if (::sp.isInitialized) return
-        sp = ctx.applicationContext.getSharedPreferences("aidj", Context.MODE_PRIVATE)
-        on.value = sp.getBoolean("on", false)
+        sp = ctx.applicationContext.getSharedPreferences("aimeta", Context.MODE_PRIVATE)   // giữ tên tệp cũ để không mất dữ liệu đã lưu
+        runCatching {
+            val o = JSONObject(sp.getString("v", "{}") ?: "{}")
+            o.keys().forEach { k -> val a = o.getJSONArray(k); map[k] = M(a.getString(0), a.getString(1)) }
+        }
     }
-    fun set(v: Boolean) { on.value = v; if (::sp.isInitialized) sp.edit().putBoolean("on", v).apply() }
 }
 
-/** Xác nhận lần đầu cho các chức năng AI gửi nhiều dữ liệu hoặc chạy lặp (AI DJ, dịch/giải nghĩa lời). Chỉ lưu cờ "đã đồng ý", không lưu nội dung. */
-object AiConsent {
-    private lateinit var sp: SharedPreferences
-    val rev = mutableStateOf(0)
-    fun init(ctx: Context) { if (::sp.isInitialized) return; sp = ctx.applicationContext.getSharedPreferences("ai_consent", Context.MODE_PRIVATE); rev.value++ }
-    fun has(id: String): Boolean { rev.value; return ::sp.isInitialized && sp.getBoolean(id, false) }
-    fun grant(id: String) { if (::sp.isInitialized) sp.edit().putBoolean(id, true).apply(); rev.value++ }
+/**
+ * Bản Music Edition đã bỏ trợ lý AI: xoá một lần các tệp cài đặt cũ của AI (khoá API đã mã hoá, AI DJ, đồng ý chia sẻ dữ liệu, màn hình chờ AI).
+ * KHÔNG đụng tới playlist, sửa tag, tên thư mục đã duyệt ("aimeta") hay lời bài hát của người dùng.
+ */
+object LegacyCleanup {
+    private val OLD = listOf("ai", "aidj", "ai_consent", "aisaver")
+    fun run(ctx: Context) {
+        val app = ctx.applicationContext
+        val flag = app.getSharedPreferences("legacy_cleanup", Context.MODE_PRIVATE)
+        if (flag.getBoolean("ai_removed", false)) return
+        OLD.forEach { runCatching { app.deleteSharedPreferences(it) } }
+        flag.edit().putBoolean("ai_removed", true).apply()
+        AppLog.i("App", "đã xoá cài đặt/khoá của trợ lý AI cũ (bản Music Edition)")
+    }
 }

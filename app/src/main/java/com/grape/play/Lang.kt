@@ -133,7 +133,6 @@ object Lang {
         "🔍 Tìm thiết bị trên mạng" to "🔍 Find devices on the network", "Tìm thiết bị trên mạng" to "Find devices on the network",
         "Tên hiển thị" to "Display name", "Địa chỉ máy chủ (IP hoặc tên)" to "Server address (IP or name)", "Thư mục chia sẻ (share)" to "Shared folder (share)",
         "Thư mục con (tuỳ chọn)" to "Subfolder (optional)", "Tài khoản (trống = khách)" to "Account (empty = guest)", "Tài khoản" to "Account", "Mật khẩu" to "Password",
-        "Địa chỉ WebDAV, vd http://192.168.1.20:5005/music" to "WebDAV address, e.g. http://192.168.1.20:5005/music",
         "Bấm “Tìm thiết bị trên mạng” rồi chọn một máy chủ DLNA." to "Press “Find devices on the network” and pick a DLNA server.",
         "Đang kết nối…" to "Connecting…", "Đang xử lý…" to "Working…", "Kết nối & quét nhạc" to "Connect & scan music",
         // đám mây

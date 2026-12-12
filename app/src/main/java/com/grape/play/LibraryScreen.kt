@@ -94,7 +94,7 @@ fun LibraryScreen(hasPerm: Boolean, askPerm: () -> Unit, onNav: (Screen) -> Unit
                 items(Tab.tv) { tb ->
                     Focusable({ tab = tb; sel = null }, Modifier.focusProperties { up = srcReq; if (hasActions) down = actReq }, selected = tb == tab, requester = tabReqs[tb]) { T(tb.label, 22, if (tb == tab) C.Gold else C.Muted, Modifier.padding(14.dp, 8.dp), serif = true, bold = tb == tab) }
                 }
-                item { Focusable({ Overlay.aiStart = "menu"; Overlay.ai.value = true }, Modifier.focusProperties { up = srcReq; if (hasActions) down = actReq }) { T("✨ AI", 15, C.Gold, Modifier.padding(12.dp, 7.dp), bold = true) } }
+                item { Focusable({ Overlay.quickStart = "quick"; Overlay.quick.value = true }, Modifier.focusProperties { up = srcReq; if (hasActions) down = actReq }) { T("🔎 Tìm nhanh", 15, C.Gold, Modifier.padding(12.dp, 7.dp), bold = true) } }
             }
             // ---- hàng nút: phát tất cả, xáo trộn, thêm vào hàng đợi / danh sách, kiểu xem
             if (scope.isNotEmpty() || groupTab) Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {

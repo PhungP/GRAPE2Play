@@ -9,21 +9,21 @@ private val MN = Regex("\\p{Mn}+")
 private val NON_ALNUM = Regex("[^a-z0-9]+")
 
 /** Chuẩn hoá để so khớp không phân biệt dấu/hoa thường (tiếng Việt). Regex biên dịch sẵn để không tốn CPU/bộ nhớ khi gọi hàng nghìn lần. */
-internal fun aiNorm(s: String): String = Normalizer.normalize(s.lowercase(), Normalizer.Form.NFD).replace(MN, "").replace('đ', 'd')
+internal fun libNorm(s: String): String = Normalizer.normalize(s.lowercase(), Normalizer.Form.NFD).replace(MN, "").replace('đ', 'd')
 
 /** Chạy việc nặng (quét thư viện) ở luồng nền và biến hết bộ nhớ thành thông báo thay vì làm app sập. */
-internal suspend fun <T> aiHeavy(block: suspend () -> T): T = withContext(Dispatchers.Default) {
+internal suspend fun <T> libHeavy(block: suspend () -> T): T = withContext(Dispatchers.Default) {
     try { block() } catch (e: OutOfMemoryError) {
-        AiIndex.drop()
+        LibIndex.drop()
         throw IOException("Hết bộ nhớ khi xử lý thư viện lớn — đóng bớt ứng dụng khác rồi thử lại")
     }
 }
 
 /**
  * Chỉ mục thư viện dựng một lần (ở luồng nền) cho mọi nguồn đã quét: chuẩn hoá tên bài / nghệ sĩ / album / thư mục / thể loại.
- * Mọi tính năng AI và Tìm nhanh dùng chung chỉ mục này nên không phải quét lại hàng chục nghìn bài mỗi lần.
+ * Tìm nhanh dùng chỉ mục này nên không phải quét lại hàng chục nghìn bài mỗi lần.
  */
-object AiIndex {
+object LibIndex {
     class Alb(val key: String, val value: List<Track>)
     class Entry(val t: Track, val nt: String, val nr: String, val ng: String)
     class Folder(val key: String, val name: String, val where: String, val src: String, val tracks: List<Track>, val norm: String)
@@ -37,7 +37,7 @@ object AiIndex {
     @Volatile private var cache: Snap? = null
     fun drop() { cache = null }
 
-    private fun sigOf(l: List<Track>) = "${l.size}|${l.firstOrNull()?.path}|${l.lastOrNull()?.path}|${TagFix.count}|${AiMeta.map.size / 200}|${l.sumOf { it.year }}"
+    private fun sigOf(l: List<Track>) = "${l.size}|${l.firstOrNull()?.path}|${l.lastOrNull()?.path}|${TagFix.count}|${FolderMeta.map.size / 200}|${l.sumOf { it.year }}"
 
     suspend fun get(lib: List<Track>): Snap = withContext(Dispatchers.Default) {
         val sig = sigOf(lib)
@@ -57,16 +57,16 @@ object AiIndex {
             val mid = if (s.size > 2) s.subList(1, s.size - 1) else emptyList()
             for (n in mid) if (n.isNotBlank() && n !in names) names[n] = t
             val fname = mid.lastOrNull() ?: s.firstOrNull() ?: ""
-            val aiTitles = mid.mapNotNull { AiMeta.map[it]?.title }
-            val aiGenres = mid.mapNotNull { AiMeta.map[it]?.genre }
-            entries += Entry(t, aiNorm(t.title), aiNorm(t.artist + " " + t.albumArtist + " " + t.album + (if (t.year > 0) " ${t.year}" else "") + " " + mid.joinToString(" ") + " " + aiTitles.joinToString(" ")).take(400), aiNorm(t.genre + " " + aiGenres.joinToString(" ")))
+            val aiTitles = mid.mapNotNull { FolderMeta.map[it]?.title }
+            val aiGenres = mid.mapNotNull { FolderMeta.map[it]?.genre }
+            entries += Entry(t, libNorm(t.title), libNorm(t.artist + " " + t.albumArtist + " " + t.album + (if (t.year > 0) " ${t.year}" else "") + " " + mid.joinToString(" ") + " " + aiTitles.joinToString(" ")).take(400), libNorm(t.genre + " " + aiGenres.joinToString(" ")))
             val fk = t.folder
             folderTracks.getOrPut(fk) { ArrayList() }.add(t)
-            if (fk !in folderInfo) folderInfo[fk] = Triple(AiMeta.map[fname]?.title ?: fname, s.dropLast(1).dropLast(1).joinToString(" › "), t.sourceName)
+            if (fk !in folderInfo) folderInfo[fk] = Triple(FolderMeta.map[fname]?.title ?: fname, s.dropLast(1).dropLast(1).joinToString(" › "), t.sourceName)
         }
         val folders = folderTracks.map { (k, ts) ->
             val (name, where, src) = folderInfo[k]!!
-            Folder(k, name, where, src, ts, aiNorm("$name $where ${ts.first().artist}"))
+            Folder(k, name, where, src, ts, libNorm("$name $where ${ts.first().artist}"))
         }
         val albums = lib.groupBy { it.artist.trim() + "\u0000" + it.album.trim() }.filter { it.key.length > 1 }.map { Alb(it.key, it.value) }
         val ac = lib.groupingBy { it.artist }.eachCount()
@@ -76,7 +76,7 @@ object AiIndex {
         return Snap(sig, entries.toTypedArray(), albums, folders, names, top.take(150), top.size, fmts, src)
     }
 
-    fun tokens(q: String): List<String> = aiNorm(q).split(NON_ALNUM).filter { it.isNotEmpty() }
+    fun tokens(q: String): List<String> = libNorm(q).split(NON_ALNUM).filter { it.isNotEmpty() }
 
     /** Tìm nhanh trong mọi nguồn: bài hát (tên bài / nghệ sĩ / album / thư mục) và thư mục. Không cần mạng, không cần khóa AI. */
     fun search(s: Snap, q: String, maxTracks: Int = 300, maxFolders: Int = 60): Hits {
@@ -97,7 +97,7 @@ object AiIndex {
         fun foldersFor(need: Int) = s.folders.filter { f -> toks.count { it in f.norm } >= need }
         var fl = foldersFor(toks.size)
         if (fl.isEmpty() && toks.size > 1) fl = foldersFor(toks.size - 1)
-        fl = fl.sortedWith(compareByDescending<Folder> { f -> toks.count { it in aiNorm(f.name) } }.thenByDescending { it.tracks.size })
+        fl = fl.sortedWith(compareByDescending<Folder> { f -> toks.count { it in libNorm(f.name) } }.thenByDescending { it.tracks.size })
         return Hits(fl.take(maxFolders), sorted.take(maxTracks).map { it.first.t }, fl.size, sorted.size)
     }
 }

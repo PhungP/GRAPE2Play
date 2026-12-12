@@ -8,7 +8,7 @@ import androidx.media3.datasource.DataSpec
 import androidx.media3.datasource.TransferListener
 import java.io.IOException
 
-/** Cầu nối RemoteReader (local/SMB/WebDAV/HTTP) → ByteSource thuần Java dùng cho các bộ giải mã. */
+/** Cầu nối RemoteReader (local/SMB/FTP/HTTP) → ByteSource thuần Java dùng cho các bộ giải mã. */
 class ReaderSource(private val r: RemoteReader) : ByteSource {
     override fun length(): Long = r.size
     override fun readAt(pos: Long, b: ByteArray, off: Int, len: Int): Int = r.read(pos, b, off, len)

@@ -78,7 +78,7 @@ class LocalReader(path: String, cacheKb: Int = 256) : RemoteReader {
     override fun close() { runCatching { f.close() } }
 }
 
-/** HTTP/WebDAV/DLNA: giữ một kết nối đọc tuần tự, chỉ mở lại khi tua. */
+/** HTTP/DLNA: giữ một kết nối đọc tuần tự, chỉ mở lại khi tua. */
 class HttpReader(private val url: String, private val auth: String?, private val rejectHtml: Boolean = false, private val authFn: (() -> String?)? = null) : RemoteReader {
     /** HTTP lỗi → IOException có lý do thật của Google (downloadQuotaExceeded, cannotDownloadFile, rateLimit…) để log/giao diện nói rõ vì sao 403. */
     private fun httpError(r: Response): IOException {
@@ -224,7 +224,7 @@ class RemoteMds(private val r: RemoteReader) : MediaDataSource() {
     override fun close() { r.close() }
 }
 
-/** DataSource cho ExoPlayer: smb://, dav://, ftp:// tự xử lý; http(s) (DLNA) giao cho DefaultHttpDataSource. */
+/** DataSource cho ExoPlayer: smb://, ftp:// tự xử lý; http(s) (DLNA) giao cho DefaultHttpDataSource. */
 class NasDataSource : BaseDataSource(true) {
     private var inner: DataSource? = null
     private var rd: RemoteReader? = null
@@ -275,17 +275,10 @@ class NasDataSource : BaseDataSource(true) {
 
 object Remote {
     private fun split(p: String, prefix: String): Pair<String, String> { val r = p.removePrefix(prefix); return r.substringBefore('/') to r.substringAfter('/', "") }
-    fun basic(s: Source): String? = if (s.user.isEmpty()) null else "Basic " + Base64.encodeToString("${s.user}:${s.pass}".toByteArray(), Base64.NO_WRAP)
-    fun davUrl(s: Source, rel: String): String {
-        val base = s.url.trimEnd('/')
-        val enc = rel.split('/').filter { it.isNotEmpty() }.joinToString("/") { Uri.encode(it) }
-        return if (enc.isEmpty()) "$base/" else "$base/$enc"
-    }
 
     fun reader(path: String): RemoteReader = when {
         path.startsWith("/") -> LocalReader(path)
         path.startsWith("smb://") -> { val (id, rel) = split(path, "smb://"); SmbReader(SourceStore.get(id) ?: throw IOException("Nguồn đã bị xoá"), rel) }
-        path.startsWith("dav://") -> { val (id, rel) = split(path, "dav://"); val s = SourceStore.get(id) ?: throw IOException("Nguồn đã bị xoá"); HttpReader(davUrl(s, rel), basic(s)) }
         path.startsWith("ftp://") -> { val (id, rel) = FtpPaths.parse(path)!!; val s = SourceStore.get(id) ?: throw IOException("Nguồn đã bị xoá"); val c = FtpConfig.from(s); val abs = FtpPaths.join(c.root, rel)
             // Chỉ luồng đang đọc thẻ nhạc của lần quét (FtpScanSession.within) mới dùng nhóm kết nối; phát nhạc luôn có kết nối riêng
             val sess = FtpScanSession.active()?.takeIf { it.cfg.host == c.host && it.cfg.port == c.port && it.cfg.root == c.root && it.cfg.user == c.user }
@@ -298,7 +291,7 @@ object Remote {
         path.startsWith("/storage/") && !path.startsWith("/storage/emulated") ->
             Uri.Builder().scheme("usb").encodedPath(path.split('/').joinToString("/") { Uri.encode(it) }).build()
         path.startsWith("/") -> Uri.fromFile(File(path))
-        path.startsWith("smb://") || path.startsWith("dav://") || path.startsWith("ftp://") || path.startsWith("gd://") || path.startsWith("od://") || path.startsWith("gl://") -> {
+        path.startsWith("smb://") || path.startsWith("ftp://") || path.startsWith("gd://") || path.startsWith("od://") || path.startsWith("gl://") -> {
             val sch = path.substringBefore("://"); val (id, rel) = split(path, "$sch://")
             Uri.Builder().scheme(sch).authority(id).encodedPath("/" + rel.split('/').joinToString("/") { Uri.encode(it) }).build()
         }
@@ -310,7 +303,7 @@ object Remote {
         return if (Decoders.isDecoded(t.ext) && u.path.orEmpty().lowercase().endsWith("." + t.ext).not()) u.buildUpon().fragment(Decoders.hint(t.ext)).build() else u
     }
     fun fromUri(u: Uri): String = when (u.scheme) {
-        "smb", "dav", "ftp", "gd", "od", "gl" -> "${u.scheme}://${u.authority}/${u.path.orEmpty().removePrefix("/")}"
+        "smb", "ftp", "gd", "od", "gl" -> "${u.scheme}://${u.authority}/${u.path.orEmpty().removePrefix("/")}"
         "file", "usb" -> u.path.orEmpty()
         "http", "https" -> u.buildUpon().fragment(null).build().toString()
         else -> u.toString()
@@ -372,57 +365,12 @@ object Remote {
         }
     }
 
-    private fun propfind(s: Source, rel: String): List<Pair<String, Boolean>> {
-        val url = davUrl(s, rel).let { if (it.endsWith("/")) it else "$it/" }
-        val body = "<?xml version=\"1.0\"?><d:propfind xmlns:d=\"DAV:\"><d:prop><d:resourcetype/></d:prop></d:propfind>".toRequestBody("application/xml".toMediaType())
-        val rq = Request.Builder().url(url).method("PROPFIND", body).header("Depth", "1").apply { basic(s)?.let { header("Authorization", it) } }.build()
-        val xml = Http.client.newCall(rq).execute().use { if (!it.isSuccessful) throw IOException("WebDAV lỗi ${it.code}"); it.body!!.string() }
-        val out = ArrayList<Pair<String, Boolean>>()
-        val p = Xml.newPullParser(); p.setInput(StringReader(xml))
-        var href = ""; var dir = false; var ev = p.eventType
-        while (ev != XmlPullParser.END_DOCUMENT) {
-            val nm = p.name?.substringAfter(':')
-            if (ev == XmlPullParser.START_TAG) {
-                if (nm == "response") { href = ""; dir = false }
-                else if (nm == "href") href = p.nextText().trim()
-                else if (nm == "collection") dir = true
-            } else if (ev == XmlPullParser.END_TAG && nm == "response" && href.isNotEmpty()) {
-                val raw = runCatching { java.net.URI(href).rawPath }.getOrNull() ?: href
-                out += Uri.decode(raw) to dir
-            }
-            ev = p.next()
-        }
-        return out
-    }
-
-    fun walkDav(s: Source, cancelled: () -> Boolean, onProgress: (Int, Int) -> Unit, onFailed: (Int) -> Unit, sink: (String) -> Unit) {
-        val basePath = Uri.decode(runCatching { java.net.URI(s.url).rawPath }.getOrNull() ?: "").trimEnd('/')
-        val r = DriveWalker.walk(
-            { rel ->
-                if (rel.count { it == '/' } >= 12) emptyList()
-                else {
-                    val out = ArrayList<DriveWalker.Item>()
-                    for ((hp, isDir) in propfind(s, rel)) {
-                        val child = hp.trimEnd('/').removePrefix(basePath).trim('/')
-                        if (child.isEmpty() || child == rel.trim('/')) continue
-                        val name = child.substringAfterLast('/')
-                        if (ScanFilter.excludedName(name)) continue
-                        out += DriveWalker.Item(child, name, isDir, "", 0L, 0L)
-                    }
-                    out
-                }
-            },
-            "", 100_000, cancelled, { f, n -> onProgress(f, n) }, { isAudioName(it.name) }, { x, _ -> sink(x.id) })
-        if (r.failed > 0) onFailed(r.failed)
-    }
-
     fun test(s: Source) {
         when (s.type) {
             "smb" -> {
                 require(s.host.isNotEmpty() && s.share.isNotEmpty()) { "Cần nhập địa chỉ máy chủ và thư mục chia sẻ" }
                 Smb.reset(s.id); Smb.share(s).list(s.root.trim('/').replace('/', '\\'))
             }
-            "dav" -> { require(s.url.startsWith("http")) { "Địa chỉ phải bắt đầu bằng http:// hoặc https://" }; propfind(s, "") }
             "ftp" -> {
                 require(s.host.isNotBlank()) { "Cần nhập địa chỉ máy chủ FTP" }
                 val c = FtpConfig.from(s)

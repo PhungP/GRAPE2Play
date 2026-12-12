@@ -3,7 +3,7 @@ package com.grape.play
 import android.content.Context
 import kotlinx.coroutines.flow.MutableStateFlow
 
-/** type: "smb" | "dav" | "ftp" | "dlna" | "gdrive" | "onedrive".  smb: host+share+root.  dav: url.  ftp: host[:cổng] + root + share="ftp"|"ftps" + url=""|"active" (xem [FtpConfig]).  dlna: url = ContentDirectory control URL.
+/** type: "smb" | "ftp" | "dlna" | "gdrive" | "onedrive".  smb: host+share+root.  ftp: host[:cổng] + root + share="ftp"|"ftps" + url=""|"active" (xem [FtpConfig]).  dlna: url = ContentDirectory control URL.
  *  gdrive/onedrive: pass = refresh token, user = tài khoản, root = id thư mục gốc, host = "personal"/"work", url = đường dẫn thư mục (để hiển thị). */
 data class Source(
     val id: String, val type: String, val name: String,
@@ -17,12 +17,18 @@ object SourceStore {
     /** Nguồn có mật khẩu ĐÃ MÃ HOÁ nhưng không giải mã được (khoá Keystore bị mất/hỏng): bản mã được GIỮ NGUYÊN trong kho cho tới khi người dùng nhập mật khẩu mới — không bị ghi đè âm thầm. */
     val undecryptable = MutableStateFlow<Set<String>>(emptySet())
     private val lostBlobs = HashMap<String, String>()
+    /** Bản ghi nguồn của loại không còn hỗ trợ (WebDAV): giữ nguyên khi ghi lại danh sách. */
+    private var legacy: List<Map<String, String>> = emptyList()
+    val unsupportedCount: Int get() = legacy.size
 
     /** Danh sách nguồn (kèm thông tin đăng nhập) hỏng không bao giờ bị biến thành rỗng rồi ghi đè: xem [SafeJsonStore]. */
     @Synchronized fun init(ctx: Context) {
         if (::safe.isInitialized) return
         safe = SafePrefStore(ctx.applicationContext, "sources", PersistCodec::isSources, "Sources")
-        val recs = safe.load().value?.let { PersistCodec.decodeSources(it) } ?: emptyList()
+        val all = safe.load().value?.let { PersistCodec.decodeSources(it) } ?: emptyList()
+        // Music Edition không còn WebDAV: bản ghi nguồn WebDAV cũ được GIỮ NGUYÊN trong kho (không mất địa chỉ/tài khoản) nhưng không hiện và không quét
+        legacy = all.filter { it["t"] == "dav" }
+        val recs = all.filter { it["t"] != "dav" }
         val srcs = recs.map { r ->
             val p = r["p"].orEmpty(); var pass = ""
             if (p.isNotEmpty()) { val d = SecretBox.decrypt(p); if (d == null) lostBlobs[r.getValue("id")] = p else pass = d }
@@ -40,11 +46,11 @@ object SourceStore {
      */
     private fun migrateSecrets(recs: List<Map<String, String>>) {
         val expected = list.value.filter { it.pass.isNotEmpty() }.associate { it.id to it.pass }
-        val lost = lostBlobs.keys.toSet()
+        val lost = lostBlobs.keys.toSet() + legacy.mapNotNull { it["id"] }
         val verify = { stored: String -> SecretMigration.verifyStored(PersistCodec.decodeSources(stored), "id", "p", expected, lost) { v -> SecretBox.decrypt(v) } }
         if (SecretMigration.hasPlain(recs, "p") { SecretBox.isEncrypted(it) }) {
             if (list.value.any { it.pass.isNotEmpty() && SecretBox.encrypt(it.pass) == null }) { AppLog.w("Sources", "Keystore không dùng được — giữ nguyên mật khẩu dạng cũ"); return }
-            safe.migrate(PersistCodec.encodeRecords(list.value.map { toRecord(it) }), verify)
+            safe.migrate(PersistCodec.encodeRecords(list.value.map { toRecord(it) } + legacy), verify)
         } else safe.scrubStaleBackup({ bak -> PersistCodec.decodeSources(bak)?.let { r -> SecretMigration.hasPlain(r, "p") { SecretBox.isEncrypted(it) } } == true }, verify)
     }
 
@@ -59,7 +65,7 @@ object SourceStore {
 
     private fun save() {
         if (!::safe.isInitialized) return
-        safe.writeAsync(PersistCodec.encodeRecords(list.value.map { toRecord(it) }))
+        safe.writeAsync(PersistCodec.encodeRecords(list.value.map { toRecord(it) } + legacy))
     }
     /** Trường mật khẩu khi lưu: mã hoá (đã kiểm giải mã lại); nếu Keystore lỗi giữ bản rõ; nguồn "mất khoá" mà chưa nhập mật khẩu mới thì ghi lại ĐÚNG bản mã cũ. */
     private fun passField(s: Source): String = if (s.pass.isEmpty()) (lostBlobs[s.id] ?: "") else (SecretBox.encrypt(s.pass) ?: s.pass)

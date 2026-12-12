@@ -32,14 +32,13 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
 private data class Found(val type: String, val label: String, val host: String = "", val name: String = "", val url: String = "")
-private fun typeLabel(t: String) = when (t) { "smb" -> "SMB"; "dav" -> "WebDAV"; "ftp" -> "FTP/FTPS"; "gdrive" -> "Google Drive"; "gdlink" -> "Drive (link công khai)"; "onedrive" -> "OneDrive"; else -> "UPnP/DLNA" }
+private fun typeLabel(t: String) = when (t) { "smb" -> "SMB"; "ftp" -> "FTP/FTPS"; "gdrive" -> "Google Drive"; "gdlink" -> "Drive (link công khai)"; "onedrive" -> "OneDrive"; else -> "UPnP/DLNA" }
 
 private class SrcType(val id: String, val icon: ImageVector, val title: String, val subtitle: String)
 
 private fun srcTypes() = listOf(
     SrcType("local", Icons.Outlined.Usb, if (Device.tv) "Bộ nhớ TV & USB" else "Bộ nhớ máy & USB", "Tự động thêm"),
     SrcType("smb", Icons.Outlined.Dns, "NAS · SMB", "Synology, QNAP, thư mục chia sẻ Windows"),
-    SrcType("dav", Icons.Outlined.Language, "WebDAV", "Nextcloud, Synology WebDAV, máy chủ web"),
     SrcType("ftp", Icons.Outlined.Dns, "NAS · FTP / FTPS", "Synology, QNAP và NAS có bật dịch vụ FTP (không phải SFTP)"),
     SrcType("dlna", Icons.Outlined.SettingsInputAntenna, "Máy chủ UPnP / DLNA", "Minimserver, Plex, Jellyfin…"),
     SrcType("gdrive", Icons.Outlined.CloudQueue, "Google Drive", "Cá nhân hoặc Workspace"),
@@ -145,6 +144,8 @@ fun SourcesPage(onNav: (Screen) -> Unit) {
         if (!Cloud.isCloud(type)) {
             T(if (type == "local") meta.title else "Kết nối ${meta.title}", if (compact) 24 else 30, serif = true, lines = 2)
         }
+        if (type == "local" && SourceStore.unsupportedCount > 0)
+            T("Bản Music Edition không còn hỗ trợ WebDAV: ${SourceStore.unsupportedCount} nguồn WebDAV cũ được ẩn (thông tin vẫn được giữ, không bị xoá).", 14, C.Gold, lines = 3)
         // Nguồn đã thêm thuộc loại này: quét lại / xoá
         if (mine.isNotEmpty()) {
             SectionLabel("ĐÃ THÊM")
@@ -223,7 +224,7 @@ fun SourcesPage(onNav: (Screen) -> Unit) {
                 }
             }
             else -> {
-                if (type != "dav" && type != "ftp") {
+                if (type != "ftp") {
                     Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                         GhostButton(if (busy) "Đang tìm…" else "Tìm thiết bị trên mạng", color = C.Gold) { discover() }
                     }
@@ -247,10 +248,6 @@ fun SourcesPage(onNav: (Screen) -> Unit) {
                             Focusable({ passive = !passive }) { T(if (passive) "Passive: bật" else "Passive: tắt (active)", 15, C.Gold, Modifier.padding(12.dp, 8.dp)) }
                         }
                         T(if (ftps) "FTPS xác minh chứng chỉ của NAS theo kho chứng chỉ của hệ thống; NAS dùng chứng chỉ tự ký sẽ bị từ chối, và app không tự chuyển về FTP thường. FTPS CHƯA được kiểm thử với NAS thật." else "FTP thường gửi mật khẩu và nhạc không mã hoá trong mạng nội bộ; chỉ nên dùng ở mạng tin cậy.", 13, C.Muted, lines = 4)
-                    }
-                    "dav" -> {
-                        Field("Địa chỉ WebDAV, vd http://192.168.1.20:5005/music", url, { url = it })
-                        FieldPair({ m2 -> Field("Tài khoản", user, { user = it }, m2) }, { m2 -> Field("Mật khẩu", pass, { pass = it }, m2, password = true) })
                     }
                     else -> T(if (url.isEmpty()) "Bấm “Tìm thiết bị trên mạng” rồi chọn một máy chủ DLNA." else "Máy chủ: $url", 16, C.Muted, lines = 2)
                 }

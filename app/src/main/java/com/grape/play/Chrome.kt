@@ -30,13 +30,10 @@ import androidx.compose.ui.unit.sp
 object Overlay {
     val spectrum = mutableStateOf(false)
     val exit = mutableStateOf(false)
-    val ai = mutableStateOf(false)
-    /** Nút micro trên điều khiển TV: mở trợ lý AI và bắt đầu nghe. */
-    val aiListen = mutableStateOf(false)
-    /** Câu hỏi chuyển từ Tìm nhanh sang Hỏi AI. */
-    var aiAsk = ""
-    var aiStart = "menu"
-    /** Hộp thoại "Ảnh bìa & lời bài hát" (không AI). */
+    /** Hộp thoại Tìm nhanh / Playlist đã lưu. [quickStart] = "quick" | "plist". */
+    val quick = mutableStateOf(false)
+    var quickStart = "quick"
+    /** Hộp thoại "Ảnh bìa". */
     val media = mutableStateOf(false)
     /** Hộp thoại "Thông tin & lời bài hát" của bài đang phát (không AI). */
     val info = mutableStateOf(false)
@@ -78,7 +75,7 @@ fun Rail(cur: Screen, onNav: (Screen) -> Unit, onSources: () -> Unit = {}, onOut
         RailItem(Icons.Outlined.CloudQueue, "Nguồn nhạc", cur == Screen.SOURCES) { onNav(Screen.SOURCES) }
         RailItem(Icons.Outlined.Cast, "Đầu ra", cur == Screen.OUTPUT, highlight = remote != null) { onNav(Screen.OUTPUT) }
         RailItem(Icons.Outlined.Equalizer, "Phổ tần", false) { Overlay.spectrum.value = true }
-        RailItem(Icons.Outlined.AutoAwesome, "Trợ lý AI", false) { Overlay.aiStart = "menu"; Overlay.ai.value = true }
+        RailItem(Icons.Outlined.Search, "Tìm nhanh", false) { Overlay.quickStart = "quick"; Overlay.quick.value = true }
         RailItem(Icons.Outlined.Settings, "Cài đặt", cur == Screen.SOUND) { onNav(Screen.SOUND) }
         Spacer(Modifier.weight(1f))
         if (scanning) T("Đang quét… ${count.size} bài", 12, C.Gold)

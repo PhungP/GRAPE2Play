@@ -10,7 +10,7 @@ import java.util.concurrent.atomic.AtomicInteger
 
 /**
  * Máy chủ HTTP nhỏ trên TV: để thiết bị bên ngoài (WiiM Ultra, Network Player UPnP, Chromecast/Nest) kéo file nhạc về phát.
- * Phát NGUYÊN BẢN file gốc (không chuyển mã) — hỗ trợ Range để tua. Nguồn: ổ TV/USB, SMB, WebDAV, Google Drive, OneDrive đều qua Remote.reader.
+ * Phát NGUYÊN BẢN file gốc (không chuyển mã) — hỗ trợ Range để tua. Nguồn: ổ TV/USB, SMB, FTP, Google Drive, OneDrive đều qua Remote.reader.
  * Bài đã là URL http (máy chủ DLNA, kể cả chính ổ USB của WiiM) được đưa thẳng cho thiết bị, không đi vòng qua TV.
  */
 object StreamServer {

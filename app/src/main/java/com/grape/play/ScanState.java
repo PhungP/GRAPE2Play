@@ -3,7 +3,7 @@ package com.grape.play;
 import java.util.Locale;
 
 /**
- * Trạng thái của MỘT nguồn nhạc từ xa (SMB/WebDAV/DLNA/đám mây), thuần Java, có test.
+ * Trạng thái của MỘT nguồn nhạc từ xa (SMB/FTP/DLNA/đám mây), thuần Java, có test.
  * IDLE = chưa quét trong lần chạy này (thư viện lấy từ bản đã lưu). OFFLINE/AUTH_FAILED/FAILED là các dạng "quét lỗi" tách riêng
  * để người dùng biết vì sao; trong MỌI trạng thái lỗi, bản đã lưu vẫn được giữ và hiển thị.
  */

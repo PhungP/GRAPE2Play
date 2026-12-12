@@ -366,12 +366,12 @@ object Library {
             val old = oldList.associateBy { it.path }
             val view = IncrementalView(oldList, { it.path }, 1000L, System.currentTimeMillis())
             var lastCkpt = System.currentTimeMillis(); var sinceCkpt = 0
-            val remote = s.type == "smb" || s.type == "dav" || s.type == "ftp"
+            val remote = s.type == "smb" || s.type == "ftp"
             SourceState.set(s.id, ScanState.State.CONNECTING)
             fun tick() {
                 val n = System.currentTimeMillis()
                 if (!remote) { if (view.due(n)) commitSource(ctx, s.id, view.snapshot(n), false); return }
-                // SMB/WebDAV: ngoài publish RAM còn ghi ĐIỂM LƯU định kỳ (snapshot không bao giờ bớt so với bản cũ) để tiến trình bị giết giữa chừng không làm mất công quét
+                // SMB/FTP: ngoài publish RAM còn ghi ĐIỂM LƯU định kỳ (snapshot không bao giờ bớt so với bản cũ) để tiến trình bị giết giữa chừng không làm mất công quét
                 synchronized(view) {
                     sinceCkpt++
                     if (view.due(n)) {
@@ -432,7 +432,7 @@ object Library {
                 val files = Collections.synchronizedList(ArrayList<RF>())
                 val mx = ScanMetrics(s.type); val tTotal = System.nanoTime(); val tList = System.nanoTime()
                 val listOps = AtomicInteger(0); val metaReads = AtomicInteger(0)
-                // FTP: nhóm kết nối dùng lại giữa các file (tạo lười, đóng ở finally) + bộ đếm lệnh; SMB/WebDAV không dùng
+                // FTP: nhóm kết nối dùng lại giữa các file (tạo lười, đóng ở finally) + bộ đếm lệnh; SMB/FTP không dùng
                 val ftpStats = FtpStats(); val ftpWorkers = if (s.type == "ftp") ScanConfig.ftpWorkers() else 1
                 val ftpSess = FtpScanSession(FtpConfig.from(s), ftpWorkers, ftpStats)
                 // Hủy được ngay cả trong lúc liệt kê. Lỗi ở thư mục GỐC/kết nối/xác thực vẫn là ngoại lệ → quét THẤT BẠI, giữ nguyên dữ liệu cũ;
@@ -441,7 +441,6 @@ object Library {
                 val onProg = { f: Int, n: Int -> status.value = "Đang liệt kê ${s.name}: $n file nhạc · $f thư mục" }
                 if (s.type == "smb") Remote.walkSmb(s, { stopped() }, ScanConfig.parallel(), ScanConfig.depth(), listOps, onProg, onFailed) { p, sz, mt -> files += RF("smb://${s.id}/$p", sz, mt) }
                 else if (s.type == "ftp") Remote.walkFtp(s, { stopped() }, ScanConfig.depth(), onProg, onFailed, ftpStats) { p, sz, mt -> files += RF(FtpPaths.uriPath(s.id, p), sz, mt); ftpSess.hint(FtpPaths.join(ftpSess.cfg.root, p), sz) }
-                else Remote.walkDav(s, { stopped() }, onProg, onFailed) { files += RF("dav://${s.id}/$it", 0L, 0L) }
                 mx.traversalDiscoveryNs = System.nanoTime() - tList; mx.totalFiles = files.size
                 SourceState.set(s.id, ScanState.State.SCANNING)
                 val acc = Collections.synchronizedList(ArrayList<Track>())
@@ -451,7 +450,7 @@ object Library {
                         async {
                             sem.withPermit {
                                 if (!stopped()) {
-                                    // Dùng lại thẻ đã cache khi size/mtime khớp (0/0 = chưa biết: cache cũ hoặc WebDAV → dùng lại theo đường dẫn như trước và bổ sung size/mtime);
+                                    // Dùng lại thẻ đã cache khi size/mtime khớp (0/0 = chưa biết: cache cũ → dùng lại theo đường dẫn như trước và bổ sung size/mtime);
                                     // file ĐỔI size/mtime thì đọc lại thẻ (trước đây không bao giờ phát hiện).
                                     val o = old[f.path]
                                     val ftpPlan = if (s.type == "ftp") FtpCachePolicy.plan(o, f.size, f.mtime, META_VER) else null

@@ -53,8 +53,8 @@ fun TrackInfoDialog(onClose: () -> Unit) {
     val idx by Playback.index.collectAsState()
     val live by Playback.info.collectAsState()
     val t = queue.getOrNull(idx)
-    AiFrame("Thông tin & lời bài hát", null, {}, onClose, showStatus = false, wide = true) {
-        if (t == null) { T("Chưa có bài nào đang phát.", 16, C.Muted); return@AiFrame }
+    DialogFrame("Thông tin & lời bài hát", null, {}, onClose, wide = true) {
+        if (t == null) { T("Chưa có bài nào đang phát.", 16, C.Muted); return@DialogFrame }
         var ly by remember(t.path) { mutableStateOf<String?>(null) }
         var loaded by remember(t.path) { mutableStateOf(false) }
         LaunchedEffect(t.path) { ly = withContext(Dispatchers.IO) { Lyrics.load(t) }; loaded = true }

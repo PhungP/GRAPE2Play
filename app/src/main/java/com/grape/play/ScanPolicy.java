@@ -37,7 +37,7 @@ public final class ScanPolicy {
     }
 
     /**
-     * Nguồn từ xa (SMB/WebDAV): có ghi cache không? Ngoài kết quả COMPLETE/PARTIAL ([recPersist]) còn ghi khi người dùng DỪNG quét mà đã thấy bài mới:
+     * Nguồn từ xa (SMB/FTP): có ghi cache không? Ngoài kết quả COMPLETE/PARTIAL ([recPersist]) còn ghi khi người dùng DỪNG quét mà đã thấy bài mới:
      * đối chiếu CANCELLED luôn giữ cả bản cũ (không bao giờ bớt), nên ghi phần đã thấy là an toàn và tránh mất công quét lần đầu dài.
      */
     public static boolean persistRemote(ScanResult.Outcome outcome, boolean recPersist, int freshCount) {

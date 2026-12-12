@@ -175,8 +175,6 @@ class MainActivity : ComponentActivity() {
                         }
                         if (permDone) UpdateDialog()
                         if (Overlay.spectrum.value) SpectrumDialog { Overlay.spectrum.value = false }
-                        AiDjEffect()
-                        AiSaverHost()
                         if (BitPerfectUi.open.value) BitPerfectDialog()
                         if (DeviceProfiles.manage.collectAsState().value) DeviceManagerDialog()
                         if (DeviceCatalogStore.open.collectAsState().value) DeviceCatalogDialog()
@@ -186,7 +184,7 @@ class MainActivity : ComponentActivity() {
                         androidx.compose.runtime.LaunchedEffect(permDone) { if (permDone) DeviceProfiles.check(applicationContext) }
                         if (Overlay.info.value) TrackInfoDialog(onClose = { Overlay.info.value = false })
                         if (Overlay.media.value) MediaToolsDialog(onClose = { Overlay.media.value = false })
-                        if (Overlay.ai.value) AiHubDialog(onClose = { Overlay.ai.value = false }, onPlayed = { screen = Screen.NOW })
+                        if (Overlay.quick.value) QuickHubDialog(onClose = { Overlay.quick.value = false }, onPlayed = { screen = Screen.NOW })
                         if (Overlay.exit.value) ExitDialog(onStay = { Overlay.exit.value = false }, onExit = { Overlay.exit.value = false; exitApp() })
                         if (permDone && askBg) BackgroundDialog(onAllow = { askBg = false; askBackground() }, onLater = { askBg = false; BackgroundAccess.asked = true })
                     } }
@@ -240,15 +238,9 @@ class MainActivity : ComponentActivity() {
 
     // Ghi nhận lần thao tác cuối (cho chế độ tự giảm sáng chống lưu ảnh OLED)
     override fun dispatchKeyEvent(event: KeyEvent): Boolean {
-        if (AiSaver.showing.value) {
-            if (AiSaver.passKey(event.keyCode)) return super.dispatchKeyEvent(event)
-            if (event.action == KeyEvent.ACTION_DOWN) AiSaver.hide()
-            return true   // phím đầu tiên chỉ để thoát màn hình chờ
-        }
         BurnIn.touch(); return super.dispatchKeyEvent(event)
     }
     override fun dispatchTouchEvent(ev: MotionEvent): Boolean {
-        if (AiSaver.showing.value) { if (ev.action == MotionEvent.ACTION_DOWN) AiSaver.hide(); return true }
         BurnIn.touch(); return super.dispatchTouchEvent(ev)
     }
 
@@ -258,9 +250,6 @@ class MainActivity : ComponentActivity() {
         KeyEvent.KEYCODE_MEDIA_PAUSE -> { Playback.userPauseAt = android.os.SystemClock.elapsedRealtime(); if (Playback.playing.value) Playback.toggle(); true }
         KeyEvent.KEYCODE_MEDIA_NEXT -> { Playback.next(); true }
         KeyEvent.KEYCODE_MEDIA_PREVIOUS -> { Playback.prev(); true }
-        // Nút micro trên điều khiển TV: mở trợ lý AI và nghe ngay (nếu hệ thống chuyển phím này cho app)
-        KeyEvent.KEYCODE_SEARCH, KeyEvent.KEYCODE_VOICE_ASSIST, KeyEvent.KEYCODE_ASSIST ->
-            if (Ai.hasKey.value) { Overlay.aiStart = "ask"; Overlay.ai.value = true; Overlay.aiListen.value = true; true } else super.onKeyDown(keyCode, event)
         else -> super.onKeyDown(keyCode, event)
     }
 }

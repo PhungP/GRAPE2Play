@@ -236,7 +236,7 @@ private fun MobileLibrary(hasPerm: Boolean, askPerm: () -> Unit, onNav: (Screen)
                 }
             }
             item {
-                Box(Modifier.clip(RoundedCornerShape(8.dp)).clickable { Overlay.aiStart = "menu"; Overlay.ai.value = true }.padding(horizontal = 10.dp, vertical = 8.dp)) { T("✨ AI", 15, C.Gold, bold = true) }
+                Box(Modifier.clip(RoundedCornerShape(8.dp)).clickable { Overlay.quickStart = "quick"; Overlay.quick.value = true }.padding(horizontal = 10.dp, vertical = 8.dp)) { T("🔎 Tìm nhanh", 15, C.Gold, bold = true) }
             }
         }
         Row(verticalAlignment = Alignment.CenterVertically) {
@@ -458,7 +458,6 @@ private fun MobileSettings(onOut: () -> Unit) {
             MobileEq()
             BackgroundCard()
             MediaCard()
-            AiCard()
             LanguageCard()
             UpdateCard()
             LogCard()
