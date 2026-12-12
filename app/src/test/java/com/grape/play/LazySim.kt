@@ -29,17 +29,18 @@ internal class LazySim(private val root: String = "/music", private val V: Int =
     }
 
     /** Mô phỏng Library.scanFolder cho một thư mục (không có UI/guard). Trả số file đã đọc thẻ. */
-    fun openFolder(f: FakeFtp, lib: Lib, rel: String, force: Boolean = false, workers: Int = 2): Int {
+    fun openFolder(f: FakeFtp, lib: Lib, rel: String, force: Boolean = false, workers: Int = 2, listOnly: Boolean = false): Int {
         val rec = lib.states[rel]
         val direct0 = FolderReconcile.direct(lib.tracks, PRE, rel)
         val needList = force || rec == null || rec.status == FolderStatus.NEEDS_REFRESH || rec.status == FolderStatus.SCAN_ERROR
-        if (!needList && FolderReconcile.pending(direct0, V).isEmpty()) return 0
-        var direct = direct0; var sig: String? = null
+        if (!needList && (listOnly || FolderReconcile.pending(direct0, V).isEmpty())) return 0
+        var direct = direct0; var sig: String? = null; var subdirs: List<String>? = null
         if (needList) {
             val c = cfg(f)
             val entries = try { FtpConn(c).use { it.connect(); it.list(FtpPaths.join(c.root, rel)) } } catch (e: Exception) {
                 lib.states = FolderIndex.markError(lib.states, rel); return 0
             }
+            subdirs = entries.filter { it.dir && !it.symlink && !ScanFilter.excludedName(it.name) }.map { it.name }.sortedWith(String.CASE_INSENSITIVE_ORDER)
             val lst = entries.filter { !it.dir && isAudioName(it.name) }.map { Listed(it.name, it.size, it.mtime) }
             val diff = FolderReconcile.apply(PRE, rel, direct, lst, V) { p, sz, mt -> mk(p, sz, mt) }
             val gone = direct.map { it.path }.toSet() - diff.tracks.map { it.path }.toSet()
@@ -48,7 +49,7 @@ internal class LazySim(private val root: String = "/music", private val V: Int =
             direct = diff.tracks
             sig = FolderIndex.signatureOf(lst.map { TreeEntry(if (rel.isEmpty()) it.name else "$rel/${it.name}", it.size, it.mtime, true) })
         }
-        val todo = FolderReconcile.pending(direct, V)
+        val todo = if (listOnly) emptyList() else FolderReconcile.pending(direct, V)
         var reads = 0
         if (todo.isNotEmpty()) {
             lib.states = FolderIndex.markScanning(lib.states, rel)
@@ -69,8 +70,11 @@ internal class LazySim(private val root: String = "/music", private val V: Int =
             } finally { sess.close() }
         }
         val left = FolderReconcile.pending(FolderReconcile.direct(lib.tracks, PRE, rel), V).size
-        lib.states = FolderIndex.settle(lib.states, rel, 9, FolderReconcile.direct(lib.tracks, PRE, rel).size, null, left, sig, needList, false)
+        lib.states = FolderIndex.settle(lib.states, rel, 9, FolderReconcile.direct(lib.tracks, PRE, rel).size, subdirs?.size, left, sig, needList, false, subdirs)
         return reads
     }
 
+
+    /** Mô phỏng thêm nguồn / "Quét lại" FTP: CHỈ liệt kê thư mục gốc (Library.scanSource → scanFolder(listOnly)). */
+    fun rootScan(f: FakeFtp, old: Lib? = null): Lib { val lib = old ?: Lib(emptyList(), emptyMap()); openFolder(f, lib, "", force = true, listOnly = true); return lib }
 }

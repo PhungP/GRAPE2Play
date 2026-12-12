@@ -139,6 +139,7 @@ fun SourcesPage(onNav: (Screen) -> Unit) {
     @Composable
     fun Detail(m: Modifier) = DetailPanel(m, scroll = !compact) {
         var picking by remember { mutableStateOf<Source?>(null) }
+        var confirmFull by remember { mutableStateOf<String?>(null) }
         val meta = srcTypes().first { it.id == type }
         val mine = if (type == "local") emptyList() else sources.filter { it.type == type }
         if (!Cloud.isCloud(type)) {
@@ -152,7 +153,19 @@ fun SourcesPage(onNav: (Screen) -> Unit) {
                     Column(Modifier.weight(1f)) { T(s.name, 19, lines = 1); T("${typeLabel(s.type)} · ${all.count { it.src == s.id }} bài" + (if (s.type != "local") SourceState.map.collectAsState().value[s.id].let { st -> " · " + ScanState.label(st ?: ScanState.State.IDLE, all.count { it.src == s.id }) } else "") + (if (s.id in SourceStore.undecryptable.collectAsState().value) " · ⚠ cần nhập lại mật khẩu (khoá bảo mật đã mất)" else ""), 14, C.Muted, lines = 2) }
                     if (Cloud.isCloud(s.type)) Focusable({ picking = if (picking?.id == s.id) null else s }) { T(if (picking?.id == s.id) "Đóng" else "Đổi thư mục", 16, C.Gold, Modifier.padding(12.dp, 8.dp)) }
                     Focusable({ Library.scanSourceAsync(ctx, s) }) { T("Quét lại", 16, C.Gold, Modifier.padding(12.dp, 8.dp)) }
+                    if (s.type == "ftp") Focusable({ confirmFull = if (confirmFull == s.id) null else s.id }) { T(if (confirmFull == s.id) "Đóng" else "Làm mới toàn bộ", 16, C.Gold, Modifier.padding(12.dp, 8.dp)) }
                     Focusable({ Library.removeSource(ctx, s.id) }) { T("Xoá", 16, C.Text, Modifier.padding(12.dp, 8.dp)) }
+                }
+            }
+            // FTP/FTPS: "Quét lại" chỉ liệt kê thư mục gốc. Duyệt cả cây NAS chỉ khi người dùng xác nhận ở đây (không bao giờ tự chạy).
+            mine.firstOrNull { it.id == confirmFull && it.type == "ftp" }?.let { f ->
+                NoteBox {
+                    T("Làm mới toàn bộ “${f.name}”?", 18, C.Text, bold = true, lines = 2)
+                    T("Sẽ duyệt MỌI thư mục trên NAS để lấy lại toàn bộ danh sách và đọc thẻ nhạc của mọi file. Với thư viện lớn việc này có thể mất rất lâu và gây tải cho NAS. Thường chỉ cần mở thư mục cần nghe, hoặc bấm “↻ Làm mới” trong thư mục đó.", 14, C.Muted, lines = 6)
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Focusable({ confirmFull = null; Library.scanSourceAsync(ctx, f, fullFtp = true) }) { T("Làm mới toàn bộ", 16, C.Gold, Modifier.padding(12.dp, 8.dp)) }
+                        Focusable({ confirmFull = null }) { T("Huỷ", 16, C.Text, Modifier.padding(12.dp, 8.dp)) }
+                    }
                 }
             }
             // Đổi thư mục của nguồn đám mây đã đăng nhập: dùng token đã có, không phải đăng nhập lại hay xoá nguồn

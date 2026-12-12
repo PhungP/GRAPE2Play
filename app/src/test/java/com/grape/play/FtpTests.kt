@@ -31,6 +31,7 @@ class FakeFtp(val files: Map<String, ByteArray>, val dirs: Set<String>, val pass
     val cmd = java.util.concurrent.ConcurrentHashMap<String, AtomicInteger>()   // số lệnh theo tên
     val peakControls = AtomicInteger(); val totalControls = AtomicInteger()
     fun count(n: String) = cmd[n]?.get() ?: 0
+    fun resetCounts() { cmd.clear() }
     val restOffsets = CopyOnWriteArrayList<Long>()
     val openControls = AtomicInteger()
     val listCalls = AtomicInteger()

@@ -81,6 +81,36 @@ class FolderScanStateTests {
         assertEquals(m["tab\there/x\\y\nz"], back["tab\there/x\\y\nz"])
     }
 
+    @Test fun subdirs_roundTrip_unknownVsEmptyVsNames_unicodeAndSpecialChars() {
+        var m = FolderIndex.settle(emptyMap(), "", 1, 0, 3, 0, "s", true, false, listOf("Nhạc Việt", "tab\there", "x\\y\nz"))
+        m = FolderIndex.settle(m, "Trống", 1, 0, 0, 0, "s", true, false, emptyList())
+        m = FolderIndex.settle(m, "ChuaBiet", 1, 0, null, 0, null, false, false)
+        val back = FolderIndex.decode(FolderIndex.encode(m))!!
+        assertEquals(listOf("Nhạc Việt", "tab\there", "x\\y\nz"), back[""]!!.subdirs)
+        assertEquals(emptyList<String>(), back["Trống"]!!.subdirs)
+        assertNull("chưa liệt kê = chưa biết", back["ChuaBiet"]!!.subdirs)
+        assertEquals(m, back)
+    }
+
+    @Test fun subdirs_keptWhenLaterSettleDoesNotRelist() {
+        var m = FolderIndex.settle(emptyMap(), "A", 1, 1, 2, 0, "s", true, false, listOf("x", "y"))
+        m = FolderIndex.settle(m, "A", 2, 1, null, 0, null, false, false)
+        assertEquals(listOf("x", "y"), m["A"]!!.subdirs)
+        m = FolderIndex.settle(m, "A", 3, 1, 1, 0, "s2", true, false, listOf("x"))
+        assertEquals(listOf("x"), m["A"]!!.subdirs)
+    }
+
+    @Test fun decode_v1FileFrom350_readsWithUnknownSubdirs() {
+        val v1 = "GRAPE-FOLDERS 1\nA\tMETADATA_COMPLETE\t5\t6\t2\t0\t0\tabc\nEND 1\n"
+        val r = FolderIndex.decode(v1)!!
+        assertEquals(FolderStatus.METADATA_COMPLETE, r["A"]!!.status); assertEquals(2, r["A"]!!.files); assertNull(r["A"]!!.subdirs)
+    }
+
+    @Test fun applyTree_keepsSubdirsOfExistingRecord() {
+        val old = FolderIndex.settle(emptyMap(), "a", 1, 1, 1, 1, "s", true, false, listOf("k"))
+        assertEquals(listOf("k"), FolderIndex.applyTree(old, listOf(e("a/1.flac")), 2, true)["a"]!!.subdirs)
+    }
+
     @Test fun codec_rejectsTruncatedOrForeign_keepsGoodLinesOnSingleBadLine() {
         val m = FolderIndex.applyTree(emptyMap(), listOf(e("a/1.flac"), e("b/2.flac")), 1, true)
         val raw = FolderIndex.encode(m)

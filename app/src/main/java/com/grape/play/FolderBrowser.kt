@@ -41,7 +41,9 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import java.util.TreeMap
 
-private class Node(val name: String) {
+internal class Node(val name: String) {
+    /** Thư mục của nguồn FTP/FTPS: (id nguồn, đường dẫn tương đối). null = không phải FTP. Có thể là thư mục chưa liệt kê (không có bài). */
+    var ftp: Pair<String, String>? = null
     val dirs = TreeMap<String, Node>(String.CASE_INSENSITIVE_ORDER)
     val tracks = ArrayList<Track>()
     fun all(): List<Track> = tracks + dirs.values.flatMap { it.all() }
@@ -50,12 +52,23 @@ private class Node(val name: String) {
     fun first(): Track? = tracks.firstOrNull() ?: dirs.values.firstNotNullOfOrNull { it.first() }
 }
 
-private fun build(all: List<Track>): Node {
+internal fun build(all: List<Track>, ftpIds: Collection<String> = emptyList(), states: Map<String, Map<String, FolderRec>> = emptyMap()): Node {
     val root = Node("")
     for (t in all) {
         val s = segs(t); var n = root
         for (i in 0 until s.size - 1) n = n.dirs.getOrPut(s[i]) { Node(s[i]) }
         n.tracks += t
+    }
+    // Nguồn FTP/FTPS: thêm thư mục đã liệt kê nhưng chưa có bài (và thư mục con chưa mở) từ hồ sơ thư mục; gắn khoá (nguồn, đường dẫn) cho mọi thư mục của nguồn
+    for (id in ftpIds.toSet() + all.filter { it.path.startsWith("ftp://") }.map { it.src }) {
+        val rec = states[id] ?: continue
+        val node = root.dirs.getOrPut(SourceStore.name(id)) { Node(SourceStore.name(id)) }
+        fun tag(n: Node, rel: String) {
+            n.ftp = id to rel
+            for (sub in rec[rel]?.subdirs.orEmpty()) n.dirs.getOrPut(sub) { Node(sub) }
+            for (c in n.dirs.values.toList()) tag(c, if (rel.isEmpty()) c.name else "$rel/${c.name}")
+        }
+        tag(node, "")
     }
     return root
 }
@@ -203,7 +216,7 @@ private fun SourceLogo(type: String?, modifier: Modifier) {
 
 /** Ô thư mục: vuông 1:1, nền màu phẳng tối dịu, ở giữa một biểu tượng trắng và một chữ cái lớn; không viền, không chữ nhỏ, không đổ bóng. Tên thư mục ở dưới. */
 @Composable
-internal fun FolderTile(name: String, count: Int, cover: Track?, unit: String = "bài", srcType: String? = null, volRoot: String? = null, onClick: () -> Unit) {
+internal fun FolderTile(name: String, count: Int, cover: Track?, unit: String = "bài", srcType: String? = null, volRoot: String? = null, note: String? = null, onClick: () -> Unit) {
     val ctx = androidx.compose.ui.platform.LocalContext.current
     val meta = AiMeta.map[name]
     val shown = meta?.title?.takeIf { it.isNotBlank() } ?: name
@@ -227,7 +240,7 @@ internal fun FolderTile(name: String, count: Int, cover: Track?, unit: String = 
             }
             Spacer(Modifier.height(8.dp))
             T(shown, 19, bold = true, lines = 2)
-            if (count >= 0) T("$count $unit", 15, color = C.Muted)
+            if (count >= 0) T("$count $unit", 15, color = C.Muted) else if (note != null) T(note, 15, color = C.Muted)
             if (volRoot != null) {
                 // Dung lượng còn trống / tổng (đọc ở luồng nền; không hiện nếu không đọc được) và trạng thái đang quét
                 val space by androidx.compose.runtime.produceState<Pair<Long, Long>?>(null, volRoot) { value = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { StorageVolumes.space(volRoot) } }
@@ -244,7 +257,10 @@ internal fun FolderTile(name: String, count: Int, cover: Track?, unit: String = 
 @Composable
 fun FolderBrowser(all: List<Track>, onNav: (Screen) -> Unit, onScope: ((List<Track>) -> Unit)? = null, grid: Boolean = true, wanted: List<String> = emptyList()) {
     val compact = LocalCompact.current
-    val root = remember(all) { build(all) }
+    val appCtx = LocalContext.current
+    val ftpStates by Library.folderStore(appCtx).flow.collectAsState()
+    val ftpIds = remember(wanted, ftpStates) { wanted.filter { SourceStore.get(it)?.type == "ftp" } }
+    val root = remember(all, ftpStates, ftpIds) { build(all, ftpIds, ftpStates) }
     var crumbs by LibNav.crumbs
     var node = root
     var resolved = 0
@@ -259,11 +275,18 @@ fun FolderBrowser(all: List<Track>, onNav: (Screen) -> Unit, onScope: ((List<Tra
     val dirs = remember(node, crumbs, SourceOrder.order.value) { if (crumbs.isEmpty()) node.dirs.values.sortedBy { SourceOrder.rankOfName(it.name) } else node.dirs.values.toList() }
     val cur = Playback.queue.collectAsState().value.getOrNull(Playback.index.collectAsState().value)
     // Thư mục FTP/FTPS: mở thư mục mới kích hoạt quét (liệt kê + đọc thẻ) CHỈ thư mục này, nền, theo lô; dữ liệu cache hiện sẵn (xem Library.scanFolder)
-    val appCtx = LocalContext.current
-    val ftpSrc = remember(node) { node.tracks.firstOrNull { it.path.startsWith("ftp://") }?.let { it.src to FolderIndex.parentOf(it.path.removePrefix("ftp://${it.src}/")) } }
+    val ftpSrc = node.ftp
     LaunchedEffect(crumbs, ftpSrc) { ftpSrc?.let { Library.openFolderAsync(appCtx, it.first, it.second) } }
     val folderBusy by Library.folderBusy.collectAsState()
     val updating = ftpSrc != null && "${ftpSrc.first}|${ftpSrc.second}" in folderBusy
+    /** Ghi chú trạng thái cho ô thư mục FTP chưa có bài: chưa mở / đang cập nhật / trống. null = hiện số bài như thường. */
+    fun ftpNote(d: Node): String? {
+        val f = d.ftp ?: return null
+        if ("${f.first}|${f.second}" in folderBusy) return "Đang cập nhật…"
+        if (d.count > 0) return null
+        val rec = ftpStates[f.first]?.get(f.second) ?: return "Chưa mở"
+        return if (rec.files == 0 && rec.subdirs?.isEmpty() == true) "Trống" else null
+    }
     // TV: hàng nút của Thư viện thao tác trên thư mục đang mở; nút Back của điều khiển đi lên một cấp (đã có BackHandler ở trên).
     if (onScope != null) LaunchedEffect(node) { onScope(node.all()) }
 
@@ -281,7 +304,7 @@ fun FolderBrowser(all: List<Track>, onNav: (Screen) -> Unit, onScope: ((List<Tra
         }
         if (crumbs.isEmpty()) {
             // Nguồn từ xa (NAS/DLNA/đám mây) đang hiện nhưng chưa có bài nào = chưa quét: nói rõ thay vì để trống.
-            val have = remember(all) { all.mapTo(HashSet()) { it.src } }
+            val have = remember(all, ftpStates) { all.mapTo(HashSet()) { it.src } + ftpStates.filter { it.value[""] != null }.keys }
             val unscanned = wanted.filter { it !in have }.mapNotNull { SourceStore.get(it)?.name }
             if (unscanned.isNotEmpty()) T("Chưa có bài từ: ${unscanned.joinToString(", ")}. Bấm quét ở hộp Nguồn để lấy thư mục của nguồn này.", if (compact) 13 else 15, C.Muted, lines = 3)
         }
@@ -290,7 +313,7 @@ fun FolderBrowser(all: List<Track>, onNav: (Screen) -> Unit, onScope: ((List<Tra
                 Focusable({ crumbs = crumbs + d.name }, Modifier.fillMaxWidth(), RoundedCornerShape(10.dp)) {
                     Row(Modifier.padding(14.dp, 9.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(14.dp)) {
                         val v0 = if (crumbs.isEmpty()) d.first()?.takeIf { it.src == "local" }?.let { localRoot(it.path) } else null
-                        if (v0 != null) SourceLogo("vol:" + StorageVolumes.kindOf(v0).name, Modifier.size(if (compact) 22.dp else 26.dp)) else T("📁", if (compact) 17 else 20); T(d.name, if (compact) 16 else 19, bold = true, modifier = Modifier.weight(1f), lines = 1); T("${d.count} bài", if (compact) 12 else 14, C.Muted)
+                        if (v0 != null) SourceLogo("vol:" + StorageVolumes.kindOf(v0).name, Modifier.size(if (compact) 22.dp else 26.dp)) else T("📁", if (compact) 17 else 20); T(d.name, if (compact) 16 else 19, bold = true, modifier = Modifier.weight(1f), lines = 1); T(ftpNote(d) ?: "${d.count} bài", if (compact) 12 else 14, C.Muted)
                     }
                 }
             }
@@ -304,7 +327,7 @@ fun FolderBrowser(all: List<Track>, onNav: (Screen) -> Unit, onScope: ((List<Tra
             items(dirs, key = { "d:" + it.name }) { d ->
                 val t0 = if (crumbs.isEmpty()) d.first() else null
                 val vol = if (t0 != null && t0.src == "local") localRoot(t0.path) else null
-                FolderTile(d.name, d.count, d.first(), srcType = if (vol != null) "vol:" + StorageVolumes.kindOf(vol).name else t0?.src?.let { SourceStore.get(it)?.type }, volRoot = vol) { crumbs = crumbs + d.name }
+                FolderTile(d.name, if (ftpNote(d) != null) -1 else d.count, d.first(), note = ftpNote(d), srcType = if (vol != null) "vol:" + StorageVolumes.kindOf(vol).name else t0?.src?.let { SourceStore.get(it)?.type }, volRoot = vol) { crumbs = crumbs + d.name }
             }
             // TV, kiểu Lưới: bài hát cũng là ô có ảnh bìa (như thư mục); điện thoại giữ dòng ngang.
             if (compact) itemsIndexed(direct, span = { _, _ -> GridItemSpan(maxLineSpan) }) { i, t ->

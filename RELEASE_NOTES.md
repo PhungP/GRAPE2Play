@@ -1,3 +1,34 @@
+# GRAPE2Play 3.5.1 — Ghi chú phát hành
+
+**FTP/FTPS: bỏ hẳn việc quét cả cây NAS. Thêm nguồn chỉ liệt kê thư mục gốc; mỗi thư mục chỉ được liệt kê và đọc thẻ nhạc khi bạn mở nó.** Cùng applicationId `com.grape.play` và cùng khoá ký với 3.5.0.
+
+**Chưa được thử trên NAS thật (Synology…) hay thiết bị thật (TV/điện thoại); chỉ có unit test (máy chủ FTP giả), mô phỏng và biên dịch. FTPS chưa thử với bất kỳ máy chủ nào. Chưa có Compose UI test; cuộn/focus trên Android TV chưa kiểm.**
+
+- **Vì sao:** log từ máy thật cho thấy 3.5.0 vẫn duyệt đệ quy cả NAS khi thêm nguồn (12.637 lệnh MLSD, hơn 30 phút, chưa xong). Bản này bỏ cách đó.
+- **Thêm nguồn / sửa nguồn / "Quét lại" (từng nguồn hoặc tất cả):** với FTP/FTPS chỉ liệt kê thư mục gốc — một lệnh MLSD (hoặc LIST nếu máy chủ không có MLSD); không đệ quy, không đọc thẻ nhạc, không SIZE/MDTM/RETR.
+- **Màn Thư mục:** thư mục chưa quét vẫn hiện (nhãn "Chưa mở" / "Đang cập nhật…" / "Trống"). Mở thư mục nào chỉ liệt kê đúng thư mục đó và đọc thẻ các file nằm trực tiếp trong đó; thư mục con không bị đụng. "↻ Làm mới" làm mới đúng thư mục đang mở.
+- **Danh sách thư mục con được lưu** (cache khôi phục sau khi khởi động lại, không quét lại NAS). Cache 3.5.0 đọc được, không mất bài.
+- **Trang Nguồn:** nút mới **"Làm mới toàn bộ"** cho FTP/FTPS, có khung xác nhận; chỉ khi bấm xác nhận mới duyệt cả NAS.
+- **Album/Nghệ sĩ/Thể loại/Tìm kiếm** chỉ có dữ liệu của thư mục đã mở.
+- Không đổi âm thanh, UPnP, SMB, WebDAV, Google Drive.
+
+<!-- EN -->
+# GRAPE2Play 3.5.1 — Release notes
+
+**FTP/FTPS: whole-NAS scanning is gone. Adding a source lists only the root folder; each folder is listed and its tags read only when you open it.** Same applicationId `com.grape.play` and signing key as 3.5.0.
+
+**Not tested on a real NAS (Synology…) or real devices (TV/phone); only unit tests (fake FTP server), simulation and build. FTPS has not been tested with any server. No Compose UI tests; scrolling/focus on Android TV is unchecked.**
+
+- **Why:** a log from a real device showed 3.5.0 still walked the whole NAS when adding a source (12,637 MLSD commands, over 30 minutes, unfinished). This version removes that.
+- **Add / edit / "Rescan" (one source or all):** for FTP/FTPS this lists only the root folder — one MLSD (or LIST if the server has no MLSD); no recursion, no tag reads, no SIZE/MDTM/RETR.
+- **Folders screen:** unscanned folders still appear ("Not opened yet" / "Updating…" / "Empty"). Opening a folder lists just that folder and reads tags of files directly in it; subfolders are untouched. "↻ Refresh" refreshes only the open folder.
+- **Subfolder lists are stored** (cache restores after restart, no NAS rescan). The 3.5.0 cache still loads; no tracks are lost.
+- **Sources page:** new **"Refresh everything"** button for FTP/FTPS with a confirmation box; only after confirming does it walk the whole NAS.
+- **Album/Artist/Genre/Search** only have data from folders you have opened.
+- No change to audio, UPnP, SMB, WebDAV or Google Drive.
+
+---
+
 # GRAPE2Play 3.5.0 — Ghi chú phát hành
 
 **Quét NAS qua FTP/FTPS nhanh hơn nhiều: chỉ liệt kê cây thư mục khi thêm nguồn, đọc thẻ nhạc khi bạn mở thư mục.** Cùng applicationId `com.grape.play` và cùng khoá ký với 3.4.1.

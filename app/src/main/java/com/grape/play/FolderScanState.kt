@@ -16,7 +16,9 @@ enum class FolderStatus {
  * Hồ sơ một thư mục. [path] là đường dẫn tương đối trong nguồn ("" = gốc). [files]/[dirs]: số file nhạc trực tiếp / thư mục con có nhạc.
  * [pending]: số file trực tiếp chưa có thẻ nhạc hợp lệ. [sig]: dấu vết danh sách trực tiếp (tên+size+mtime) để phát hiện thay đổi. treeAt/metaAt = 0: chưa biết.
  */
-data class FolderRec(val path: String, val status: FolderStatus, val treeAt: Long, val metaAt: Long, val files: Int, val dirs: Int, val pending: Int, val sig: String)
+data class FolderRec(val path: String, val status: FolderStatus, val treeAt: Long, val metaAt: Long, val files: Int, val dirs: Int, val pending: Int, val sig: String,
+                     /** Tên thư mục con do máy chủ liệt kê (đã lọc tên loại trừ). null = chưa liệt kê thư mục này nên chưa biết; rỗng = đã liệt kê, không có thư mục con. */
+                     val subdirs: List<String>? = null)
 
 /** Một file nhạc sau Tree Scan: [rel] = đường dẫn tương đối trong nguồn; [hasMeta] = đã có thẻ nhạc hợp lệ (ver ≥ phiên bản hiện hành). */
 data class TreeEntry(val rel: String, val size: Long, val mtime: Long, val hasMeta: Boolean)
@@ -59,7 +61,7 @@ object FolderIndex {
                 o.status == FolderStatus.NEEDS_REFRESH -> FolderStatus.NEEDS_REFRESH
                 else -> FolderStatus.TREE_INDEXED
             }
-            out[d] = FolderRec(d, status, now, o?.metaAt ?: 0L, files, dirs, pending, sig)
+            out[d] = FolderRec(d, status, now, o?.metaAt ?: 0L, files, dirs, pending, sig, o?.subdirs)
         }
         return out
     }
@@ -83,10 +85,10 @@ object FolderIndex {
      * Chốt hồ sơ MỘT thư mục sau lần quét theo yêu cầu. [error] = lần quét dở/lỗi (dữ liệu nhạc vẫn được giữ). Không đụng thư mục khác.
      * [dirs] truyền null để giữ số thư mục con cũ (quét theo yêu cầu chỉ liệt kê file trực tiếp).
      */
-    fun settle(m: Map<String, FolderRec>, p: String, now: Long, files: Int, dirs: Int?, pending: Int, sig: String?, listed: Boolean, error: Boolean): Map<String, FolderRec> {
+    fun settle(m: Map<String, FolderRec>, p: String, now: Long, files: Int, dirs: Int?, pending: Int, sig: String?, listed: Boolean, error: Boolean, subdirs: List<String>? = null): Map<String, FolderRec> {
         val o = m[p]
         val st = when { pending == 0 -> FolderStatus.METADATA_COMPLETE; error -> FolderStatus.SCAN_ERROR; else -> FolderStatus.TREE_INDEXED }
-        val r = FolderRec(p, st, if (listed) now else (o?.treeAt ?: 0L), if (pending == 0 || (o?.pending ?: 0) > pending) now else (o?.metaAt ?: 0L), files, dirs ?: (o?.dirs ?: 0), pending, sig ?: (o?.sig ?: ""))
+        val r = FolderRec(p, st, if (listed) now else (o?.treeAt ?: 0L), if (pending == 0 || (o?.pending ?: 0) > pending) now else (o?.metaAt ?: 0L), files, dirs ?: (o?.dirs ?: 0), pending, sig ?: (o?.sig ?: ""), subdirs ?: o?.subdirs)
         return m + (p to r)
     }
 
@@ -99,7 +101,9 @@ object FolderIndex {
     }
 
     // ---- Lưu trữ: văn bản, mỗi thư mục một dòng, có dòng cuối "END n" để phát hiện file cụt ----
-    private const val HEAD = "GRAPE-FOLDERS 1"
+    private const val HEAD = "GRAPE-FOLDERS 2"
+    private const val HEAD_V1 = "GRAPE-FOLDERS 1"      // bản 3.5.0: chưa có danh sách thư mục con (đọc được, subdirs = null)
+    private const val SEP = '\u0001'
     private fun esc(s: String) = buildString { for (c in s) when (c) { '\\' -> append("\\\\"); '\t' -> append("\\t"); '\n' -> append("\\n"); '\r' -> append("\\r"); else -> append(c) } }
     private fun unesc(s: String): String? {
         val b = StringBuilder(); var i = 0
@@ -119,15 +123,24 @@ object FolderIndex {
             // METADATA_SCANNING không bền vững: sau khởi động không có tiến trình nào đang đọc
             val st = if (r.status == FolderStatus.METADATA_SCANNING) FolderStatus.TREE_INDEXED else r.status
             append(esc(r.path)).append('\t').append(st.name).append('\t').append(r.treeAt).append('\t').append(r.metaAt).append('\t')
-                .append(r.files).append('\t').append(r.dirs).append('\t').append(r.pending).append('\t').append(r.sig).append('\n')
+                .append(r.files).append('\t').append(r.dirs).append('\t').append(r.pending).append('\t').append(r.sig).append('\t')
+                .append(r.subdirs?.let { l -> "+" + l.joinToString(SEP.toString()) { esc(it) } } ?: "-").append('\n')
         }
         append("END ").append(m.size).append('\n')
+    }
+
+    private fun decodeDirs(f: String): List<String>? {
+        if (f == "-") return null
+        if (!f.startsWith("+")) throw IllegalArgumentException("subdirs")
+        val body = f.substring(1)
+        return if (body.isEmpty()) emptyList() else body.split(SEP).map { unesc(it) ?: throw IllegalArgumentException("subdirs") }
     }
 
     /** Null nếu file sai đầu/cụt (không có dòng END khớp số dòng): người gọi coi mọi thư mục là chưa biết, KHÔNG xoá dữ liệu nhạc. Dòng hỏng lẻ tẻ bị bỏ qua. */
     fun decode(raw: String): Map<String, FolderRec>? {
         val lines = raw.split('\n')
-        if (lines.firstOrNull() != HEAD) return null
+        val v2 = lines.firstOrNull() == HEAD
+        if (!v2 && lines.firstOrNull() != HEAD_V1) return null
         val endIdx = lines.indexOfLast { it.startsWith("END ") }
         if (endIdx < 0) return null
         val declared = lines[endIdx].removePrefix("END ").toIntOrNull() ?: return null
@@ -135,10 +148,10 @@ object FolderIndex {
         if (body.size != declared) return null
         val out = LinkedHashMap<String, FolderRec>()
         for (ln in body) {
-            val f = ln.split('\t'); if (f.size != 8) continue
+            val f = ln.split('\t'); if (f.size != (if (v2) 9 else 8)) continue
             val p = unesc(f[0]) ?: continue
             val st = runCatching { FolderStatus.valueOf(f[1]) }.getOrNull() ?: continue
-            val r = runCatching { FolderRec(p, st, f[2].toLong(), f[3].toLong(), f[4].toInt(), f[5].toInt(), f[6].toInt(), f[7]) }.getOrNull() ?: continue
+            val r = runCatching { FolderRec(p, st, f[2].toLong(), f[3].toLong(), f[4].toInt(), f[5].toInt(), f[6].toInt(), f[7], if (v2) decodeDirs(f[8]) else null) }.getOrNull() ?: continue
             out[p] = if (r.status == FolderStatus.METADATA_SCANNING) r.copy(status = FolderStatus.TREE_INDEXED) else r
         }
         return out
@@ -149,14 +162,16 @@ object FolderIndex {
 class FolderStateStore(private val dir: File) {
     private val maps = java.util.concurrent.ConcurrentHashMap<String, Map<String, FolderRec>>()
     private fun file(id: String) = File(dir, "src_$id.folders.txt")
+    /** Toàn bộ hồ sơ thư mục theo nguồn, để giao diện tự cập nhật khi một thư mục được liệt kê/đổi trạng thái. */
+    val flow = kotlinx.coroutines.flow.MutableStateFlow<Map<String, Map<String, FolderRec>>>(emptyMap())
 
     fun get(id: String): Map<String, FolderRec> = maps[id].orEmpty()
 
     fun load(id: String): Map<String, FolderRec> {
         val m = runCatching { file(id).takeIf { it.exists() }?.readText()?.let { FolderIndex.decode(it) } }.getOrNull().orEmpty()
-        maps[id] = m; return m
+        maps[id] = m; flow.value = flow.value + (id to m); return m
     }
-    fun put(id: String, m: Map<String, FolderRec>) { maps[id] = m; save(id) }
+    fun put(id: String, m: Map<String, FolderRec>) { maps[id] = m; flow.value = flow.value + (id to m); save(id) }
     fun update(id: String, f: (Map<String, FolderRec>) -> Map<String, FolderRec>) { synchronized(this) { put(id, f(get(id))) } }
 
     private fun save(id: String) {
@@ -164,7 +179,7 @@ class FolderStateStore(private val dir: File) {
         runCatching { tmp.writeText(FolderIndex.encode(get(id))); if (!tmp.renameTo(f)) { f.writeText(tmp.readText()); tmp.delete() } }
             .onFailure { runCatching { tmp.delete() } }
     }
-    fun remove(id: String) { maps.remove(id); runCatching { file(id).delete() } }
+    fun remove(id: String) { maps.remove(id); flow.value = flow.value - id; runCatching { file(id).delete() } }
 }
 
 /** Một file nhạc do máy chủ liệt kê trong thư mục (đã lọc tên loại trừ / không phải nhạc). */

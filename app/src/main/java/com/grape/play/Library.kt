@@ -338,7 +338,14 @@ object Library {
         guard.commitIfPresent(id, { sourceExists(id) }) { publish(id, items); if (persist) writeCache(ctx, id, items) }
 
     /** Mỗi nguồn chỉ một lần quét tại một thời điểm: yêu cầu quét thứ hai khi lần đầu còn chạy bị BỎ QUA (không chạy song song, không đụng tới trạng thái hủy của lần đầu). */
-    suspend fun scanSource(ctx: Context, s: Source) = withContext(Dispatchers.IO) {
+    suspend fun scanSource(ctx: Context, s: Source, fullFtp: Boolean = false) = withContext(Dispatchers.IO) {
+        if (s.type == "ftp" && !fullFtp) {
+            // FTP/FTPS: thêm / sửa / "Quét lại" CHỈ liệt kê thư mục gốc (một lệnh MLSD/LIST): không đệ quy, không đọc thẻ nhạc. Thư mục con liệt kê khi người dùng mở.
+            SourceState.set(s.id, ScanState.State.CONNECTING)
+            scanFolder(ctx, s.id, "", force = true, listOnly = true)
+            if (sourceExists(s.id)) SourceState.set(s.id, if (folderStore(ctx).get(s.id)[""]?.status == FolderStatus.SCAN_ERROR || folderStore(ctx).get(s.id)[""] == null) ScanState.State.FAILED else ScanState.State.READY)
+            return@withContext
+        }
         if (!guard.tryAcquire(s.id)) {
             AppLog.i("Library", "quét ${s.name}: nguồn này đang được quét — bỏ qua yêu cầu quét thêm")
             return@withContext
@@ -529,7 +536,7 @@ object Library {
      * thì liệt kê MỘT thư mục (một lệnh MLSD/LIST) và đối chiếu; (3) chỉ đọc thẻ nhạc các file TRỰC TIẾP chưa có thẻ, theo lô, ghi và cập nhật sau mỗi lô.
      * Không đọc thư mục con. Lỗi/mất kết nối giữ nguyên dữ liệu đã có. Chờ lần quét toàn nguồn đang chạy (cùng khoá nguồn) rồi mới chạy.
      */
-    suspend fun scanFolder(ctx: Context, srcId: String, rel: String, force: Boolean = false) = withContext(Dispatchers.IO) {
+    suspend fun scanFolder(ctx: Context, srcId: String, rel: String, force: Boolean = false, listOnly: Boolean = false) = withContext(Dispatchers.IO) {
         val s = SourceStore.get(srcId) ?: return@withContext
         if (s.type != "ftp") return@withContext
         val key = "$srcId|$rel"
@@ -539,7 +546,7 @@ object Library {
         val now0 = System.currentTimeMillis()
         val direct0 = FolderReconcile.direct(cached(srcId), prefix, rel)
         val needList = force || rec0 == null || rec0.status == FolderStatus.NEEDS_REFRESH || rec0.status == FolderStatus.SCAN_ERROR || now0 - rec0.treeAt > FOLDER_TTL_MS
-        if (!needList && FolderReconcile.pending(direct0, META_VER).isEmpty()) return@withContext     // cache đủ và còn mới: không gửi lệnh nào
+        if (!needList && (listOnly || FolderReconcile.pending(direct0, META_VER).isEmpty())) return@withContext     // cache đủ và còn mới: không gửi lệnh nào
         if (!folderInFlight.add(key)) return@withContext
         folderBusy.value = folderBusy.value + key
         var held = false; var counted = false
@@ -553,7 +560,7 @@ object Library {
             val ep = guard.epoch()
             fun stopped() = guard.cancelledSince(ep) || !sourceExists(srcId)
             val cfg = FtpConfig.from(s); val stats = FtpStats()
-            var files: Int; var sig: String? = null; var listed = false; var error = false
+            var files: Int; var sig: String? = null; var listed = false; var error = false; var subdirs: List<String>? = null
             var direct = FolderReconcile.direct(cached(srcId), prefix, rel)
             status.value = "Đang mở thư mục ${s.name}/$rel…"
             if (needList) {
@@ -568,16 +575,19 @@ object Library {
                     status.value = "Không liệt kê được thư mục — giữ nguyên dữ liệu đã có"
                     return@withContext
                 }
+                subdirs = entries.filter { it.dir && !it.symlink && !ScanFilter.excludedName(it.name) }.map { it.name }.sortedWith(String.CASE_INSENSITIVE_ORDER)
                 val lst = entries.filter { !it.dir && !ScanFilter.excludedName(it.name) && isAudioName(it.name) && (!it.symlink || isAudioName(it.name)) }.map { Listed(it.name, it.size, it.mtime) }
                 val diff = FolderReconcile.apply(prefix, rel, direct, lst, META_VER) { p, sz, mt -> placeholderTrack(p, srcId, sz, mt) }
                 val keep = diff.tracks.mapTo(HashSet()) { it.path }
                 commitFolder(ctx, srcId, diff.tracks.associateBy { it.path }, diff.tracks, direct.filter { it.path !in keep }.mapTo(HashSet()) { it.path }, true)
                 direct = diff.tracks; listed = true
+                // Công bố ngay danh sách thư mục con (giao diện hiện thư mục con trước khi đọc xong thẻ nhạc)
+                if (sourceExists(srcId)) store.update(srcId) { FolderIndex.settle(it, rel, System.currentTimeMillis(), diff.tracks.size, subdirs?.size, FolderReconcile.pending(diff.tracks, META_VER).size, null, true, false, subdirs) }
                 sig = FolderIndex.signatureOf(lst.map { TreeEntry(if (rel.isEmpty()) it.name else "$rel/${it.name}", it.size, it.mtime, true) })
                 AppLog.i("Library", "mở thư mục $key: ${lst.size} file · +${diff.added} đổi ${diff.changed} −${diff.removed}")
             }
             files = direct.size
-            var todo = FolderReconcile.pending(direct, META_VER)
+            var todo = if (listOnly) emptyList() else FolderReconcile.pending(direct, META_VER)
             if (todo.isNotEmpty() && !stopped()) {
                 store.update(srcId) { FolderIndex.markScanning(it, rel) }
                 val workers = minOf(ScanConfig.ftpWorkers(), 2)
@@ -613,7 +623,7 @@ object Library {
             }
             val pendingLeft = FolderReconcile.pending(direct, META_VER).size
             val now = System.currentTimeMillis()
-            if (sourceExists(srcId)) store.update(srcId) { FolderIndex.settle(it, rel, now, direct.size, null, pendingLeft, sig, listed, error && pendingLeft > 0) }
+            if (sourceExists(srcId)) store.update(srcId) { FolderIndex.settle(it, rel, now, direct.size, subdirs?.size, pendingLeft, sig, listed, error && pendingLeft > 0, subdirs) }
             status.value = if (pendingLeft == 0) "Đã cập nhật thư mục ${s.name}/$rel" else "Thư mục ${s.name}/$rel: còn $pendingLeft file chưa đọc được thẻ"
             AppLog.i("Library", "mở thư mục $key: xong · ${direct.size} file · còn chờ $pendingLeft · ${stats.toLine()}")
         } catch (e: Exception) {
@@ -631,7 +641,8 @@ object Library {
     /** Gỡ bản ghi của nguồn đã bị xoá khỏi thư viện trong RAM (an toàn nếu đã gỡ; chỉ khi nguồn thật sự không còn). */
     private fun dropIfRemoved(id: String) = guard.withLock(id) { if (!sourceExists(id)) drop(id) }
 
-    fun scanSourceAsync(ctx: Context, s: Source) { scope.launch { scanSource(ctx.applicationContext, s) } }
+    /** [fullFtp] = true chỉ khi người dùng chủ động "Làm mới toàn bộ nguồn" (có xác nhận): khi đó FTP mới duyệt đệ quy toàn nguồn. */
+    fun scanSourceAsync(ctx: Context, s: Source, fullFtp: Boolean = false) { scope.launch { scanSource(ctx.applicationContext, s, fullFtp) } }
     fun rescanAllAsync(ctx: Context) { scope.launch { rescanLocal(ctx.applicationContext); SourceStore.list.value.forEach { scanSource(ctx.applicationContext, it) } } }
     /** Chạy giao dịch xoá nguồn trên luồng nền của Library (Dispatchers.IO), không bao giờ trên luồng gọi. */
     private val removeExec = java.util.concurrent.Executor { r -> scope.launch { r.run() } }
