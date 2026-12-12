@@ -26,6 +26,7 @@ class FakeFtp(val files: Map<String, ByteArray>, val dirs: Set<String>, val pass
     @Volatile var failListFor: Set<String> = emptySet()
     @Volatile var latencyMs = 0L                // độ trễ mạng giả lập cho MỖI lệnh điều khiển (đơn vị ms)
     @Volatile var maxControls = Int.MAX_VALUE   // quá số kết nối điều khiển cùng lúc → 421
+    @Volatile var globArgs = false              // giả lập ProFTPD: đối số MLSD/LIST là mẫu glob → tên có [ ] * ? không khớp, trả danh sách rỗng
     @Volatile var noMtime = false               // MLSD không có fact "modify"
     val mtimes = java.util.concurrent.ConcurrentHashMap<String, String>()   // đường dẫn → modify (đổi để mô phỏng file bị sửa)
     val cmd = java.util.concurrent.ConcurrentHashMap<String, AtomicInteger>()   // số lệnh theo tên
@@ -60,7 +61,7 @@ class FakeFtp(val files: Map<String, ByteArray>, val dirs: Set<String>, val pass
             if (nowOpen > maxControls) { say("421 Too many connections"); return }
             say("220 fake ftp")
             var ok = false; var rest = 0L; var pasv: ServerSocket? = null
-            var user = ""
+            var user = ""; var cwd = "/"
             while (true) {
                 val line = inp.readLine() ?: break
                 val cmd = line.substringBefore(' ').uppercase(); val arg = line.substringAfter(' ', "")
@@ -93,8 +94,10 @@ class FakeFtp(val files: Map<String, ByteArray>, val dirs: Set<String>, val pass
                         if (drop) { c.close(); return }
                         if (aborted) say("426 Connection closed; transfer aborted") else say("226 done")
                     }
+                    "CWD" -> { val d = arg.trimEnd('/').ifEmpty { "/" }; if (d == "/" || d in dirs || files.keys.any { it.startsWith("$d/") }) { cwd = d; say("250 ok") } else say("550 no such directory") }
                     "MLSD", "LIST", "NLST" -> {
-                        val dir = arg.ifEmpty { "/" }
+                        val globbed = globArgs && arg.isNotEmpty() && arg.any { it in "[]*?" }
+                        val dir = arg.ifEmpty { cwd }
                         if (cmd == "MLSD" && !mlst) { say("500 MLSD not understood"); continue }
                         if (dir in failListFor) { say("550 permission denied"); continue }
                         if (dir != "/" && dir !in dirs && files.keys.none { it.startsWith(dir.trimEnd('/') + "/") }) { say("550 no such directory"); continue }
@@ -102,7 +105,7 @@ class FakeFtp(val files: Map<String, ByteArray>, val dirs: Set<String>, val pass
                         say("150 listing")
                         val d = pasv!!.accept()
                         val sb = StringBuilder()
-                        for ((n, isDir) in children(dir)) {
+                        for ((n, isDir) in (if (globbed) emptyList() else children(dir))) {
                             val full = dir.trimEnd('/') + "/" + n; val size = files[full]?.size ?: 0
                             if (cmd == "MLSD") sb.append("type=${if (isDir) "dir" else "file"};size=$size;" + (if (noMtime) "" else "modify=${mtimes[full] ?: "20240102030405"};") + " $n\r\n")
                             else sb.append("${if (isDir) "d" else "-"}rw-r--r-- 1 user group $size Jan 02 03:04 $n\r\n")

@@ -1,3 +1,26 @@
+# GRAPE2Play 3.5.5 — Ghi chú phát hành
+
+**Sửa thư mục FTP có dấu [ ] ( ) * ? trong tên (vd. "Album … [24bit-96kHz]") hiện trống dù có file.** Cùng applicationId `com.grape.play` và cùng khoá ký với 3.5.4.
+
+**Chưa được thử trên NAS thật sau bản sửa này; chỉ có unit test với máy chủ FTP giả (mô phỏng kiểu glob) và biên dịch. Nguyên nhân là suy luận từ log, chưa xác nhận trên Synology.**
+
+- **FTP/FTPS:** liệt kê thư mục bằng CWD rồi MLSD/LIST không đối số, vì một số máy chủ (ProFTPD…) coi đối số là mẫu glob nên tên có `[ ]` trả danh sách rỗng. Nếu CWD thất bại thì dùng đường dẫn như trước.
+- Thêm test cây A/X/1/Album/Đĩa (mọi cấp hiện file và thư mục con).
+- Không đổi âm thanh, UPnP, SMB, WebDAV.
+
+<!-- EN -->
+# GRAPE2Play 3.5.5 — Release notes
+
+**Fixes FTP folders with [ ] ( ) * ? in the name (e.g. "Album … [24bit-96kHz]") showing empty although they contain files.** Same applicationId `com.grape.play` and signing key as 3.5.4.
+
+**Not tested on a real NAS after this change; only unit tests with a fake FTP server (simulating glob behaviour) and build. The cause is inferred from logs, not confirmed on a Synology.**
+
+- **FTP/FTPS:** folders are listed with CWD followed by argument-less MLSD/LIST, because some servers (ProFTPD…) treat the argument as a glob pattern so names with `[ ]` return an empty list. If CWD fails, the path is used as before.
+- Added an A/X/1/Album/Disc tree test (every level shows files and subfolders).
+- No change to audio, UPnP, SMB or WebDAV.
+
+---
+
 # GRAPE2Play 3.5.4 — Ghi chú phát hành
 
 **Google Drive/OneDrive nguồn lớn không còn quét hàng giờ; FTP mở thư mục lồng nhau không còn bị bỏ qua.** Cùng applicationId `com.grape.play` và cùng khoá ký với 3.5.3.

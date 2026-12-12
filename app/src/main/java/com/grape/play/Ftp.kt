@@ -199,17 +199,21 @@ class FtpConn(val cfg: FtpConfig, private val stats: FtpStats? = null) : Closeab
     fun list(dir: String): List<FtpEntry> {
         val c = cl()
         var arr: Array<FTPFile>? = null
+        // Vào thư mục bằng CWD rồi liệt kê KHÔNG đối số: nhiều máy chủ (ProFTPD trên NAS…) coi đối số của MLSD/LIST là mẫu glob, nên tên thư mục có [ ] * ?
+        // (vd. "Album X [24bit-96kHz]") trả về danh sách rỗng dù thư mục có file. CWD không bị glob. Không CWD được thì dùng đường dẫn như trước.
+        val here = dir != "/" && runCatching { c.changeWorkingDirectory(dir) }.getOrDefault(false)
         if (c.hasFeature("MLST")) {
             stats?.mlsd?.incrementAndGet()
-            val a = c.mlistDir(dir)
+            val a = if (here) c.mlistDir() else c.mlistDir(dir)
             if (FTPReply.isPositiveCompletion(c.replyCode)) arr = a
         }
         if (arr == null) {
             stats?.list?.incrementAndGet()
-            arr = try { c.listFiles(dir) } catch (e: IOException) {
+            fun ls() = if (here) c.listFiles() else c.listFiles(dir)
+            arr = try { ls() } catch (e: IOException) {
                 // Server không trả lời SYST nên không đoán được định dạng LIST: coi là kiểu Unix (phổ biến nhất ở NAS) và thử lại một lần
                 if (e.message?.contains("system type", true) != true) throw e
-                c.configure(org.apache.commons.net.ftp.FTPClientConfig(org.apache.commons.net.ftp.FTPClientConfig.SYST_UNIX)); c.listFiles(dir)
+                c.configure(org.apache.commons.net.ftp.FTPClientConfig(org.apache.commons.net.ftp.FTPClientConfig.SYST_UNIX)); ls()
             }
             if (!FTPReply.isPositiveCompletion(c.replyCode)) throw IOException("FTP không liệt kê được thư mục: ${c.replyString.trim()}")
         }
