@@ -104,13 +104,6 @@ private fun NowPlayingBody(onNav: (Screen) -> Unit, onAdd: () -> Unit, onOut: ()
           Column(Modifier.fillMaxSize().padding(horizontal = if (alu) 0.dp else 40.dp, vertical = if (alu) 0.dp else 20.dp)) {
             if (!alu) Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
                 T("ĐANG PHÁT", 14, sk.inkMuted, spaced = true)
-                Row(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {
-                // Phổ tần và ảnh bìa nằm cùng nhóm với thông tin bài hát
-                Focusable({ Overlay.spectrum.value = true }, shape = RoundedCornerShape(6.dp), ring = C.Gold, selColor = C.Sel) { T("📊 Phổ tần", 16, sk.inkAcc, Modifier.padding(14.dp, 6.dp), bold = true) }
-                Focusable({ Overlay.mediaStart = "now"; Overlay.media.value = true }, shape = RoundedCornerShape(6.dp), ring = C.Gold, selColor = C.Sel) { T("🔍 Tìm ảnh bìa", 16, sk.inkAcc, Modifier.padding(14.dp, 6.dp), bold = true) }
-                Focusable({ Overlay.info.value = true }, shape = RoundedCornerShape(6.dp), ring = C.Gold, selColor = C.Sel) { T("ⓘ Thông tin", 16, sk.inkAcc, Modifier.padding(14.dp, 6.dp), bold = true) }
-                Focusable(onOut, shape = RoundedCornerShape(6.dp), ring = if (alu) AluAmberInk else C.Gold, selColor = if (alu) AluAmberInk.copy(alpha = 0.25f) else C.Sel) { T("Đầu ra · $outName  ▾", 16, sk.inkAcc, Modifier.padding(14.dp, 6.dp), bold = true) }
-                }
             }
             if (!alu) Spacer(Modifier.height(8.dp))
             // Ảnh bìa và hộp thông số chia đôi bằng nhau, đường giữa trùng với đường giữa của hàng hộp bên dưới và với nút Phát/Dừng
@@ -225,6 +218,7 @@ private fun NowPlayingBody(onNav: (Screen) -> Unit, onAdd: () -> Unit, onOut: ()
             // Nút điều khiển: Phát/Dừng đúng giữa hàng (= đường giữa các hộp phía trên), mỗi bên hai nút cách đều
             Row(Modifier.fillMaxWidth().then(if (alu) Modifier.weight(1f) else Modifier.height(108.dp)), verticalAlignment = Alignment.CenterVertically) {
                 Row(Modifier.weight(1f), horizontalArrangement = Arrangement.spacedBy(36.dp, Alignment.End), verticalAlignment = Alignment.CenterVertically) {
+                    if (!alu) { SideIcon(Icons.Filled.Speaker, "Đầu ra: $outName", ring = remote != null, onOut); Spacer(Modifier.weight(1f)) }
                     IconBtn(sk, Icons.Filled.Shuffle, "Ngẫu nhiên", shuffle) { Playback.toggleShuffle() }
                     IconBtn(sk, Icons.Filled.SkipPrevious, "Bài trước", false) { Playback.prev() }
                 }
@@ -243,6 +237,7 @@ private fun NowPlayingBody(onNav: (Screen) -> Unit, onAdd: () -> Unit, onOut: ()
                 Row(Modifier.weight(1f), horizontalArrangement = Arrangement.spacedBy(36.dp, Alignment.Start), verticalAlignment = Alignment.CenterVertically) {
                     IconBtn(sk, Icons.Filled.SkipNext, "Bài sau", false) { Playback.next() }
                     IconBtn(sk, if (repeat == Player.REPEAT_MODE_ONE) Icons.Filled.RepeatOne else Icons.Filled.Repeat, "Lặp lại", repeat != Player.REPEAT_MODE_OFF) { Playback.cycleRepeat() }
+                    if (!alu) { Spacer(Modifier.weight(1f)); SideIcon(Icons.Filled.Info, "Thông tin", false) { Overlay.info.value = true } }
                 }
             }
           }
@@ -406,6 +401,14 @@ private fun IconBtn(sk: Skin, icon: ImageVector, desc: String, active: Boolean, 
     if (sk.alu) { AluButton(56.dp, active, icon, desc, onClick = onClick); return }
     Focusable(onClick, Modifier.size(96.dp), CircleShape) {
         Icon(icon, desc, tint = if (active) C.Gold else C.Text, modifier = Modifier.align(Alignment.Center).size(46.dp))
+    }
+}
+
+/** Nút phụ nhỏ ở hai đầu hàng điều khiển (Đầu ra, Thông tin): biểu tượng tròn, nhỏ hơn các nút phát nhạc. */
+@Composable
+private fun SideIcon(icon: ImageVector, desc: String, ring: Boolean, onClick: () -> Unit) {
+    Focusable(onClick, Modifier.size(64.dp), CircleShape) {
+        Icon(icon, desc, tint = if (ring) C.Gold else C.Muted, modifier = Modifier.align(Alignment.Center).size(30.dp))
     }
 }
 

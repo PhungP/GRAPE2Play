@@ -376,12 +376,6 @@ private fun NowControls(t: Track, onOut: () -> Unit, onQueue: () -> Unit) {
             val i = info
             if (i != null && !dsd && i.sampleRate > 0 && i.bits > 0) Pill("${i.bits}-BIT / ${khz(i.sampleRate)}")
         }
-        // Công cụ của bài đang phát nằm cùng khối thông tin: phổ tần, ảnh bìa, thông tin & lời
-        FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            ToolChip(Icons.Filled.GraphicEq, "Phổ tần") { Overlay.spectrum.value = true }
-            ToolChip(Icons.Filled.Image, "Tìm ảnh bìa") { Overlay.mediaStart = "now"; Overlay.media.value = true }
-            ToolChip(Icons.Filled.Info, "Thông tin") { Overlay.info.value = true }
-        }
         if (remote != null) T("Đang phát tới: $outName", 14, C.PlumSoft, lines = 2)
 
         Column(Modifier.fillMaxWidth()) {
@@ -398,6 +392,7 @@ private fun NowControls(t: Track, onOut: () -> Unit, onQueue: () -> Unit) {
         }
 
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceEvenly, verticalAlignment = Alignment.CenterVertically) {
+            IconBtn(Icons.Filled.Speaker, "Đầu ra", 22, if (remote != null) C.Gold else C.Muted) { onOut() }
             IconBtn(Icons.Filled.Shuffle, "Ngẫu nhiên", 24, if (shuffle) C.Gold else C.Muted) { Playback.toggleShuffle() }
             IconBtn(Icons.Filled.SkipPrevious, "Bài trước", 34) { Playback.prev() }
             Box(Modifier.size(68.dp).clip(CircleShape).background(C.Gold).clickable { Playback.toggle() }, contentAlignment = Alignment.Center) {
@@ -406,24 +401,14 @@ private fun NowControls(t: Track, onOut: () -> Unit, onQueue: () -> Unit) {
             IconBtn(Icons.Filled.SkipNext, "Bài sau", 34) { Playback.next() }
             IconBtn(if (repeat == Player.REPEAT_MODE_ONE) Icons.Filled.RepeatOne else Icons.Filled.Repeat, "Lặp lại", 24,
                 if (repeat == Player.REPEAT_MODE_OFF) C.Muted else C.Gold) { Playback.cycleRepeat() }
+            IconBtn(Icons.Filled.Info, "Thông tin", 22, C.Muted) { Overlay.info.value = true }
         }
 
         Row(Modifier.fillMaxWidth().padding(top = 4.dp), horizontalArrangement = Arrangement.SpaceEvenly) {
             ActionBtn(if (fav) Icons.Filled.Favorite else Icons.Filled.FavoriteBorder, "Yêu thích", if (fav) C.Gold else C.Muted) { Favorites.toggle(t) }
-            ActionBtn(Icons.Filled.Speaker, "Đầu ra", C.Muted) { onOut() }
             ActionBtn(Icons.Filled.QueueMusic, "Danh sách", C.Muted) { onQueue() }
         }
         if (err != null) T(err ?: "", 14, Color(0xFFE5575A), lines = 4)
-    }
-}
-
-/** Nút công cụ nhỏ bo tròn hẳn: biểu tượng + chữ, viền mảnh màu trung tính. */
-@Composable
-private fun ToolChip(icon: ImageVector, label: String, onClick: () -> Unit) {
-    Row(Modifier.clip(CircleShape).border(0.8.dp, C.Line, CircleShape).clickable(onClick = onClick).padding(start = 10.dp, end = 14.dp, top = 6.dp, bottom = 6.dp),
-        verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-        Icon(icon, label, tint = C.Muted, modifier = Modifier.size(16.dp))
-        T(label, 13, C.Muted)
     }
 }
 

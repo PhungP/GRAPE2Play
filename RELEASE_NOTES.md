@@ -1,3 +1,18 @@
+# GRAPE2Play 3.6.2 — Ghi chú phát hành
+
+**Chưa kiểm chứng trên thiết bị thật sau thay đổi này (chỉ có unit test và build); giao diện mới chưa được xem trên TV/điện thoại.**
+
+- **Màn Đang phát (TV và điện thoại, giao diện mặc định):** bỏ nút Phổ tần và Tìm ảnh bìa. Nút Thông tin thành biểu tượng chữ i, nút Đầu ra thành biểu tượng loa, cả hai nằm ở hai đầu hàng nút Phát/Dừng. Phổ tần và Tìm ảnh bìa vẫn mở được từ hộp Thông tin (bấm chữ i). Các giao diện Nhôm, SciFi, Sym giữ nguyên bố cục.
+
+<!-- EN -->
+# GRAPE2Play 3.6.2 — Release notes
+
+**Not tested on real devices after this change (unit tests and build only); the new layout has not been viewed on a TV/phone.**
+
+- **Now Playing (TV and phone, default skin):** removed the Spectrum and Find cover art buttons. Info is now an "i" icon and Output a speaker icon, both at the ends of the Play/Pause row. Spectrum and Find cover art are still reachable from the Info box (tap the "i"). The Aluminium, SciFi and Sym skins keep their layouts.
+
+---
+
 # GRAPE2Play 3.6.1 — Ghi chú phát hành
 
 **Chưa kiểm chứng trên thiết bị thật sau thay đổi này (chỉ có unit test và build). Nguyên nhân crash khi mở nhạc từ mục "Được chia sẻ với tôi" vẫn chưa xác định được; bản này chỉ gia cố, chưa chắc đã hết.**
