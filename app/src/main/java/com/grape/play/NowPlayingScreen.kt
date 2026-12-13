@@ -218,7 +218,6 @@ private fun NowPlayingBody(onNav: (Screen) -> Unit, onAdd: () -> Unit, onOut: ()
             // Nút điều khiển: Phát/Dừng đúng giữa hàng (= đường giữa các hộp phía trên), mỗi bên hai nút cách đều
             Row(Modifier.fillMaxWidth().then(if (alu) Modifier.weight(1f) else Modifier.height(108.dp)), verticalAlignment = Alignment.CenterVertically) {
                 Row(Modifier.weight(1f), horizontalArrangement = Arrangement.spacedBy(36.dp, Alignment.End), verticalAlignment = Alignment.CenterVertically) {
-                    if (!alu) { SideIcon(Icons.Filled.Speaker, "Đầu ra: $outName", ring = remote != null, onOut); Spacer(Modifier.weight(1f)) }
                     IconBtn(sk, Icons.Filled.Shuffle, "Ngẫu nhiên", shuffle) { Playback.toggleShuffle() }
                     IconBtn(sk, Icons.Filled.SkipPrevious, "Bài trước", false) { Playback.prev() }
                 }
@@ -237,7 +236,7 @@ private fun NowPlayingBody(onNav: (Screen) -> Unit, onAdd: () -> Unit, onOut: ()
                 Row(Modifier.weight(1f), horizontalArrangement = Arrangement.spacedBy(36.dp, Alignment.Start), verticalAlignment = Alignment.CenterVertically) {
                     IconBtn(sk, Icons.Filled.SkipNext, "Bài sau", false) { Playback.next() }
                     IconBtn(sk, if (repeat == Player.REPEAT_MODE_ONE) Icons.Filled.RepeatOne else Icons.Filled.Repeat, "Lặp lại", repeat != Player.REPEAT_MODE_OFF) { Playback.cycleRepeat() }
-                    if (!alu) { Spacer(Modifier.weight(1f)); SideIcon(Icons.Filled.Info, "Thông tin", false) { Overlay.info.value = true } }
+                    if (!alu) { Spacer(Modifier.weight(1f)); SideIcon(Icons.Filled.Info, "Thông tin") { Overlay.info.value = true } }
                 }
             }
           }
@@ -404,11 +403,11 @@ private fun IconBtn(sk: Skin, icon: ImageVector, desc: String, active: Boolean, 
     }
 }
 
-/** Nút phụ nhỏ ở hai đầu hàng điều khiển (Đầu ra, Thông tin): biểu tượng tròn, nhỏ hơn các nút phát nhạc. */
+/** Nút phụ nhỏ ở hai đầu hàng điều khiển (Thông tin): biểu tượng tròn, nhỏ hơn các nút phát nhạc. */
 @Composable
-private fun SideIcon(icon: ImageVector, desc: String, ring: Boolean, onClick: () -> Unit) {
+private fun SideIcon(icon: ImageVector, desc: String, onClick: () -> Unit) {
     Focusable(onClick, Modifier.size(64.dp), CircleShape) {
-        Icon(icon, desc, tint = if (ring) C.Gold else C.Muted, modifier = Modifier.align(Alignment.Center).size(30.dp))
+        Icon(icon, desc, tint = C.Muted, modifier = Modifier.align(Alignment.Center).size(30.dp))
     }
 }
 

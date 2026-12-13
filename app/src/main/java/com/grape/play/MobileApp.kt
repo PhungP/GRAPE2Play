@@ -392,7 +392,6 @@ private fun NowControls(t: Track, onOut: () -> Unit, onQueue: () -> Unit) {
         }
 
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceEvenly, verticalAlignment = Alignment.CenterVertically) {
-            IconBtn(Icons.Filled.Speaker, "Đầu ra", 22, if (remote != null) C.Gold else C.Muted) { onOut() }
             IconBtn(Icons.Filled.Shuffle, "Ngẫu nhiên", 24, if (shuffle) C.Gold else C.Muted) { Playback.toggleShuffle() }
             IconBtn(Icons.Filled.SkipPrevious, "Bài trước", 34) { Playback.prev() }
             Box(Modifier.size(68.dp).clip(CircleShape).background(C.Gold).clickable { Playback.toggle() }, contentAlignment = Alignment.Center) {
@@ -401,11 +400,12 @@ private fun NowControls(t: Track, onOut: () -> Unit, onQueue: () -> Unit) {
             IconBtn(Icons.Filled.SkipNext, "Bài sau", 34) { Playback.next() }
             IconBtn(if (repeat == Player.REPEAT_MODE_ONE) Icons.Filled.RepeatOne else Icons.Filled.Repeat, "Lặp lại", 24,
                 if (repeat == Player.REPEAT_MODE_OFF) C.Muted else C.Gold) { Playback.cycleRepeat() }
-            IconBtn(Icons.Filled.Info, "Thông tin", 22, C.Muted) { Overlay.info.value = true }
         }
 
         Row(Modifier.fillMaxWidth().padding(top = 4.dp), horizontalArrangement = Arrangement.SpaceEvenly) {
             ActionBtn(if (fav) Icons.Filled.Favorite else Icons.Filled.FavoriteBorder, "Yêu thích", if (fav) C.Gold else C.Muted) { Favorites.toggle(t) }
+            ActionBtn(Icons.Filled.Speaker, "Đầu ra", if (remote != null) C.Gold else C.Muted) { onOut() }
+            ActionBtn(Icons.Filled.Info, "Thông tin", C.Muted) { Overlay.info.value = true }
             ActionBtn(Icons.Filled.QueueMusic, "Danh sách", C.Muted) { onQueue() }
         }
         if (err != null) T(err ?: "", 14, Color(0xFFE5575A), lines = 4)

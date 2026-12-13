@@ -1,3 +1,24 @@
+# GRAPE2Play 3.6.3 — Ghi chú phát hành
+
+**Chưa kiểm chứng trên thiết bị thật sau thay đổi này (chỉ có unit test và build); giao diện mới chưa được xem trên TV/điện thoại.**
+
+- **Hộp "Thông tin bài hát":** kích thước bằng cửa sổ Phổ tần. Ô lời bài hát thu nhỏ khi bài có lời và bỏ hẳn khi không có lời.
+- **Liquid Glass:** nền hộp thoại tối hơn nên chữ trắng dễ đọc (áp dụng cho các hộp thoại Thông tin, Ảnh bìa, Tìm nhanh).
+- **TV:** bỏ nút Đầu ra ở màn Đang phát (vẫn đổi đầu ra ở mục "Đầu ra" của thanh bên).
+- **Điện thoại:** nút Đầu ra và Thông tin chuyển xuống hàng dưới cùng Yêu thích, Danh sách; hàng Phát/Dừng còn 5 nút.
+
+<!-- EN -->
+# GRAPE2Play 3.6.3 — Release notes
+
+**Not tested on real devices after this change (unit tests and build only); the new layout has not been viewed on a TV/phone.**
+
+- **"Track info" box:** same size as the Spectrum window. The lyrics pane is smaller when the track has lyrics and removed when it has none.
+- **Liquid Glass:** darker dialog background so white text is easier to read (applies to the Info, Cover art and Quick search dialogs).
+- **TV:** removed the Output button on Now Playing (output can still be changed from the side bar's "Output").
+- **Phone:** Output and Info moved to the lower row with Favorite and Queue; the Play/Pause row has 5 buttons again.
+
+---
+
 # GRAPE2Play 3.6.2 — Ghi chú phát hành
 
 **Chưa kiểm chứng trên thiết bị thật sau thay đổi này (chỉ có unit test và build); giao diện mới chưa được xem trên TV/điện thoại.**

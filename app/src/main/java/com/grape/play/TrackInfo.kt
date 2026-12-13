@@ -16,13 +16,13 @@ import java.util.Locale
 fun LyricsPaged(text: String, resetKey: Any) {
     val tv = Device.tv
     val lines = remember(text) { text.lines() }
-    val perCol = if (tv) 10 else 12
+    val perCol = if (tv) 8 else 8
     val per = if (tv) perCol * 2 else perCol
     var pageNo by remember(resetKey, text) { mutableStateOf(0) }
     val pages = ((lines.size + per - 1) / per).coerceAtLeast(1)
     val pg = pageNo.coerceIn(0, pages - 1)
     val chunk = lines.drop(pg * per).take(per)
-    val fs = if (tv) 22 else 17
+    val fs = if (tv) 15 else 14
     if (tv) Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(40.dp)) {
         for (c in 0 until 2) Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
             chunk.drop(c * perCol).take(perCol).forEach { T(it.ifBlank { " " }, fs, lines = 2) }
@@ -53,7 +53,7 @@ fun TrackInfoDialog(onClose: () -> Unit) {
     val idx by Playback.index.collectAsState()
     val live by Playback.info.collectAsState()
     val t = queue.getOrNull(idx)
-    DialogFrame("Thông tin bài hát", null, {}, onClose, wide = true) {
+    DialogFrame("Thông tin bài hát", null, {}, onClose, wide = true, big = true) {
         if (t == null) { T("Chưa có bài nào đang phát.", 16, C.Muted); return@DialogFrame }
         var ly by remember(t.path) { mutableStateOf<String?>(null) }
         var loaded by remember(t.path) { mutableStateOf(false) }
@@ -89,20 +89,16 @@ fun TrackInfoDialog(onClose: () -> Unit) {
             InfoRow("Tên file", "File name", t.path.substringAfterLast('/').substringBefore('?'))
             InfoRow("Đường dẫn", "Path", AppLog.safe(t.path.substringBeforeLast('/', "")))
         }
-        val lyr: @Composable ColumnScope.() -> Unit = {
+        // Ô lời: chỉ hiện khi bài CÓ lời (thu nhỏ); không có lời (hoặc đang đọc) thì bỏ hẳn, không chiếm chỗ
+        val l = ly
+        val lyr: (@Composable ColumnScope.() -> Unit)? = if (loaded && l != null) ({
             T("LỜI BÀI HÁT", 12, C.Muted, spaced = true)
-            val l = ly
-            when {
-                !loaded -> T("Đang tìm lời…", 15, C.Gold)
-                l == null -> {
-                    T("Không tìm thấy lời bài hát. Hãy đặt file .lrc hoặc .txt cùng tên với bài nhạc (vd. bai.flac → bai.lrc) hoặc nhúng lời vào tag (MP3/FLAC).", 15, C.Muted, lines = 5)
-                }
-                else -> LyricsPaged(l, t.path)
-            }
-        }
-        if (Device.tv) Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(36.dp)) {
-            Column(Modifier.weight(0.38f), verticalArrangement = Arrangement.spacedBy(4.dp), content = info)
-            Column(Modifier.weight(0.62f), verticalArrangement = Arrangement.spacedBy(6.dp), content = lyr)
-        } else { Column(verticalArrangement = Arrangement.spacedBy(4.dp), content = lyr); Spacer(Modifier.height(10.dp)); Column(verticalArrangement = Arrangement.spacedBy(4.dp), content = info) }
+            LyricsPaged(l, t.path)
+        }) else null
+        if (lyr == null) Column(verticalArrangement = Arrangement.spacedBy(4.dp), content = info)
+        else if (Device.tv) Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(36.dp)) {
+            Column(Modifier.weight(0.58f), verticalArrangement = Arrangement.spacedBy(4.dp), content = info)
+            Column(Modifier.weight(0.42f), verticalArrangement = Arrangement.spacedBy(4.dp), content = lyr)
+        } else { Column(verticalArrangement = Arrangement.spacedBy(4.dp), content = info); Spacer(Modifier.height(10.dp)); Column(verticalArrangement = Arrangement.spacedBy(4.dp), content = lyr) }
     }
 }

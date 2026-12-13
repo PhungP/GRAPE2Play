@@ -42,7 +42,7 @@ internal val ui = Handler(Looper.getMainLooper())
 private val dlgDark = Build.VERSION.SDK_INT < 31   // Android < 12 không làm mờ nền được: kính tối
 
 @Composable
-internal fun DialogFrame(title: String, back: String?, onBack: () -> Unit, onClose: () -> Unit, wide: Boolean = false, content: @Composable ColumnScope.() -> Unit) {
+internal fun DialogFrame(title: String, back: String?, onBack: () -> Unit, onClose: () -> Unit, wide: Boolean = false, big: Boolean = false, content: @Composable ColumnScope.() -> Unit) {
     val first = remember { FocusRequester() }
     LaunchedEffect(title) { runCatching { first.requestFocus() } }
     val maxH = if (Device.tv) (if (wide) 720.dp else 520.dp) else (LocalConfiguration.current.screenHeightDp * 0.9f).dp
@@ -61,9 +61,12 @@ internal fun DialogFrame(title: String, back: String?, onBack: () -> Unit, onClo
             }
         }
         val al = gl / 100f
-        val base = (if (wide && Device.tv) Modifier.dlgFrac(0.84f) else Modifier.dlgW(560)).heightIn(max = maxH)
+        // big = cùng cỡ cửa sổ phổ tần (TV 80% × 88% màn hình; điện thoại gần kín màn hình)
+        val compactUi = LocalCompact.current
+        val base = if (big) (if (compactUi) Modifier.dlgW(1500).dlgH(1000) else Modifier.dlgFrac(0.8f).dlgHFrac(0.88f))
+            else (if (wide && Device.tv) Modifier.dlgFrac(0.84f) else Modifier.dlgW(560)).heightIn(max = maxH)
         val surf = when (Themes.style.value) {
-            GlassTheme.ID -> if (dlgDark) base.clip(RoundedCornerShape(30.dp)).background(Color(0xFF141226).copy(alpha = al * 0.8f)).border(1.dp, androidx.compose.ui.graphics.Brush.linearGradient(listOf(Color(0x99FFFFFF), Color(0x1AFFFFFF), Color(0x4DFFFFFF))), RoundedCornerShape(30.dp)) else base.clip(RoundedCornerShape(30.dp)).background(Color.Black.copy(alpha = 0.16f)).background(androidx.compose.ui.graphics.Brush.linearGradient(listOf(Color.White.copy(alpha = 0.18f + (al - 0.7f) * 1.07f), Color.White.copy(alpha = (0.18f + (al - 0.7f) * 1.07f) * 0.5f)))).border(1.dp, androidx.compose.ui.graphics.Brush.linearGradient(listOf(Color(0x99FFFFFF), Color(0x1AFFFFFF), Color(0x4DFFFFFF))), RoundedCornerShape(30.dp))
+            GlassTheme.ID -> if (dlgDark) base.clip(RoundedCornerShape(30.dp)).background(Color(0xFF141226).copy(alpha = al * 0.8f)).border(1.dp, androidx.compose.ui.graphics.Brush.linearGradient(listOf(Color(0x99FFFFFF), Color(0x1AFFFFFF), Color(0x4DFFFFFF))), RoundedCornerShape(30.dp)) else base.clip(RoundedCornerShape(30.dp)).background(Color.Black.copy(alpha = 0.62f)).background(androidx.compose.ui.graphics.Brush.linearGradient(listOf(Color.White.copy(alpha = (0.18f + (al - 0.7f) * 1.07f) * 0.4f), Color.White.copy(alpha = (0.18f + (al - 0.7f) * 1.07f) * 0.2f)))).border(1.dp, androidx.compose.ui.graphics.Brush.linearGradient(listOf(Color(0x99FFFFFF), Color(0x1AFFFFFF), Color(0x4DFFFFFF))), RoundedCornerShape(30.dp))
             5, 6, 7, 8, 9, 10 -> base.clip(RoundedCornerShape(12.dp)).background(C.Bg.copy(alpha = al)).sfPanel(12.dp)
             4 -> base.clip(RoundedCornerShape(4.dp)).background(androidx.compose.ui.graphics.Brush.verticalGradient(listOf(C.Panel.copy(alpha = al), C.Side.copy(alpha = al)))).border(1.dp, C.Line, RoundedCornerShape(4.dp))
             1 -> base.clip(RoundedCornerShape(22.dp)).background(C.Panel.copy(alpha = al))
@@ -75,7 +78,7 @@ internal fun DialogFrame(title: String, back: String?, onBack: () -> Unit, onClo
                 T(Lang.tr(title).uppercase(), 13, C.Muted, spaced = true, modifier = Modifier.weight(1f))
                 Focusable(onClose, requester = if (back == null) first else null) { T("Đóng", 14, C.Muted, Modifier.padding(12.dp, 5.dp)) }
             }
-            Column(Modifier.weight(1f, fill = false).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp), content = content)
+            Column(Modifier.weight(1f, fill = !big).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp), content = content)
         }
     }
 }
