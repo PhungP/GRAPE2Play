@@ -1,0 +1,71 @@
+package com.grape.play
+
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.Usb
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.unit.dp
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
+import com.grape.play.MixerPlan.Headline
+
+private fun s(vi: String, en: String) = if (Lang.en.value) en else vi
+
+/** Hộp trạng thái/ tuỳ chọn "Android USB Bit-perfect". Chỉ hiện khi Android 14+ VÀ thiết bị USB đích công bố BIT_PERFECT. Không dùng chữ "Verified" cho kết quả của Android. */
+@Composable
+fun UsbBitPerfectSection(devicesKey: Any) {
+    val info by UsbBitPerfect.info.collectAsState()
+    var on by remember { mutableStateOf(AudioSettings.usbBp) }
+    LaunchedEffect(devicesKey, AudioSettings.hires) { withContext(Dispatchers.Default) { UsbBitPerfect.evaluate(apply = UsbBitPerfect.enabled) } }
+    val h = info.headline
+    if (h == Headline.API_UNAVAILABLE || h == Headline.NO_USB_ROUTE || h == Headline.NOT_SUPPORTED) return
+    SectionLabel("ANDROID USB BIT-PERFECT")
+    OptionCard(Icons.Outlined.Usb, s("Android USB Bit-perfect", "Android USB Bit-perfect"),
+        s("Yêu cầu Android dùng mixer BIT_PERFECT cho ${info.device}. Đây KHÔNG phải USB Exclusive: âm thanh vẫn đi qua AudioTrack của Android.", "Asks Android to use the BIT_PERFECT mixer for ${info.device}. This is NOT USB Exclusive: audio still goes through Android's AudioTrack."),
+        on, tag = if (on) s("ĐANG BẬT", "ON") else "") { on = !on; UsbBitPerfect.setEnabled(on) }
+    NoteBox {
+        T(s("Trạng thái (do Android báo, chưa kiểm chứng ở DAC)", "Status (reported by Android, not verified at the DAC)"), 14, C.Muted, bold = true)
+        T(headlineText(h), 16, if (h == Headline.ACCEPTED_NOT_VERIFIED) C.Gold else C.Text, lines = 4)
+        T("USB Connected: ${s("có", "yes")} · ${s("Android định tuyến", "Routed by Android")}: " + if (info.routedByAndroid) s("có", "yes") else s("chưa xác nhận", "not confirmed"), 14, C.Muted, lines = 2)
+        T("Bit-perfect Supported: ${info.supported}", 14, C.Muted, lines = 3)
+        if (info.wanted.isNotEmpty()) T(s("Định dạng AudioTrack hiện tại: ", "Current AudioTrack format: ") + info.wanted + " · " + info.sourceNote, 14, C.Muted, lines = 3)
+        if (info.detail.isNotEmpty()) T(info.detail, 14, C.Muted, lines = 2)
+        T("Bit-perfect Verified: " + s("CHƯA KIỂM CHỨNG (Not Verified) — app không đo được dữ liệu tại DAC.", "NOT VERIFIED — the app cannot measure the data at the DAC."), 14, C.Muted, lines = 3)
+        if (on) T(s("EQ/preamp/cân bằng đang bị bỏ qua để không sửa mẫu. Bật lại EQ tức là tắt chế độ này; khi đó không còn bảo đảm bit-perfect.", "EQ/preamp/balance are bypassed so samples are not modified. Using EQ means turning this mode off; bit-perfect is then no longer guaranteed."), 14, C.Gold, lines = 4)
+    }
+}
+
+private fun headlineText(h: Headline): String = when (h) {
+    Headline.OFF -> s("Hỗ trợ, đang tắt. Bật để gửi yêu cầu cho Android.", "Supported, currently off. Turn on to send the request to Android.")
+    Headline.WAITING_FORMAT -> s("Đã bật. Sẽ gửi yêu cầu khi bắt đầu phát (cần biết định dạng bài).", "On. The request is sent when playback starts (the track format is needed).")
+    Headline.FORMAT_INCOMPATIBLE -> s("Định dạng đang phát không khớp mixer BIT_PERFECT nào của thiết bị: không gửi yêu cầu, Android vẫn dùng mixer thường.", "The current format matches none of the device's BIT_PERFECT mixers: no request sent, Android keeps the normal mixer.")
+    Headline.REQUEST_REJECTED -> s("Android từ chối/không nhận yêu cầu. Âm thanh vẫn phát qua Android Output; không tự đổi chế độ.", "Android rejected the request. Audio still plays via Android Output; no automatic mode change.")
+    Headline.REQUESTED_UNCONFIRMED -> s("Đã gửi yêu cầu, chưa đọc lại được xác nhận từ Android.", "Request sent; Android did not confirm it on read-back.")
+    Headline.ACCEPTED_NOT_VERIFIED -> s("Android báo đã áp dụng mixer BIT_PERFECT (Accepted). Chưa phải bằng chứng dữ liệu tới DAC nguyên vẹn.", "Android reports the BIT_PERFECT mixer is applied (Accepted). Not proof that the data reaches the DAC unchanged.")
+    else -> ""
+}
+
+/** Chẩn đoán USB Audio: hiện luôn (kể cả máy không hỗ trợ BIT_PERFECT) để cộng đồng gửi báo cáo. Hardware Verified luôn là NOT VERIFIED. */
+@Composable
+fun UsbDiagnosticSection() {
+    val ctx = LocalContext.current
+    var msg by remember { mutableStateOf("") }
+    SectionLabel(s("CHẨN ĐOÁN USB AUDIO", "USB AUDIO DIAGNOSTIC"))
+    NoteBox {
+        T(s("Xuất báo cáo (Android, thiết bị USB, định dạng nguồn / yêu cầu / Android báo, DSP, lỗi). Không có số seri hay địa chỉ thiết bị. Mục \"Hardware Verified\" luôn là NOT VERIFIED vì app không đo được dữ liệu tại DAC.", "Export a report (Android, USB device, source / requested / Android-reported formats, DSP, errors). No serial numbers or device addresses. \"Hardware Verified\" is always NOT VERIFIED because the app cannot measure the data at the DAC."), 14, C.Muted, lines = 5)
+        Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+            GhostButton("TXT") { msg = UsbDiagnosticCollect.share(ctx, false).orEmpty() }
+            GhostButton("JSON") { msg = UsbDiagnosticCollect.share(ctx, true).orEmpty() }
+        }
+        if (msg.isNotEmpty()) T(msg, 14, C.Gold, lines = 2)
+    }
+}

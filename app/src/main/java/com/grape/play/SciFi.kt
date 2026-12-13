@@ -283,7 +283,7 @@ internal fun SfInfo(t: Track?, modifier: Modifier, compact: Boolean) {
         Column(Modifier.fillMaxWidth().then(if (compact) Modifier else Modifier.weight(1f)).border(1.dp, Grade.GREEN.color.copy(alpha = .4f)).background(Grade.GREEN.color.copy(alpha = .05f)).padding(10.dp, 4.dp)) {
             val src = if (isDsd) "${dsdLabel(i?.sampleRate ?: t.sr)} ${mhz(i?.sampleRate ?: t.sr)}"
                 else if (i != null && i.sampleRate > 0) "${t.ext.uppercase()} ${i.bits.takeIf { it > 0 } ?: ""}/${khz(i.sampleRate)}" else t.ext.uppercase()
-            val dspOn = !DspParams.isFlat() && remote == null
+            val dspOn = !DspParams.passThrough() && remote == null
             val (grade, gl) = signalGrade(t, i, pcm, remote)
             S("// SIGNAL PATH", 10, C.Gold, spaced = true)
             Focusable({ BitPerfectUi.open.value = true }) { Marq((if (grade == Grade.GREEN) "✓ " else "") + gl + "  ⓘ", 14, grade.color, bold = true) }

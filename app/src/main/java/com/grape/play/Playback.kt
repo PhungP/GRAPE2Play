@@ -304,13 +304,15 @@ object Playback {
         Library.watchStorage(appCtx)
         BackgroundAccess.init(appCtx)
         exo = build()
+        UsbBitPerfect.init(appCtx)   // khôi phục chế độ Android USB Bit-perfect sau khi app/Service khởi động lại (cài đặt lưu ở AudioSettings.usbBp)
         // Thiết bị đầu ra cắm/rút (USB DAC, HDMI…): áp lại lựa chọn đầu ra ưu tiên.
         runCatching {
             (appCtx.getSystemService(Context.AUDIO_SERVICE) as AudioManager).registerAudioDeviceCallback(object : AudioDeviceCallback() {
-                override fun onAudioDevicesAdded(addedDevices: Array<out AudioDeviceInfo>?) { reapplyDevice() }
+                override fun onAudioDevicesAdded(addedDevices: Array<out AudioDeviceInfo>?) { reapplyDevice(); UsbBitPerfect.onDevicesChanged() }
                 override fun onAudioDevicesRemoved(removedDevices: Array<out AudioDeviceInfo>?) {
                     pauseIfSelectedOutputLost(removedDevices)
                     reapplyDevice()
+                    UsbBitPerfect.onDevicesChanged()
                 }
             }, Handler(Looper.getMainLooper()))
         }
@@ -334,6 +336,7 @@ object Playback {
                     override fun configure(inputFormat: Format, specifiedBufferSize: Int, outputChannels: IntArray?) {
                         level.configure(inputFormat, AudioSettings.hires)
                         noteSink(inputFormat)
+                        UsbBitPerfect.onSink(inputFormat.sampleRate, inputFormat.channelCount, inputFormat.pcmEncoding)
                         super.configure(inputFormat, specifiedBufferSize, outputChannels)
                     }
                     override fun handleBuffer(buffer: ByteBuffer, presentationTimeUs: Long, encodedAccessUnitCount: Int): Boolean {

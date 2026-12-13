@@ -10,6 +10,11 @@ object AudioSettings {
     private lateinit var sp: SharedPreferences
     fun init(ctx: Context) { if (!::sp.isInitialized) sp = ctx.getSharedPreferences("audio", Context.MODE_PRIVATE) }
 
+    /** Android USB Bit-perfect (mixer attributes, Android 14+): người dùng chủ động bật; mặc định tắt. */
+    var usbBp: Boolean
+        get() = ::sp.isInitialized && sp.getBoolean("usbBp", false)
+        set(v) { sp.edit().putBoolean("usbBp", v).apply() }
+
     /** false = PCM 16-bit (tương thích, mặc định); true = giữ 24-bit dạng float 32-bit. */
     var hires: Boolean
         get() = sp.getBoolean("hires", false)

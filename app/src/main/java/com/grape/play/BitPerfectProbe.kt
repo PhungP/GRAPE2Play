@@ -69,7 +69,7 @@ object BitPerfectProbe {
     }
 
     /** USB VID/PID của thiết bị âm thanh USB: chỉ khi đúng MỘT thiết bị USB trùng tên sản phẩm (nếu không: không biết, không đoán). */
-    private fun usbIds(ctx: Context, name: String): Pair<Int, Int>? {
+    internal fun usbIds(ctx: Context, name: String): Pair<Int, Int>? {
         if (name.isBlank()) return null
         return try {
             val um = ctx.getSystemService(Context.USB_SERVICE) as? UsbManager
@@ -112,7 +112,7 @@ object BitPerfectProbe {
             x.userCfgVerified = DeviceProfiles.userVerifiedFor(x, remote.name)      // kết quả người dùng tự kiểm tra (User Verified) cho đúng tổ hợp này
             return x
         }
-        x.dspActive = !DspParams.isFlat()
+        x.dspActive = !DspParams.passThrough()
         x.decodeDamage = DecodeHealth.damaged(t.path).toInt()       // khung hỏng đã được thay bằng im lặng trong lúc giải mã file này
         x.floatOutputEnabled = AudioSettings.hires          // cấu hình app, KHÔNG dùng để suy định dạng
         val s = Playback.sinkFmt.value
