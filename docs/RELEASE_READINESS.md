@@ -1,6 +1,6 @@
 # GRAPE2Play — Tình trạng phát hành
 
-Bản đang phát hành (Latest): **v3.7.1** (versionCode 142, APK SHA-256 `cf217f32…ba6f`, phát hành từ nhánh `post-3.6.0-fixes`). Bản trước: v3.7.0 (141).
+Bản đang phát hành (Latest): **v3.8.0** (versionCode 143, APK SHA-256 `4ac6c379…4a38`, phát hành từ nhánh `post-3.6.0-fixes`). Bản trước: v3.7.1 (142).
 
 `Updater` đọc tag của release "latest" trên GitHub (bỏ tiền tố `v`/`V`), so từng số với `versionName` đang chạy (`Versions.isNewer`) và cần đúng **một** tệp `.apk` đính kèm; không có số phiên bản nào được ghi cứng trong mã. Tag, `versionName` và nội dung `RELEASE_NOTES.md` phải khớp nhau mỗi lần phát hành.
 
