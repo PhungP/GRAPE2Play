@@ -151,8 +151,8 @@ fun SourcesPage(onNav: (Screen) -> Unit) {
             SectionLabel("ĐÃ THÊM")
             mine.forEach { s ->
                 Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Column(Modifier.weight(1f)) { T(s.name, 19, lines = 1); T("${typeLabel(s.type)} · ${all.count { it.src == s.id }} bài" + (if (s.type != "local") SourceState.map.collectAsState().value[s.id].let { st -> " · " + ScanState.label(st ?: ScanState.State.IDLE, all.count { it.src == s.id }) } else "") + (if (s.id in SourceStore.undecryptable.collectAsState().value) " · ⚠ cần nhập lại mật khẩu (khoá bảo mật đã mất)" else ""), 14, C.Muted, lines = 2) }
-                    if (Cloud.isCloud(s.type)) Focusable({ picking = if (picking?.id == s.id) null else s }) { T(if (picking?.id == s.id) "Đóng" else "Đổi thư mục", 16, C.Gold, Modifier.padding(12.dp, 8.dp)) }
+                    Column(Modifier.weight(1f)) { T(s.name, 19, lines = 1); T("${typeLabel(s.type)}${if (s.lazyScan) " · Quét lười" else ""} · ${all.count { it.src == s.id }} bài${if (s.lazyScan) " đã tải" else ""}" + (if (s.type != "local") SourceState.map.collectAsState().value[s.id].let { st -> " · " + ScanState.label(st ?: ScanState.State.IDLE, all.count { it.src == s.id }) } else "") + (if (s.id in SourceStore.undecryptable.collectAsState().value) " · ⚠ cần nhập lại mật khẩu (khoá bảo mật đã mất)" else ""), 14, C.Muted, lines = 2) }
+                    if (Cloud.isCloud(s.type)) Focusable({ picking = if (picking?.id == s.id) null else s }) { T(if (picking?.id == s.id) "Đóng" else "Sửa", 16, C.Gold, Modifier.padding(12.dp, 8.dp)) }
                     Focusable({ Library.scanSourceAsync(ctx, s) }) { T("Quét lại", 16, C.Gold, Modifier.padding(12.dp, 8.dp)) }
                     if (s.type == "ftp") Focusable({ confirmFull = if (confirmFull == s.id) null else s.id }) { T(if (confirmFull == s.id) "Đóng" else "Làm mới toàn bộ", 16, C.Gold, Modifier.padding(12.dp, 8.dp)) }
                     Focusable({ Library.removeSource(ctx, s.id) }) { T("Xoá", 16, C.Text, Modifier.padding(12.dp, 8.dp)) }
@@ -173,9 +173,10 @@ fun SourcesPage(onNav: (Screen) -> Unit) {
             picking?.takeIf { p -> mine.any { it.id == p.id } }?.let { p ->
                 NoteBox {
                     T("Đổi thư mục của “${p.name}”", 18, C.Text, bold = true, lines = 2)
-                    FolderPick(p, sharedOk = MsScope.shared(p.id)) { id, path ->
-                        val u = p.copy(root = id, url = path)
-                        SourceStore.update(u); Library.scanSourceAsync(ctx, u); picking = null
+                    FolderPick(p, sharedOk = MsScope.shared(p.id)) { id, path, scan ->
+                        // Đổi chế độ / thư mục: giữ nguyên token và cache. Chuyển sang Quét lười không khởi động quét toàn bộ; đổi thư mục gốc của nguồn lười thì làm lại cache lười.
+                        val u = p.copy(root = id, url = path, scan = scan)
+                        SourceStore.update(u); Library.scanSourceAsync(ctx, u, resetLazy = u.lazyScan && p.lazyScan && p.root != u.root); picking = null
                     }
                 }
             }
@@ -208,7 +209,7 @@ fun SourcesPage(onNav: (Screen) -> Unit) {
                 T(if (ids.isEmpty()) "Chưa nhận được link thư mục nào." else "Nhận được ${ids.size} thư mục.", 14, C.Muted)
                 T("Lưu ý: app đọc danh sách file qua trang xem công khai của Google và tải file qua đường tải công khai; Google có thể giới hạn số lượt tải của file công khai. Thư mục chỉ-xem do người khác chia sẻ có thể bị chủ sở hữu thu hồi bất cứ lúc nào.", 13, C.Muted, lines = 5)
                 if (msg.isNotEmpty()) T(msg, 16, C.Gold, lines = 4)
-                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp, Alignment.End)) {
+                FlowRow(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp, Alignment.End), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                     GhostButton("Huỷ") { onNav(Screen.LIB) }
                     PrimaryButton(if (busy) "Đang kiểm tra…" else "Kiểm tra & quét nhạc") {
                         if (busy) return@PrimaryButton
@@ -243,7 +244,7 @@ fun SourcesPage(onNav: (Screen) -> Unit) {
                         FieldPair({ m2 -> Field("Địa chỉ máy chủ (IP hoặc tên)", host, { host = it }, m2) }, { m2 -> Field("Cổng (mặc định 21)", ftpPort, { ftpPort = it.filter { c -> c.isDigit() }.take(5) }, m2) })
                         FieldPair({ m2 -> Field("Tài khoản (trống = ẩn danh)", user, { user = it }, m2) }, { m2 -> Field("Mật khẩu", pass, { pass = it }, m2, password = true) })
                         Field("Thư mục gốc (mặc định /)", root, { root = it })
-                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+                        FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                             Focusable({ ftps = !ftps }) { T(if (ftps) "Chế độ: FTPS (TLS tường minh)" else "Chế độ: FTP thường (không mã hoá)", 15, C.Gold, Modifier.padding(12.dp, 8.dp)) }
                             Focusable({ passive = !passive }) { T(if (passive) "Passive: bật" else "Passive: tắt (active)", 15, C.Gold, Modifier.padding(12.dp, 8.dp)) }
                         }
@@ -252,7 +253,7 @@ fun SourcesPage(onNav: (Screen) -> Unit) {
                     else -> T(if (url.isEmpty()) "Bấm “Tìm thiết bị trên mạng” rồi chọn một máy chủ DLNA." else "Máy chủ: $url", 16, C.Muted, lines = 2)
                 }
                 if (msg.isNotEmpty()) T(msg, 16, C.Gold, lines = 3)
-                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp, Alignment.End)) {
+                FlowRow(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp, Alignment.End), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                     GhostButton("Huỷ") { onNav(Screen.LIB) }
                     if (type == "ftp") GhostButton("Kiểm tra kết nối", color = C.Gold) { connect(save = false) }
                     PrimaryButton(if (busy) "Đang xử lý…" else "Kết nối & quét nhạc") { connect() }

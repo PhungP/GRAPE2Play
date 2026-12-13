@@ -109,7 +109,7 @@ internal fun Frame(onDismiss: () -> Unit, content: @Composable () -> Unit) {
         // khiến phím ▲/▼ di chuyển tiêu điểm của trang bên dưới ("con trỏ nhảy sang menu khác của app").
         val fm = androidx.compose.ui.platform.LocalFocusManager.current
         Column(
-            (if (compact) Modifier.dlgW(560) else Modifier.dlgFrac(0.5f)).dlgH(1400).clip(RoundedCornerShape(14.dp)).background(C.Panel)
+            (if (compact) Modifier.dlgW(560) else Modifier.dlgFrac(0.5f)).dlgH(1400).clip(RoundedCornerShape(14.dp)).background(C.Dlg)
                 .border(1.dp, C.Line, RoundedCornerShape(14.dp))
                 .onKeyEvent { ev ->
                     val up = ev.key == androidx.compose.ui.input.key.Key.DirectionUp

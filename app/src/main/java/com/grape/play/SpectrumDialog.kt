@@ -120,7 +120,7 @@ fun SpectrumDialog(onClose: () -> Unit) {
 
     Dialog(onDismissRequest = onClose, properties = DialogProperties(usePlatformDefaultWidth = false)) {
         Column(
-            (if (compact) Modifier.dlgW(1500).dlgH(1000) else Modifier.dlgFrac(0.8f).dlgHFrac(0.88f)).clip(RoundedCornerShape(16.dp)).background(C.Panel).border(1.dp, C.Line, RoundedCornerShape(16.dp))
+            (if (compact) Modifier.dlgW(1500).dlgH(1000) else Modifier.dlgFrac(0.8f).dlgHFrac(0.88f)).clip(RoundedCornerShape(16.dp)).background(C.Dlg).border(1.dp, C.Line, RoundedCornerShape(16.dp))
                 .then(if (compact) Modifier.verticalScroll(rememberScrollState()) else Modifier).dlgPad(if (compact) 36 else 20, if (compact) 24 else 12),
             verticalArrangement = Arrangement.spacedBy(if (compact) 8.dp else 4.dp),
         ) {

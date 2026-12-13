@@ -54,7 +54,7 @@ internal class Node(val name: String) {
     fun first(): Track? = tracks.firstOrNull() ?: dirs.values.firstNotNullOfOrNull { it.first() }
 }
 
-internal fun build(all: List<Track>, ftpIds: Collection<String> = emptyList(), states: Map<String, Map<String, FolderRec>> = emptyMap()): Node {
+internal fun build(all: List<Track>, ftpIds: Collection<String> = emptyList(), states: Map<String, Map<String, FolderRec>> = emptyMap(), lazyIds: Collection<String> = emptyList()): Node {
     val root = Node("")
     for (t in all) {
         val s = segs(t); var n = root
@@ -76,6 +76,17 @@ internal fun build(all: List<Track>, ftpIds: Collection<String> = emptyList(), s
             for (c in n.dirs.values.toList()) tag(c, if (rel.isEmpty()) c.name else "$rel/${c.name}")
         }
         tag(node, "")
+    }
+    // Nguồn Drive/OneDrive Quét lười: thư mục con lấy từ hồ sơ thư mục (đã liệt kê khi mở), chưa mở thì hiện tên nhưng rỗng. Khoá = đường dẫn hiển thị, khớp cây của [segs].
+    for (id in lazyIds.toSet()) {
+        val rec = states[id] ?: continue
+        val node = root.dirs.getOrPut(SourceStore.name(id)) { Node(SourceStore.name(id)) }
+        fun tagL(n: Node, key: String) {
+            n.cloud = id to key
+            for (sub in rec[key]?.subdirs.orEmpty()) n.dirs.getOrPut(sub) { Node(sub) }
+            for (c in n.dirs.values.toList()) tagL(c, LazyCloud.childKey(key, c.name))
+        }
+        tagL(node, "")
     }
     return root
 }
@@ -267,7 +278,8 @@ fun FolderBrowser(all: List<Track>, onNav: (Screen) -> Unit, onScope: ((List<Tra
     val appCtx = LocalContext.current
     val ftpStates by Library.folderStore(appCtx).flow.collectAsState()
     val ftpIds = remember(wanted, ftpStates) { wanted.filter { SourceStore.get(it)?.type == "ftp" } }
-    val root = remember(all, ftpStates, ftpIds) { build(all, ftpIds, ftpStates) }
+    val lazyIds = remember(wanted, ftpStates) { wanted.filter { SourceStore.get(it)?.lazyScan == true } }
+    val root = remember(all, ftpStates, ftpIds, lazyIds) { build(all, ftpIds, ftpStates, lazyIds) }
     var crumbs by LibNav.crumbs
     var node = root
     var resolved = 0
@@ -287,9 +299,18 @@ fun FolderBrowser(all: List<Track>, onNav: (Screen) -> Unit, onScope: ((List<Tra
     val cloudSrc = node.cloud
     LaunchedEffect(crumbs, cloudSrc) { cloudSrc?.let { Library.openCloudFolderAsync(appCtx, it.first, it.second) } }
     val folderBusy by Library.folderBusy.collectAsState()
-    val updating = ftpSrc != null && "${ftpSrc.first}|${ftpSrc.second}" in folderBusy
+    val lazySrc = cloudSrc?.takeIf { SourceStore.get(it.first)?.lazyScan == true }
+    val updating = (ftpSrc != null && "${ftpSrc.first}|${ftpSrc.second}" in folderBusy) || (lazySrc != null && "${lazySrc.first}|${lazySrc.second}" in folderBusy)
+    val lazyErr = lazySrc != null && !updating && ftpStates[lazySrc.first]?.get(lazySrc.second)?.status == FolderStatus.SCAN_ERROR
     /** Ghi chú trạng thái cho ô thư mục FTP chưa có bài: chưa mở / đang cập nhật / trống. null = hiện số bài như thường. */
     fun ftpNote(d: Node): String? {
+        val lz = d.cloud?.takeIf { SourceStore.get(it.first)?.lazyScan == true }
+        if (lz != null) {
+            if ("${lz.first}|${lz.second}" in folderBusy) return "Đang tải…"
+            if (d.count > 0) return null
+            val r = ftpStates[lz.first]?.get(lz.second) ?: return "Chưa mở"
+            return if (r.status == FolderStatus.SCAN_ERROR) "Lỗi · thử lại" else if (r.files == 0 && r.subdirs?.isEmpty() == true) "Trống" else null
+        }
         val f = d.ftp ?: return null
         if ("${f.first}|${f.second}" in folderBusy) return "Đang cập nhật…"
         if (d.count > 0) return null
@@ -304,6 +325,7 @@ fun FolderBrowser(all: List<Track>, onNav: (Screen) -> Unit, onScope: ((List<Tra
             T(if (crumbs.isEmpty()) "Tất cả ổ & nguồn" else crumbs.last(), if (compact) 16 else 20, C.Text, Modifier.weight(1f), lines = 1)
             if (updating) T("Đang cập nhật…", if (compact) 13 else 15, C.Muted)
             else if (ftpSrc != null) Focusable({ Library.openFolderAsync(appCtx, ftpSrc.first, ftpSrc.second, force = true) }) { T("↻ Làm mới", if (compact) 15 else 18, C.Gold, Modifier.padding(16.dp, 8.dp)) }
+            else if (lazySrc != null) Focusable({ Library.openCloudFolderAsync(appCtx, lazySrc.first, lazySrc.second, force = true) }) { T(if (lazyErr) "↻ Thử lại" else "↻ Làm mới", if (compact) 15 else 18, C.Gold, Modifier.padding(16.dp, 8.dp)) }
             if (compact && crumbs.isNotEmpty()) Focusable({ crumbs = crumbs.dropLast(1) }) { T("◂ Lên một cấp", if (compact) 15 else 18, C.Text, Modifier.padding(16.dp, 8.dp)) }
             if (onScope == null && node.count > 0 && crumbs.isNotEmpty()) {
                 Focusable({ Playback.play(node.all(), 0, false); onNav(Screen.NOW) }) { T("▶ Phát cả thư mục", if (compact) 15 else 18, C.Gold, Modifier.padding(16.dp, 8.dp)) }
@@ -311,6 +333,8 @@ fun FolderBrowser(all: List<Track>, onNav: (Screen) -> Unit, onScope: ((List<Tra
                 if (!compact) Focusable({ Playback.playShuffled(node.all()); onNav(Screen.NOW) }) { T("🎲 Ngẫu nhiên", 18, C.Gold, Modifier.padding(16.dp, 8.dp)) }
             }
         }
+        if (lazyErr) T("Không tải được thư mục này (mạng hoặc đăng nhập). Dữ liệu đã có được giữ nguyên.", if (compact) 13 else 15, C.Gold, lines = 2)
+        else if (lazySrc != null && node.count == 0 && node.dirs.isEmpty() && !updating && ftpStates[lazySrc.first]?.get(lazySrc.second)?.let { it.treeAt > 0L && it.status != FolderStatus.SCAN_ERROR } == true) T("Thư mục trống (không có nhạc hay thư mục con).", if (compact) 13 else 15, C.Muted)
         if (crumbs.isEmpty()) {
             // Nguồn từ xa (NAS/DLNA/đám mây) đang hiện nhưng chưa có bài nào = chưa quét: nói rõ thay vì để trống.
             val have = remember(all, ftpStates) { all.mapTo(HashSet()) { it.src } + ftpStates.filter { it.value[""] != null }.keys }

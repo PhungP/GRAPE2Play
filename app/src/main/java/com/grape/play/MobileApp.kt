@@ -158,7 +158,7 @@ private fun IconBtn(icon: ImageVector, desc: String, size: Int = 26, tint: Color
 private fun MButton(text: String, modifier: Modifier = Modifier, color: Color = C.Gold, onClick: () -> Unit) =
     Box(
         (if (GlassTheme.on) modifier.glassPanel(20.dp) else modifier.clip(uiShape(10.dp)).background(C.Panel).border(1.dp, if (Themes.style.value == 5) C.Gold.copy(alpha = .4f) else C.Line, uiShape(10.dp)))
-            .clickable(onClick = onClick).padding(horizontal = 16.dp, vertical = 12.dp),
+            .clickable(onClick = onClick).padding(horizontal = 10.dp, vertical = 12.dp),
         contentAlignment = Alignment.Center,
     ) { T(text, 18, color, bold = true) }
 
@@ -432,7 +432,7 @@ fun QueueDialog(onClose: () -> Unit) {
     val st = rememberLazyListState()
     LaunchedEffect(Unit) { st.scrollToItem(maxOf(0, idx - 2)) }
     Dialog(onDismissRequest = onClose, properties = DialogProperties(usePlatformDefaultWidth = false)) {
-        Column(Modifier.dlgW(900).dlgH(900).clip(RoundedCornerShape(16.dp)).background(C.Panel).border(1.dp, C.Line, RoundedCornerShape(16.dp)).padding(14.dp)) {
+        Column(Modifier.dlgW(900).dlgH(900).clip(RoundedCornerShape(16.dp)).background(C.Dlg).border(1.dp, C.Line, RoundedCornerShape(16.dp)).padding(14.dp)) {
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
                 T("Danh sách phát (${queue.size})", 24, serif = true)
                 Row(verticalAlignment = Alignment.CenterVertically) {

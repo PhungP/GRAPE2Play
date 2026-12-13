@@ -179,7 +179,7 @@ object Library {
                 StorageVolumes.refresh(ctx)
                 for (id in (if (includeLocal) listOf("local") else emptyList()) + SourceStore.list.value.map { it.id }) {
                     readCache(ctx, id)?.let { publish(id, it) }
-                    if (SourceStore.get(id)?.type == "ftp") folderStore(ctx).load(id)
+                    if (SourceStore.get(id)?.let { it.type == "ftp" || it.lazyScan } == true) folderStore(ctx).load(id)
                 }
                 cacheLoaded.value = true
                 FirstSeen.observe(everything)   // bài trong cache = "có sẵn" lúc nâng cấp; bài quét thêm sau đó mới có ngày thật
@@ -345,12 +345,20 @@ object Library {
         guard.commitIfPresent(id, { sourceExists(id) }) { publish(id, items); if (persist) writeCache(ctx, id, items) }
 
     /** Mỗi nguồn chỉ một lần quét tại một thời điểm: yêu cầu quét thứ hai khi lần đầu còn chạy bị BỎ QUA (không chạy song song, không đụng tới trạng thái hủy của lần đầu). */
-    suspend fun scanSource(ctx: Context, s: Source, fullFtp: Boolean = false) = withContext(Dispatchers.IO) {
+    suspend fun scanSource(ctx: Context, s: Source, fullFtp: Boolean = false, resetLazy: Boolean = false) = withContext(Dispatchers.IO) {
         if (s.type == "ftp" && !fullFtp) {
             // FTP/FTPS: thêm / sửa / "Quét lại" CHỈ liệt kê thư mục gốc (một lệnh MLSD/LIST): không đệ quy, không đọc thẻ nhạc. Thư mục con liệt kê khi người dùng mở.
             SourceState.set(s.id, ScanState.State.CONNECTING)
             scanFolder(ctx, s.id, "", force = true, listOnly = true)
             if (sourceExists(s.id)) SourceState.set(s.id, if (folderStore(ctx).get(s.id)[""]?.status == FolderStatus.SCAN_ERROR || folderStore(ctx).get(s.id)[""] == null) ScanState.State.FAILED else ScanState.State.READY)
+            return@withContext
+        }
+        if (s.lazyScan) {
+            // Quét lười (Drive/OneDrive): thêm / sửa / "Quét lại" CHỈ liệt kê cấp đầu (các thư mục gốc đã chọn). Không đệ quy, không đọc thẻ. Thư mục con liệt kê khi người dùng mở.
+            if (resetLazy) { commitSource(ctx, s.id, emptyList(), true); folderStore(ctx).put(s.id, emptyMap()); cloudTree(ctx).remove(s.id) }
+            SourceState.set(s.id, ScanState.State.CONNECTING)
+            scanCloudFolder(ctx, s.id, "", force = true, listOnly = true)
+            if (sourceExists(s.id)) SourceState.set(s.id, if (folderStore(ctx).get(s.id)[""]?.status == FolderStatus.METADATA_COMPLETE || folderStore(ctx).get(s.id)[""]?.status == FolderStatus.TREE_INDEXED) ScanState.State.READY else ScanState.State.FAILED)
             return@withContext
         }
         if (!guard.tryAcquire(s.id)) {
@@ -654,7 +662,69 @@ object Library {
         }
     }
 
-    fun openCloudFolderAsync(ctx: Context, srcId: String, dir: String) { val app = ctx.applicationContext; scope.launch { openCloudFolder(app, srcId, dir) } }
+    fun openCloudFolderAsync(ctx: Context, srcId: String, dir: String, force: Boolean = false) {
+        val app = ctx.applicationContext
+        scope.launch { if (SourceStore.get(srcId)?.lazyScan == true) scanCloudFolder(app, srcId, dir, force) else openCloudFolder(app, srcId, dir) }
+    }
+
+    // ---------------- Quét lười: một thư mục Google Drive / OneDrive ----------------
+    @Volatile private var ctree: CloudTreeStore? = null
+    fun cloudTree(ctx: Context): CloudTreeStore = ctree ?: synchronized(this) { ctree ?: CloudTreeStore(ctx.applicationContext.filesDir).also { ctree = it } }
+    private val lazyInFlight = java.util.concurrent.ConcurrentHashMap.newKeySet<String>()
+
+    /**
+     * Mở một thư mục của nguồn Quét lười: (1) cache hiện ngay; (2) nếu thư mục chưa liệt kê / lỗi / quá hạn / [force] thì liệt kê CHỈ thư mục này
+     * ([Cloud.list]: đọc hết các trang, thử lại, làm mới token) rồi đối chiếu với cache; (3) đọc thẻ nhạc các file trực tiếp còn thiếu ([openCloudFolder]).
+     * Không đụng thư mục con hay nhánh khác. Mở lặp lại cùng thư mục khi đang liệt kê bị bỏ qua (không gửi request trùng). Lỗi giữ nguyên dữ liệu cũ.
+     * [listOnly]: chỉ liệt kê (dùng khi thêm / "Quét lại"), không đọc thẻ.
+     */
+    suspend fun scanCloudFolder(ctx: Context, srcId: String, key: String, force: Boolean = false, listOnly: Boolean = false) = withContext(Dispatchers.IO) {
+        val s = SourceStore.get(srcId) ?: return@withContext
+        if (!s.lazyScan) return@withContext
+        val store = folderStore(ctx); val tree = cloudTree(ctx)
+        val ids = if (key.isEmpty()) DriveRules.splitRoots(s.root) else tree.get(srcId)[key].orEmpty()
+        val rec0 = store.get(srcId)[key]
+        val needList = ids.isNotEmpty() && (force || rec0 == null || rec0.status == FolderStatus.NEEDS_REFRESH || rec0.status == FolderStatus.SCAN_ERROR || System.currentTimeMillis() - rec0.treeAt > FOLDER_TTL_MS)
+        // Không liệt kê (cache đủ và còn mới, hoặc thư mục của dữ liệu Quét đầy đủ cũ chưa có id): chỉ đọc thẻ nhạc còn thiếu
+        if (!needList) { if (!listOnly) openCloudFolder(ctx, srcId, key); return@withContext }
+        val bkey = "$srcId|$key"
+        if (!lazyInFlight.add(bkey)) return@withContext
+        folderBusy.value = folderBusy.value + bkey
+        var held = false; var counted = false
+        try {
+            var waited = 0
+            while (!guard.tryAcquire(srcId)) { if (waited >= 60_000) { AppLog.i("Library", "mở thư mục $bkey: nguồn đang bận — bỏ qua lần này"); return@withContext }; delay(250); waited += 250 }
+            held = true; begin(); counted = true
+            status.value = "Đang mở thư mục ${s.name}/$key…"
+            val items = try { ids.flatMap { Cloud.list(s, it) } } catch (e: CancellationException) { throw e } catch (e: Exception) {
+                // Không liệt kê được (mất mạng / token hết hạn / hết quyền): GIỮ nguyên dữ liệu, đánh dấu lỗi để người dùng thử lại
+                AppLog.i("Library", "mở thư mục $bkey: không liệt kê được: ${e.message ?: e.javaClass.simpleName}")
+                store.update(srcId) { m -> if (m[key] != null) FolderIndex.markError(m, key) else m + (key to FolderRec(key, FolderStatus.SCAN_ERROR, 0L, 0L, 0, 0, 0, "", null)) }
+                status.value = "Không tải được thư mục: ${e.message ?: "lỗi mạng"}"
+                return@withContext
+            }
+            val lst = LazyCloud.interpret(Cloud.pathPrefix(s), srcId, key, items) { Cloud.isAudioItem(it) }
+            val direct = cached(srcId).filter { (it.path.startsWith("gd://") || it.path.startsWith("od://")) && cloudDirKey(it) == key }
+            val album = key.substringAfterLast('/').ifEmpty { s.name }
+            val diff = LazyCloud.reconcile(direct, lst.files) { f -> placeholderTrack(f.path, srcId, f.size, f.mtime).copy(album = album, dir = key, format = Cloud.extOf(f.name).ifEmpty { f.name.substringAfterLast('.', "").lowercase() }, title = f.name.substringBeforeLast('.')) }
+            commitFolder(ctx, srcId, diff.tracks.associateBy { it.path }, diff.tracks, diff.removed, true)
+            tree.addAll(srcId, lst.childIds)
+            val pending = FolderReconcile.pending(diff.tracks, META_VER).size
+            if (sourceExists(srcId)) store.update(srcId) { FolderIndex.settle(it, key, System.currentTimeMillis(), diff.tracks.size, lst.subdirs.size, pending, FolderIndex.signatureOf(lst.files.map { f -> TreeEntry(f.path, f.size, f.mtime, true) }), true, false, lst.subdirs) }
+            status.value = "Đã mở thư mục ${s.name}/$key"
+            AppLog.i("Library", "mở thư mục $bkey: ${ids.size} id · ${lst.files.size} file · ${lst.subdirs.size} thư mục con · +${diff.added} đổi ${diff.changed} −${diff.removed.size}")
+        } catch (e: Exception) {
+            AppLog.i("Library", "mở thư mục $bkey lỗi: ${e.message ?: e.javaClass.simpleName} — giữ nguyên dữ liệu đã có")
+            if (sourceExists(srcId)) store.update(srcId) { FolderIndex.markError(it, key) }
+            if (e is CancellationException) throw e
+        } finally {
+            if (counted) end()
+            if (held) guard.release(srcId)
+            lazyInFlight.remove(bkey); folderBusy.value = folderBusy.value - bkey
+        }
+        if (!listOnly && sourceExists(srcId)) openCloudFolder(ctx, srcId, key)
+    }
+
 
     /** Khoá thư mục (đường dẫn hiển thị, không gồm tên nguồn) của một bài Drive/OneDrive/link: khớp với cây của [segs]. */
     fun cloudDirKey(t: Track): String { val n = SourceStore.name(t.src); return t.dir.split('/').filter { it.isNotEmpty() && it != n }.joinToString("/") }
@@ -720,7 +790,7 @@ object Library {
     private fun dropIfRemoved(id: String) = guard.withLock(id) { if (!sourceExists(id)) drop(id) }
 
     /** [fullFtp] = true chỉ khi người dùng chủ động "Làm mới toàn bộ nguồn" (có xác nhận): khi đó FTP mới duyệt đệ quy toàn nguồn. */
-    fun scanSourceAsync(ctx: Context, s: Source, fullFtp: Boolean = false) { scope.launch { scanSource(ctx.applicationContext, s, fullFtp) } }
+    fun scanSourceAsync(ctx: Context, s: Source, fullFtp: Boolean = false, resetLazy: Boolean = false) { scope.launch { scanSource(ctx.applicationContext, s, fullFtp, resetLazy) } }
     fun rescanAllAsync(ctx: Context) { scope.launch { rescanLocal(ctx.applicationContext); SourceStore.list.value.forEach { scanSource(ctx.applicationContext, it) } } }
     /** Chạy giao dịch xoá nguồn trên luồng nền của Library (Dispatchers.IO), không bao giờ trên luồng gọi. */
     private val removeExec = java.util.concurrent.Executor { r -> scope.launch { r.run() } }
@@ -735,7 +805,7 @@ object Library {
         val name = SourceStore.name(id)
         status.value = "Đang xoá nguồn $name…"
         guard.requestRemove(id, removeExec, {
-            SourceStore.remove(id); drop(id); cacheFile(appCtx, id).let { it.delete(); bakFile(it).delete() }; folderStore(appCtx).remove(id)
+            SourceStore.remove(id); drop(id); cacheFile(appCtx, id).let { it.delete(); bakFile(it).delete() }; folderStore(appCtx).remove(id); cloudTree(appCtx).remove(id)
         }) { err ->
             runCatching { Smb.reset(id) }
             if (err == null) status.value = "Đã xoá nguồn $name"

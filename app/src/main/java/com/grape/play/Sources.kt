@@ -9,7 +9,12 @@ data class Source(
     val id: String, val type: String, val name: String,
     val host: String = "", val share: String = "", val root: String = "",
     val url: String = "", val user: String = "", val pass: String = "",
-)
+    /** Chế độ quét của nguồn đám mây: "" = Quét đầy đủ (mặc định, như mọi bản cũ); [LazyCloud.MODE] = Quét lười. Lưu riêng từng nguồn. */
+    val scan: String = "",
+) {
+    /** Nguồn Google Drive/OneDrive đang ở chế độ Quét lười (chỉ liệt kê thư mục khi người dùng mở). */
+    val lazyScan: Boolean get() = scan == LazyCloud.MODE && Cloud.isCloud(type)
+}
 
 object SourceStore {
     private lateinit var safe: SafePrefStore
@@ -69,6 +74,6 @@ object SourceStore {
     }
     /** Trường mật khẩu khi lưu: mã hoá (đã kiểm giải mã lại); nếu Keystore lỗi giữ bản rõ; nguồn "mất khoá" mà chưa nhập mật khẩu mới thì ghi lại ĐÚNG bản mã cũ. */
     private fun passField(s: Source): String = if (s.pass.isEmpty()) (lostBlobs[s.id] ?: "") else (SecretBox.encrypt(s.pass) ?: s.pass)
-    private fun toRecord(it: Source): Map<String, String> = linkedMapOf("id" to it.id, "t" to it.type, "n" to it.name, "h" to it.host, "s" to it.share, "r" to it.root, "u" to it.url, "us" to it.user, "p" to passField(it))
-    private fun fromRecord(o: Map<String, String>, pass: String) = Source(o.getValue("id"), o.getValue("t"), o.getValue("n"), o["h"].orEmpty(), o["s"].orEmpty(), o["r"].orEmpty(), o["u"].orEmpty(), o["us"].orEmpty(), pass)
+    private fun toRecord(it: Source): Map<String, String> = linkedMapOf("id" to it.id, "t" to it.type, "n" to it.name, "h" to it.host, "s" to it.share, "r" to it.root, "u" to it.url, "us" to it.user, "p" to passField(it)).also { m -> if (it.scan.isNotEmpty()) m["sm"] = it.scan }
+    private fun fromRecord(o: Map<String, String>, pass: String) = Source(o.getValue("id"), o.getValue("t"), o.getValue("n"), o["h"].orEmpty(), o["s"].orEmpty(), o["r"].orEmpty(), o["u"].orEmpty(), o["us"].orEmpty(), pass, o["sm"].orEmpty())
 }

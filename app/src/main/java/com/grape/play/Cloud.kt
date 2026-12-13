@@ -191,6 +191,10 @@ object Cloud {
         }
     }
     fun extOf(name: String) = extFor(name, "")
+    /** Mục là file nhạc (cùng điều kiện với [walk]). */
+    fun isAudioItem(x: CloudItem) = extFor(x.name, x.mime).isNotEmpty() && (isAudioName(x.name) || x.mime.startsWith("audio/"))
+    /** Tiền tố đường dẫn bài hát của nguồn: gd:// , od:// hoặc gl:// . */
+    fun pathPrefix(s: Source) = if (isLink(s.type)) "gl" else if (s.type == "gdrive") "gd" else "od"
 
     /** Quét toàn bộ cây thư mục (không đệ quy; chống vòng lặp shortcut và file trùng — xem [DriveWalker]). Lỗi ở thư mục gốc được ném ra; lỗi ở thư mục con thì bỏ qua thư mục đó. */
     fun walk(s: Source, cancelled: () -> Boolean, progress: (folders: Int, files: Int) -> Unit, rep: ScanResult.Report?, sink: (CloudFile) -> Unit): Int {

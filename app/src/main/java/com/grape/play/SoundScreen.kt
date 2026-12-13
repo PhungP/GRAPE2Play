@@ -396,18 +396,18 @@ fun AboutDialog(onClose: () -> Unit) {
     val compact = LocalCompact.current
     @Composable fun CloseBar() {
         Box(Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = if (compact) 16.dp else 8.dp), contentAlignment = Alignment.Center) {
-            Focusable(onClose, Modifier.width(if (compact) 200.dp else 130.dp), requester = first) { T("Đóng", if (compact) 20 else 14, C.Gold, Modifier.align(Alignment.Center).padding(if (compact) 20.dp else 12.dp, if (compact) 10.dp else 6.dp), bold = true) }
+            Focusable(onClose, if (compact) Modifier.width(200.dp).heightIn(min = 48.dp).clip(RoundedCornerShape(24.dp)).background(Color(0x14FFFFFF)).border(1.dp, C.Gold.copy(alpha = 0.7f), RoundedCornerShape(24.dp)) else Modifier.width(130.dp), if (compact) RoundedCornerShape(24.dp) else RoundedCornerShape(8.dp), requester = first) { T("Đóng", if (compact) 20 else 14, C.Gold, Modifier.align(Alignment.Center).padding(if (compact) 20.dp else 12.dp, if (compact) 10.dp else 6.dp), bold = true) }
         }
     }
     Dialog(onDismissRequest = onClose, properties = DialogProperties(usePlatformDefaultWidth = false)) {
         if (compact) Column(
-            Modifier.dlgW(980).dlgH(900).clip(RoundedCornerShape(18.dp)).background(C.Panel).border(1.dp, C.Line, RoundedCornerShape(18.dp)).verticalScroll(rememberScrollState()),
+            Modifier.dlgW(980).dlgH(900).clip(RoundedCornerShape(18.dp)).background(C.Dlg).border(1.dp, C.Line, RoundedCornerShape(18.dp)).verticalScroll(rememberScrollState()),
         ) {
             AboutBrand(ver, Modifier.fillMaxWidth().background(C.Bg).padding(horizontal = 20.dp, vertical = 20.dp), true)
             AboutBody(Modifier.padding(horizontal = 20.dp, vertical = 18.dp), true)
             CloseBar()
         } else Column(
-            Modifier.dlgFrac(0.5f).clip(RoundedCornerShape(14.dp)).background(C.Panel).border(1.dp, C.Line, RoundedCornerShape(18.dp)),
+            Modifier.dlgFrac(0.5f).clip(RoundedCornerShape(14.dp)).background(C.Dlg).border(1.dp, C.Line, RoundedCornerShape(18.dp)),
         ) {
             Row(Modifier.fillMaxWidth().height(IntrinsicSize.Min)) {
                 AboutBrand(ver, Modifier.width(190.dp).fillMaxHeight().background(C.Bg).padding(horizontal = 14.dp, vertical = 18.dp), false)

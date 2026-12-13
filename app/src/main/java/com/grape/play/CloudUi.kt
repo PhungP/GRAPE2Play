@@ -1,6 +1,8 @@
+@file:OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
 package com.grape.play
 
 import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.border
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
@@ -160,7 +162,7 @@ fun CloudLoginPanel(type: String, onAdded: () -> Unit) {
                         Dot(); T(if (Device.tv) "Đang chờ xác nhận trên điện thoại…" else "Đang chờ bạn đăng nhập xong…", 17, C.Text)
                     }
                 }
-                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp, Alignment.End)) {
+                FlowRow(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp, Alignment.End), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                     GhostButton("Huỷ") { h.job?.cancel(); h.ses?.cancel(); phase = "idle" }
                     PrimaryButton("Tạo mã mới") { begin() }
                 }
@@ -172,15 +174,15 @@ fun CloudLoginPanel(type: String, onAdded: () -> Unit) {
                     val kind = if (account.second == "personal") "cá nhân" else "doanh nghiệp / khác"
                     T("✓ Đã đăng nhập: ${account.first}", 22, C.Gold, lines = 2)
                     T("Loại tài khoản: $kind", 15, C.Muted)
-                    FolderPick(tmp, sharedOk = sharedUsed) { id, path ->
+                    FolderPick(tmp, sharedOk = sharedUsed) { id, path, scan ->
                         // Cùng một tài khoản đăng nhập lại: cập nhật nguồn cũ thay vì tạo bản sao
                         val old = SourceStore.list.value.firstOrNull { it.type == type && it.user.equals(account.first, ignoreCase = true) }
-                        val s = Source(old?.id ?: sid, type, "$title · ${account.first}", host = account.second, root = id, url = path, user = account.first, pass = tk.refresh)
+                        val s = Source(old?.id ?: sid, type, "$title · ${account.first}", host = account.second, root = id, url = path, user = account.first, pass = tk.refresh, scan = scan)
                         if (old != null) { Cloud.forget(old.id); SourceStore.update(s) } else SourceStore.add(s)
                         if (type == "gdrive") GoogleClient.mark(s.id, usedCustom)
                         if (type == "onedrive") MsScope.mark(s.id, sharedUsed)
                         if (old != null) Cloud.prime(s.id, tk.access, tk.expiresIn)
-                        Library.scanSourceAsync(ctx, s); onAdded()
+                        Library.scanSourceAsync(ctx, s, resetLazy = s.lazyScan && old != null && (old.root != s.root || !old.lazyScan)); onAdded()
                     }
                 }
             }
@@ -194,7 +196,8 @@ internal fun defaultRoots(s: Source, sharedOk: Boolean): List<Pair<String, Strin
     else listOf("" to "OneDrive của tôi") + (if (sharedOk) listOf(DriveRules.SHARED_WITH_ME to "Được chia sẻ với tôi") else emptyList())
 
 @Composable
-internal fun FolderPick(s: Source, sharedOk: Boolean = true, onChoose: (ids: String, paths: String) -> Unit) {
+internal fun FolderPick(s: Source, sharedOk: Boolean = true, onChoose: (ids: String, paths: String, scan: String) -> Unit) {
+    var lazy by remember { mutableStateOf(s.lazyScan) }   // mặc định Quét đầy đủ; nguồn đã có thì giữ chế độ đang dùng
     // Chọn được NHIỀU thư mục (vd. thư mục nhạc trong Drive của tôi + thư mục được chia sẻ): danh sách đã chọn, mỗi mục (id, đường dẫn)
     var picked by remember { mutableStateOf(DriveRules.splitRoots(s.root).zip(s.url.split("\n")).filter { s.root.isNotEmpty() || s.url.isNotEmpty() }) }
     var stack by remember { mutableStateOf(listOf<Pair<String, String>>()) }
@@ -209,18 +212,19 @@ internal fun FolderPick(s: Source, sharedOk: Boolean = true, onChoose: (ids: Str
         catch (e: CancellationException) { throw e }
         catch (e: Exception) { err = e.message ?: e.javaClass.simpleName; folders = emptyList() }
     }
+    ScanModePicker(lazy) { lazy = it }
     T("Chọn thư mục chứa nhạc", 20, C.Text)
     T("Vị trí: " + if (stack.isEmpty()) "Toàn bộ ${if (s.type == "gdrive") "Drive của tôi" else "OneDrive"}" else path, 16, C.Muted, lines = 2)
     val here = curId to path.ifEmpty { "/" }
     val isPicked = picked.any { it.first == curId }
     val virtualHere = curId == DriveRules.SHARED_WITH_ME || curId == DriveRules.SHARED_DRIVES   // mục ảo, không phải một thư mục thật để quét
-    Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+    FlowRow(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
         if (!virtualHere) GhostButton(if (isPicked) "✓ Đã chọn (bấm để bỏ)" else "＋ Chọn thư mục này") { picked = if (isPicked) picked.filter { it.first != curId } else picked + here }
         // Mặc định (chưa chọn gì, đang ở gốc): quét TẤT CẢ — Drive/OneDrive của tôi + được chia sẻ (+ ổ dùng chung của Google), người dùng không phải chọn thư mục
         val all = picked.isEmpty() && stack.isEmpty()
-        PrimaryButton(if (all) "✓ Quét tất cả nhạc (mặc định)" else if (picked.isEmpty()) "✓ Dùng thư mục này & quét nhạc" else "✓ Quét nhạc (${picked.size} thư mục)") {
+        PrimaryButton(if (lazy) (if (all) "✓ Thêm nguồn (quét lười)" else if (picked.isEmpty()) "✓ Dùng thư mục này (quét lười)" else "✓ Thêm nguồn (${picked.size} thư mục)") else if (all) "✓ Quét tất cả nhạc (mặc định)" else if (picked.isEmpty()) "✓ Dùng thư mục này & quét nhạc" else "✓ Quét nhạc (${picked.size} thư mục)") {
             val sel = if (all) defaultRoots(s, sharedOk) else if (picked.isEmpty()) listOf(here) else picked
-            onChoose(DriveRules.joinRoots(sel.map { it.first }), sel.joinToString("\n") { it.second })
+            onChoose(DriveRules.joinRoots(sel.map { it.first }), sel.joinToString("\n") { it.second }, if (lazy) LazyCloud.MODE else "")
         }
         if (stack.isNotEmpty()) GhostButton("◂ Lên một cấp") { stack = stack.dropLast(1) }
     }
@@ -276,4 +280,22 @@ private fun GoogleClientBox() {
             if (GoogleClient.hasCustom()) GhostButton("Xoá client riêng") { GoogleClient.clear(); id = ""; secret = ""; saved = false; note = "Đã xoá client riêng — dùng client có sẵn." }
         }
     }
+}
+
+
+/** Chế độ quét thư viện của nguồn đám mây. Mặc định "Quét đầy đủ" (cách quét hiện tại); "Quét lười" chỉ khi người dùng chủ động chọn. */
+@Composable
+internal fun ScanModePicker(lazy: Boolean, onChange: (Boolean) -> Unit) {
+    @Composable fun opt(sel: Boolean, title: String, desc: String, on: () -> Unit) {
+        val sh = RoundedCornerShape(14.dp)
+        Focusable(on, Modifier.fillMaxWidth().border(1.dp, if (sel) C.Gold else C.Line, sh), sh, selected = sel) {
+            Column(Modifier.padding(14.dp, 10.dp), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                T((if (sel) "◉ " else "○ ") + title, 17, if (sel) C.Gold else C.Text, bold = true, lines = 2)
+                T(desc, 14, C.Muted, lines = 5)
+            }
+        }
+    }
+    T("Chế độ quét thư viện", 20, C.Text)
+    opt(!lazy, "Quét đầy đủ (mặc định)", "Quét thư viện theo cơ chế thông thường, thu thập danh sách bài hát và thông tin thư viện.") { onChange(false) }
+    opt(lazy, "Quét lười (nâng cao)", "Chỉ tải cây thư mục ban đầu. Nội dung và danh sách bài hát được truy vấn khi bạn mở từng thư mục. Thêm nguồn nhanh hơn, ít yêu cầu tới Drive hơn, phù hợp Drive có hàng nghìn file. Album / Nghệ sĩ / Thể loại chỉ gồm các thư mục đã mở.") { onChange(true) }
 }

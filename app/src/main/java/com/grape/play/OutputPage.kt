@@ -185,7 +185,7 @@ fun OutputPage(onNav: (Screen) -> Unit) {
             LaunchedEffect(Unit) { runCatching { ok.requestFocus() } }
             val sm = !compact
             Column(
-                (if (compact) Modifier.dlgW(520) else Modifier.dlgFrac(0.3f)).clip(androidx.compose.foundation.shape.RoundedCornerShape(14.dp)).background(C.Panel)
+                (if (compact) Modifier.dlgW(520) else Modifier.dlgFrac(0.3f)).clip(androidx.compose.foundation.shape.RoundedCornerShape(14.dp)).background(C.Dlg)
                     .border(1.dp, C.Line, androidx.compose.foundation.shape.RoundedCornerShape(14.dp)).dlgPad(24, 16),
                 verticalArrangement = Arrangement.spacedBy(8.dp),
             ) {

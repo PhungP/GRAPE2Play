@@ -1,3 +1,24 @@
+# GRAPE2Play 3.8.0 — Ghi chú phát hành
+
+**Chưa kiểm chứng trên thiết bị thật và chưa thử với tài khoản Google Drive / OneDrive thật (chỉ có unit test trên Drive giả và build).**
+
+- **Quét lười cho Google Drive và OneDrive (tuỳ chọn nâng cao):** khi thêm Drive có mục "Chế độ quét thư viện". "Quét đầy đủ" vẫn là mặc định và không đổi; nguồn Drive đã có giữ nguyên chế độ cũ. "Quét lười" chỉ tải cấp thư mục đầu, danh sách bài của từng thư mục được truy vấn khi bạn mở thư mục đó (không quét đệ quy cả Drive). Có cache khôi phục sau khi mở lại app, nút Làm mới / Thử lại, trạng thái đang tải / trống / lỗi. Có thể đổi chế độ ở nút "Sửa" của nguồn mà không mất đăng nhập. Album / Nghệ sĩ / Thể loại của nguồn lười chỉ gồm các thư mục đã mở.
+- **Điện thoại, hộp thoại Về ứng dụng và vài hộp thoại khác:** hết lỗi chữ bị nhân đôi/chồng lên nội dung phía sau (nền hộp thoại trước đây trong suốt ở giao diện Liquid Glass); nút Đóng rõ ràng hơn.
+- **Điện thoại, màn cấu hình nguồn (FTP, đăng nhập Drive/OneDrive):** hàng nút tự xuống dòng thay vì bị ép thành viên vàng không chữ; bàn phím không che ô nhập (thêm imePadding); nút Phát / Trộn / Ngẫu nhiên không bị cắt chữ.
+- Không thay đổi phát nhạc, giải mã, DSP, UPnP, Cast, NAS, quét đầy đủ hay giao diện TV Classic.
+
+<!-- EN -->
+# GRAPE2Play 3.8.0 — Release notes
+
+**Not tested on real devices and not tried with a real Google Drive / OneDrive account (unit tests on a fake Drive and build only).**
+
+- **Lazy Scan for Google Drive and OneDrive (advanced option):** adding a Drive now shows "Library scan mode". "Standard scan" is still the default and unchanged; existing Drive sources keep their old behavior. "Lazy scan" loads only the first folder level and queries each folder's tracks when you open it (no recursive scan of the whole Drive). It has a cache that survives app restarts, Refresh / Retry, and loading / empty / error states. You can change the mode from the source's "Edit" button without losing your sign-in. Album / Artist / Genre for a lazy source only include folders you have opened.
+- **Phone, About dialog and a few other dialogs:** no more doubled text or content showing through from behind (the dialog background used to be transparent in Liquid Glass); clearer Close button.
+- **Phone, source setup screens (FTP, Drive/OneDrive sign-in):** button rows wrap instead of squeezing into an empty gold pill; the keyboard no longer covers inputs (imePadding added); the Play / Mix / Shuffle buttons are no longer clipped.
+- No change to playback, decoding, DSP, UPnP, Cast, NAS, standard scan or the TV Classic UI.
+
+---
+
 # GRAPE2Play 3.7.1 — Ghi chú phát hành
 
 **Chưa kiểm chứng trên thiết bị thật sau thay đổi này (chỉ có unit test và build).**
