@@ -79,6 +79,9 @@ class LocalReader(path: String, cacheKb: Int = 256) : RemoteReader {
 }
 
 /** HTTP/DLNA: giữ một kết nối đọc tuần tự, chỉ mở lại khi tua. */
+/** Nguồn từ chối vĩnh viễn (hạn mức tải Google, cấm tải): thử lại ngay vài giây sau không có ích. */
+class PermanentSourceException(msg: String) : IOException(msg)
+
 class HttpReader(private val url: String, private val auth: String?, private val rejectHtml: Boolean = false, private val authFn: (() -> String?)? = null) : RemoteReader {
     /** HTTP lỗi → IOException có lý do thật của Google (downloadQuotaExceeded, cannotDownloadFile, rateLimit…) để log/giao diện nói rõ vì sao 403. */
     private fun httpError(r: Response): IOException {
@@ -92,7 +95,9 @@ class HttpReader(private val url: String, private val auth: String?, private val
             reason.isNotEmpty() -> " ($reason)"
             else -> ""
         }
-        return IOException("HTTP ${r.code}$why")
+        // Hạn mức tải / chủ file cấm tải: KHÔNG tự hết sau vài giây → lỗi "vĩnh viễn" (phát nhạc không thử lại vô ích)
+        val permanent = reason == "downloadQuotaExceeded" || reason == "cannotDownloadFile" || reason == "cannotDownloadAbusiveFile"
+        return if (permanent) PermanentSourceException("HTTP ${r.code}$why") else IOException("HTTP ${r.code}$why")
     }
     private fun checkType(r: Response) { if (rejectHtml && r.header("Content-Type").orEmpty().startsWith("text/html", true)) throw IOException("Google Drive từ chối tải file này (quá nhiều lượt tải gần đây, hoặc file không còn công khai)") }
     private var resp: Response? = null
@@ -124,11 +129,13 @@ class HttpReader(private val url: String, private val auth: String?, private val
             val r = Http.client.newCall(req(Request.Builder().url(url).header("Range", "bytes=$pos-")).build()).execute()
             if (!r.isSuccessful) { val e = httpError(r); r.close(); throw e }
             try { checkType(r) } catch (e: IOException) { r.close(); throw e }
-            resp = r; ins = r.body!!.byteStream()
-            if (r.code == 200 && pos > 0) { var s = pos; while (s > 0) { val k = ins!!.skip(s); if (k <= 0) break; s -= k } }
+            val st = r.body!!.byteStream()
+            resp = r; ins = st
+            if (r.code == 200 && pos > 0) { var s = pos; while (s > 0) { val k = st.skip(s); if (k <= 0) break; s -= k } }
             spos = pos
         }
-        val n = ins!!.read(buf, off, len)
+        // close() từ luồng khác (huỷ/tua/đổi bài) có thể đặt ins = null giữa chừng: báo IOException thay vì NullPointerException làm sập luồng đọc
+        val n = (ins ?: throw IOException("Luồng đọc đã đóng")).read(buf, off, len)
         if (n > 0) spos += n
         return n
     }
@@ -257,7 +264,7 @@ class NasDataSource : BaseDataSource(true) {
         if (length == 0) return 0
         if (remaining == 0L) return C.RESULT_END_OF_INPUT
         val want = if (remaining == C.LENGTH_UNSET.toLong()) length else minOf(length.toLong(), remaining).toInt()
-        val n = rd!!.read(pos, buffer, offset, want)
+        val n = (rd ?: throw IOException("Nguồn đã đóng")).read(pos, buffer, offset, want)
         if (n <= 0) return C.RESULT_END_OF_INPUT
         pos += n
         if (remaining != C.LENGTH_UNSET.toLong()) remaining -= n

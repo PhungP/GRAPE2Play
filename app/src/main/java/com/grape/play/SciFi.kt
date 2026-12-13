@@ -425,8 +425,7 @@ internal fun SciFiNow(onNav: (Screen) -> Unit, onOut: () -> Unit) {
                     SfMenuItem("Nguồn nhạc", false) { onNav(Screen.SOURCES) }
                     SfMenuItem("Đầu ra", false, remote != null) { onNav(Screen.OUTPUT) }
                     SfMenuItem("Phổ tần", false) { Overlay.spectrum.value = true }
-                    SfMenuItem("Thông tin & lời", false) { Overlay.info.value = true }
-                    SfMenuItem("Tìm nhanh", false) { Overlay.quickStart = "quick"; Overlay.quick.value = true }
+                    SfMenuItem("Thông tin", false) { Overlay.info.value = true }
                     SfMenuItem("Cài đặt", false, mod = lastMenu) { onNav(Screen.SOUND) }   // luôn gắn lastReq: nút Power trỏ "lên" tới đây, nếu chưa gắn thì Compose báo lỗi và app thoát
                     if (scanning) S("Đang quét… ${lib.size} bài", 12, C.Gold, Modifier.padding(14.dp, 10.dp), lines = 2)
                     Spacer(Modifier.weight(1f))

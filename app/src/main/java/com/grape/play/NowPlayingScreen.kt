@@ -105,7 +105,10 @@ private fun NowPlayingBody(onNav: (Screen) -> Unit, onAdd: () -> Unit, onOut: ()
             if (!alu) Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
                 T("ĐANG PHÁT", 14, sk.inkMuted, spaced = true)
                 Row(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {
-                Focusable({ Overlay.info.value = true }, shape = RoundedCornerShape(6.dp), ring = C.Gold, selColor = C.Sel) { T("ⓘ Thông tin & lời", 16, sk.inkAcc, Modifier.padding(14.dp, 6.dp), bold = true) }
+                // Phổ tần và ảnh bìa nằm cùng nhóm với thông tin bài hát
+                Focusable({ Overlay.spectrum.value = true }, shape = RoundedCornerShape(6.dp), ring = C.Gold, selColor = C.Sel) { T("📊 Phổ tần", 16, sk.inkAcc, Modifier.padding(14.dp, 6.dp), bold = true) }
+                Focusable({ Overlay.mediaStart = "now"; Overlay.media.value = true }, shape = RoundedCornerShape(6.dp), ring = C.Gold, selColor = C.Sel) { T("🔍 Tìm ảnh bìa", 16, sk.inkAcc, Modifier.padding(14.dp, 6.dp), bold = true) }
+                Focusable({ Overlay.info.value = true }, shape = RoundedCornerShape(6.dp), ring = C.Gold, selColor = C.Sel) { T("ⓘ Thông tin", 16, sk.inkAcc, Modifier.padding(14.dp, 6.dp), bold = true) }
                 Focusable(onOut, shape = RoundedCornerShape(6.dp), ring = if (alu) AluAmberInk else C.Gold, selColor = if (alu) AluAmberInk.copy(alpha = 0.25f) else C.Sel) { T("Đầu ra · $outName  ▾", 16, sk.inkAcc, Modifier.padding(14.dp, 6.dp), bold = true) }
                 }
             }

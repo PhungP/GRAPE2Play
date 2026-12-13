@@ -29,7 +29,9 @@ object Library {
     val status = MutableStateFlow("")
     /** Số bài FTP/FTPS đã biết (tên/size) nhưng chưa đọc thẻ nhạc: Album/Nghệ sĩ/Thể loại/Tìm kiếm chưa đầy đủ cho tới khi mở thư mục chứa chúng. */
     val pendingMeta = MutableStateFlow(0)
-    val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+    /** Tác vụ nền của thư viện (quét, mở thư mục, đọc thẻ) lỗi bất ngờ thì GHI LOG chứ không làm sập app (trước đây một ngoại lệ lọt ra khỏi launch là app đóng đột ngột). */
+    private val bgFail = CoroutineExceptionHandler { _, e -> runCatching { AppLog.e("Library", "tác vụ nền lỗi, bỏ qua: ${e.javaClass.simpleName}: ${e.message}", e) } }
+    val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO + bgFail)
     private val lists = HashMap<String, List<Track>>()
     private val active = AtomicInteger(0)
     private val localBusy = AtomicBoolean(false)
@@ -193,8 +195,12 @@ object Library {
     /** Nạp cache (nếu chưa) rồi quét lại bộ nhớ TV/USB. Nguồn NAS chỉ quét khi người dùng bấm. */
     suspend fun load(ctx: Context) {
         ensureCacheLoaded(ctx)
+        // Vừa quét xong cách đây ít phút và đã có bài: không quét lại cả bộ nhớ lúc mở app (trước đây chạy lại 17–36 giây mỗi lần mở). "Quét lại"/cắm USB vẫn quét ngay.
+        val last = ctx.getSharedPreferences("scanmeta", Context.MODE_PRIVATE).getLong("localDone", 0L)
+        if (!StartupScan.localRescanDue(last, System.currentTimeMillis(), cached("local").size, LOCAL_FRESH_MS)) { AppLog.i("Library", "quét khởi động: bỏ qua — lần quét bộ nhớ đầy đủ gần nhất còn mới"); return }
         rescanLocal(ctx)
     }
+    private const val LOCAL_FRESH_MS = 10 * 60_000L
 
     /**
      * Quét khởi động: gọi mỗi lần Activity khởi tạo; chỉ chạy đúng một lần mỗi tiến trình, KỂ CẢ khi cache đã được nạp trước (xem [StartupScan]).
@@ -322,6 +328,7 @@ object Library {
             AppLog.i("ScanMetrics", mx.toLine())
             if (reread > 0 || failedRead > 0) AppLog.i("Library", "quét local: đọc lại $reread file, $failedRead file đọc lỗi (giữ thẻ cũ)")
             AppLog.i("Library", "quét local: ${res.outcome} · ${out.size} bài (cache ${res.previous}) · ${res.durationMs} ms · ${res.failures} lỗi/vùng không đọc được" + (if (rec.note.isNotEmpty()) " · ${rec.note}" else ""))
+            if (res.outcome == ScanResult.Outcome.COMPLETE) runCatching { ctx.getSharedPreferences("scanmeta", Context.MODE_PRIVATE).edit().putLong("localDone", System.currentTimeMillis()).apply() }
             status.value = (if (res.outcome == ScanResult.Outcome.COMPLETE) "Đã quét: " else "Quét ${when (res.outcome) { ScanResult.Outcome.CANCELLED -> "đã dừng"; else -> "chưa đầy đủ" }}: ") + report.joinToString(" · ") + (if (rec.note.isNotEmpty()) " · ${rec.note}" else "")
         } catch (e: Exception) {
             publish("local", oldList)       // khôi phục bản hợp lệ trước đó (bản xem tăng dần chỉ thêm, nhưng giữ đúng nguyên trạng)
@@ -747,7 +754,7 @@ object Library {
                 m.album.ifEmpty { album }, m.genre.ifEmpty { "Không rõ thể loại" }, dur, m.track, src, "flac", "", "",
                 m.sampleRate, m.bps, m.channels, kb, year = m.year, disc = m.disc, albumArtist = m.albumArtist, composer = m.composer, ver = META_VER)
         } finally { rd.close() }
-    } catch (e: Exception) { null }
+    } catch (e: Throwable) { null }
 
     /** DSD (DSF/DFF): đọc tốc độ, số kênh, thời lượng và thẻ ID3 từ header. */
     private fun dsdMeta(path: String, src: String, name: String, album: String, ext: String): Track? = try {
@@ -759,7 +766,7 @@ object Library {
             Track(path, m.title.ifEmpty { name }, m.artist.ifEmpty { "Không rõ nghệ sĩ" }, m.album.ifEmpty { album }, m.genre.ifEmpty { "Không rõ thể loại" },
                 dur, 0, src, ext, "", "", m.rate, 1, m.channels, kb, ver = META_VER)
         } finally { rd.close() }
-    } catch (e: Exception) { null }
+    } catch (e: Throwable) { null }
 
     /** File trên đám mây: đường dẫn chỉ là id, nên tên file và thư mục phải truyền riêng. */
     private fun readCloudMeta(f: CloudFile, src: String): Track {
@@ -794,7 +801,7 @@ object Library {
                     albumArtist = g(MMR.METADATA_KEY_ALBUMARTIST) ?: "", composer = g(MMR.METADATA_KEY_COMPOSER) ?: "", ver = META_VER,
                 )
             }
-        } catch (e: Exception) { Track(path, name, "Không rõ nghệ sĩ", album, "Không rõ thể loại", 0L, 0, src, ver = if (path.startsWith("/")) META_VER else 0) }   // nguồn xa lỗi thoáng qua (mất mạng…): ver=0 để lần quét sau ĐỌC LẠI, không lưu vĩnh viễn thẻ rỗng
+        } catch (e: Throwable) { Track(path, name, "Không rõ nghệ sĩ", album, "Không rõ thể loại", 0L, 0, src, ver = if (path.startsWith("/")) META_VER else 0) }   // nguồn xa lỗi thoáng qua (mất mạng…): ver=0 để lần quét sau ĐỌC LẠI, không lưu vĩnh viễn thẻ rỗng
     }
 
     private fun toJson(l: List<Track>): String {

@@ -24,6 +24,11 @@ final class StartupScanTests {
         for (int i = 0; i < 16; i++) new Thread(() -> { try { go.await(); } catch (InterruptedException e) { } if (c.tryBegin()) started.incrementAndGet(); done.countDown(); }).start();
         go.countDown();
         try { done.await(); } catch (InterruptedException e) { }
+        long W = 600_000L;
+        check(StartupScan.localRescanDue(0, 1_000_000, 100, W) && StartupScan.localRescanDue(500_000, 1_000_000, 0, W), "SS-B1. chưa từng quét xong / cache rỗng → quét");
+        check(!StartupScan.localRescanDue(900_000, 1_000_000, 100, W), "SS-B2. vừa quét xong 100 giây trước và có cache → bỏ qua quét khởi động");
+        check(StartupScan.localRescanDue(300_000, 1_000_000, 100, W) && StartupScan.localRescanDue(400_000, 1_000_000, 100, W), "SS-B3. quá cửa sổ (≥10 phút) → quét");
+        check(StartupScan.localRescanDue(2_000_000, 1_000_000, 100, W), "SS-B4. đồng hồ chỉnh lùi → quét (không tin mốc thời gian)");
         check(started.get() == 1, "SS-A6. 16 luồng cùng gọi (Activity + callback quyền): đúng 1 lần quét");
     }
 }

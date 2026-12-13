@@ -125,4 +125,23 @@ class CoverResolverTests {
         ts.forEach { assertEquals(it.path, e.r.get(it)!!.id) }
         ts.forEach { assertEquals("đọc lại sau khi bị đẩy khỏi cache vẫn đúng ảnh", it.path, e.r.get(it)!!.id) }
     }
+
+    // ---- Lỗi tạm thời (mạng/quyền/quá tải) KHÔNG được nhớ vĩnh viễn là "không có ảnh" (thư mục được chia sẻ không hiện bìa) ----
+    @Test fun transientFailure_notCachedForever_retriesAfterCooldown() {
+        var now = 1_000L; var fail = true; var reads = 0
+        val r = CoverResolver<Img>(1_000_000, { it.bytes }, { "u" }, loadUser = { null },
+            loadOwn = { reads++; if (fail) throw java.io.IOException("403") else Img("art") }, loadFolder = { null }, hasUser = { false })
+        r.clock = { now }
+        val t = tr("gd://s/f1", src = "s")
+        assertNull(r.get(t)); assertTrue(r.hasTransientFailure(t))
+        assertNull(r.get(t)); assertEquals("đang nghỉ: không dồn dập gọi lại", 1, reads)
+        fail = false; now += CoverResolver.RETRY_MS + 1
+        assertEquals("art", r.get(t)!!.id); assertFalse(r.hasTransientFailure(t))
+    }
+
+    @Test fun genuineNoArt_stillRemembered() {
+        var reads = 0
+        val r = CoverResolver<Img>(1_000_000, { it.bytes }, { "u" }, loadUser = { null }, loadOwn = { reads++; null }, loadFolder = { null }, hasUser = { false })
+        val t = tr("/m/a.flac"); assertNull(r.get(t)); assertNull(r.get(t)); assertEquals(1, reads); assertFalse(r.hasTransientFailure(t))
+    }
 }

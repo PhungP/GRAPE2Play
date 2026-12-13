@@ -150,6 +150,7 @@ object Playback {
     }
 
     private fun isTransientIo(e: PlaybackException) =
+        generateSequence<Throwable>(e) { it.cause }.take(8).none { it is PermanentSourceException } &&
         e.errorCode == PlaybackException.ERROR_CODE_IO_NETWORK_CONNECTION_FAILED ||
         e.errorCode == PlaybackException.ERROR_CODE_IO_NETWORK_CONNECTION_TIMEOUT ||
         e.errorCode == PlaybackException.ERROR_CODE_IO_UNSPECIFIED

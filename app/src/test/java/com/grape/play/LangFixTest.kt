@@ -22,7 +22,7 @@ class LangFixTest {
             "Đang chờ xác nhận trên điện thoại…", "Đọc cả thư mục được chia sẻ", "ẢNH BÌA & LỜI BÀI HÁT",
             "Phát trên TV hoặc stream tới Network Player", "Không thấy thiết bị nào. Kiểm tra thiết bị và máy cùng mạng Wi-Fi/LAN, rồi quét lại.",
             "Đã quét: 120 bài · giữ 3 bài chưa xác nhận được", "Quét chưa đầy đủ: 120 bài", "Đang xoá nguồn NAS…",
-            "Thông tin & lời", "THÔNG TIN FILE", "Đang tải và đo 7 ảnh…", "Lỗi: không rõ",
+            "Thông tin bài hát", "🔍 Tìm ảnh bìa", "THÔNG TIN FILE", "Đang tải và đo 7 ảnh…", "Lỗi: không rõ",
             "Thiết bị đầu ra đã chọn bị rút — đã tạm dừng. Cắm lại thiết bị hoặc chọn đầu ra khác rồi bấm phát.",
             "📱 Nhập bằng điện thoại (quét mã QR)", "Đổi mã thất bại: timeout. Mã chỉ dùng được một lần — bấm “Đăng nhập Google” làm lại.",
         ).forEach(::noVi)

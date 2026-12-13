@@ -1,6 +1,7 @@
 package com.grape.play
 
 import androidx.compose.foundation.background
+import androidx.compose.ui.draw.clip
 import androidx.compose.foundation.border
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.*
@@ -67,7 +68,7 @@ internal fun AluPhoneShell(content: @Composable ColumnScope.() -> Unit) {
 
 @Composable
 private fun APill(text: String) =
-    Box(Modifier.border(1.dp, AluAmberInk, RoundedCornerShape(4.dp)).padding(horizontal = 8.dp, vertical = 3.dp)) { T(text, 11, AluAmberInk, bold = true) }
+    Box(Modifier.clip(androidx.compose.foundation.shape.CircleShape).background(AluAmberInk.copy(alpha = 0.10f)).border(0.8.dp, AluAmberInk.copy(alpha = 0.7f), androidx.compose.foundation.shape.CircleShape).padding(horizontal = 11.dp, vertical = 3.dp)) { T(text, 11, AluAmberInk, bold = true) }
 
 /** Màn Đang phát (điện thoại, kiểu Nhôm): ảnh bìa, thông tin, VU, sóng nhạc (chạm để tua), 5 nút nhôm, 4 nút phụ. */
 @Composable

@@ -1,3 +1,32 @@
+# GRAPE2Play 3.6.1 — Ghi chú phát hành
+
+**Chưa kiểm chứng trên thiết bị thật sau thay đổi này (chỉ có unit test và build). Nguyên nhân crash khi mở nhạc từ mục "Được chia sẻ với tôi" vẫn chưa xác định được; bản này chỉ gia cố, chưa chắc đã hết.**
+
+- **Ảnh bìa thư mục được chia sẻ:** lỗi tải ảnh tạm thời (mạng, 403, nguồn đang bận) không còn bị nhớ vĩnh viễn là "không có ảnh"; app nghỉ 20 giây rồi thử lại. Nếu Google chặn tải file vì vượt hạn mức thì vẫn chưa có ảnh cho tới khi hạn mức được mở (thường ~24 giờ).
+- **Google Drive vượt hạn mức tải / cấm tải:** phát nhạc báo lỗi ngay, không thử lại vô ích 2 lần.
+- **Gia cố chống sập:** luồng đọc HTTP bị đóng giữa chừng không còn gây NullPointerException; tác vụ nền của thư viện lỗi bất ngờ chỉ ghi log; thẻ nhạc hỏng gây hết bộ nhớ chỉ làm hỏng một file.
+- **"Scanning" lâu:** mở app lại trong vòng 10 phút sau một lần quét bộ nhớ đầy đủ thì không quét lại lúc khởi động (nhạc mới chép vào sẽ hiện sau khi bấm "Quét lại"). "Quét lại" và cắm USB vẫn quét ngay. Chưa đo tốc độ quét trên thiết bị.
+- **Phổ tần:** cửa sổ lớn hơn; biểu đồ không còn phóng to khi phân tích xong; thêm phần "Nhận xét phổ tần" (tần số cắt, gợi ý nguồn gốc MP3/AAC/upsample — chỉ là gợi ý, kiểm tra trên dữ liệu tổng hợp).
+- **Hộp "Thông tin":** đổi tên từ "Thông tin & lời"; thêm nút Phổ tần và "Tìm ảnh bìa" (đã bỏ nút "Tìm lời" thừa từ 3.6.0). Nút Phổ tần/Tìm ảnh bìa cũng nằm ngay trên màn Đang phát (TV, điện thoại).
+- **Tìm nhanh:** bỏ khỏi thanh bên/menu ngoài; chỉ còn trong Thư viện.
+- **Điện thoại:** các nút thông số nhạc bo tròn, tinh tế hơn.
+
+<!-- EN -->
+# GRAPE2Play 3.6.1 — Release notes
+
+**Not tested on real devices after this change (unit tests and build only). The cause of the crash when opening music from "Shared with me" is still unidentified; this release only hardens, and may not fully fix it.**
+
+- **Shared-folder cover art:** transient load failures (network, 403, busy source) are no longer remembered forever as "no art"; the app waits 20 s and retries. If Google blocks the file's download quota there is still no art until the quota resets (usually ~24 h).
+- **Google Drive download quota / downloads disabled:** playback reports the error immediately instead of pointlessly retrying twice.
+- **Crash hardening:** an HTTP reader closed mid-read no longer throws NullPointerException; unexpected background library errors are only logged; a corrupt tag causing out-of-memory only spoils that one file.
+- **Long "Scanning":** reopening the app within 10 minutes of a full storage scan no longer rescans at startup (new files appear after tapping "Rescan"). "Rescan" and USB insertion still scan immediately. Scan speed not measured on a device.
+- **Spectrum:** larger window; the chart no longer zooms when analysis finishes; new "Spectrum notes" (cutoff frequency, hints such as MP3/AAC/upsampled — hints only, tested on synthetic data).
+- **"Info" box:** renamed from "Info & lyrics"; added Spectrum and "Find cover art" buttons (and removed the leftover "Find lyrics" button from 3.6.0). Both buttons are also on the Now Playing screen (TV, phone).
+- **Quick search:** removed from the side bar/outer menus; now only in the Library.
+- **Phone:** the audio-spec chips are rounder and more refined.
+
+---
+
 # GRAPE2Play 3.6.0 — Music Edition — Ghi chú phát hành
 
 **Bản Music Edition: tập trung nghe nhạc. Đã gỡ WebDAV, tìm lời bài hát qua mạng và trợ lý AI.** Cùng applicationId `com.grape.play` và cùng khoá ký với 3.5.5 — cài đè lên bản cũ, giữ thư viện, playlist, yêu thích.

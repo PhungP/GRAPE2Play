@@ -11,7 +11,7 @@ import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
 
-/** Lời bài hát chia trang: TV (cửa sổ rộng) hiện hai cột chữ lớn, điện thoại một cột. Dùng cho "Thông tin & lời" và trang Lời bài hát của AI. */
+/** Lời bài hát chia trang: TV (cửa sổ rộng) hiện hai cột chữ lớn, điện thoại một cột. Dùng cho hộp "Thông tin". */
 @Composable
 fun LyricsPaged(text: String, resetKey: Any) {
     val tv = Device.tv
@@ -46,19 +46,24 @@ private fun InfoRow(vi: String, en: String, v: String) {
 
 private fun mmss(ms: Long): String = if (ms <= 0) "" else "%d:%02d".format(ms / 60000, ms / 1000 % 60)
 
-/** Thông tin file nhạc đang phát + lời bài hát (không dùng AI). Mở từ nút "Thông tin & lời" ở màn Đang phát. */
+/** Thông tin file nhạc đang phát + lời bài hát (không dùng AI). Mở từ nút "Thông tin" ở màn Đang phát. */
 @Composable
 fun TrackInfoDialog(onClose: () -> Unit) {
     val queue by Playback.queue.collectAsState()
     val idx by Playback.index.collectAsState()
     val live by Playback.info.collectAsState()
     val t = queue.getOrNull(idx)
-    DialogFrame("Thông tin & lời bài hát", null, {}, onClose, wide = true) {
+    DialogFrame("Thông tin bài hát", null, {}, onClose, wide = true) {
         if (t == null) { T("Chưa có bài nào đang phát.", 16, C.Muted); return@DialogFrame }
         var ly by remember(t.path) { mutableStateOf<String?>(null) }
         var loaded by remember(t.path) { mutableStateOf(false) }
         LaunchedEffect(t.path) { ly = withContext(Dispatchers.IO) { Lyrics.load(t) }; loaded = true }
         T(t.title, 20, C.Text, bold = true, lines = 2)
+        // Phổ tần và ảnh bìa nằm ngay trong mục thông tin bài hát
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            Focusable({ Overlay.spectrum.value = true; onClose() }) { T("📊 Phổ tần", 16, C.Gold, Modifier.padding(14.dp, 7.dp), bold = true) }
+            Focusable({ Overlay.mediaStart = "now"; Overlay.media.value = true; onClose() }) { T("🔍 Tìm ảnh bìa", 16, C.Gold, Modifier.padding(14.dp, 7.dp), bold = true) }
+        }
         val sr = (live?.sampleRate ?: 0).takeIf { it > 0 } ?: t.sr
         val bits = (live?.bits ?: 0).takeIf { it > 0 } ?: t.bits
         val ch = (live?.channels ?: 0).takeIf { it > 0 } ?: t.ch
@@ -90,8 +95,7 @@ fun TrackInfoDialog(onClose: () -> Unit) {
             when {
                 !loaded -> T("Đang tìm lời…", 15, C.Gold)
                 l == null -> {
-                    T("Không tìm thấy lời bài hát. Hãy đặt file .lrc hoặc .txt cùng tên với bài nhạc (vd. bai.flac → bai.lrc), nhúng lời vào tag (MP3/FLAC), hoặc tìm lời theo tiêu đề (không cần AI).", 15, C.Muted, lines = 5)
-                    Focusable({ Overlay.mediaStart = "lyrics"; Overlay.media.value = true; onClose() }) { T("🔍 Tìm lời theo tiêu đề", 16, C.Gold, Modifier.padding(14.dp, 7.dp), bold = true) }
+                    T("Không tìm thấy lời bài hát. Hãy đặt file .lrc hoặc .txt cùng tên với bài nhạc (vd. bai.flac → bai.lrc) hoặc nhúng lời vào tag (MP3/FLAC).", 15, C.Muted, lines = 5)
                 }
                 else -> LyricsPaged(l, t.path)
             }

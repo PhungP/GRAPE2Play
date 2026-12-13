@@ -30,6 +30,14 @@ class CoverResolver<B : Any>(
     private val lru = object : LinkedHashMap<String, B>(64, 0.75f, true) {}
     private var bytes = 0L
     private val none = HashSet<String>()
+    /** Lần tải LỖI (mạng/quyền/đang quá tải — khác "không có ảnh"): không nhớ vĩnh viễn là "không có ảnh", chỉ tạm nghỉ [RETRY_MS] rồi thử lại. */
+    private val failAt = HashMap<String, Long>()
+    @Volatile var clock: () -> Long = { System.currentTimeMillis() }
+    companion object { const val RETRY_MS = 20_000L }
+    @Synchronized private fun coolingDown(k: String): Boolean { val t = failAt[k] ?: return false; if (clock() - t >= RETRY_MS) { failAt.remove(k); return false }; return true }
+    @Synchronized private fun markFailed(k: String) { failAt[k] = clock() }
+    /** Có lớp ảnh nào của bài này vừa tải lỗi (nên thử lại sau) không. */
+    @Synchronized fun hasTransientFailure(t: Track): Boolean = failAt.containsKey(CoverKeys.track(t)) || failAt.containsKey(CoverKeys.folder(t))
 
     @Synchronized private fun cached(k: String): B? = lru[k]
     @Synchronized private fun isNone(k: String) = k in none
@@ -41,12 +49,12 @@ class CoverResolver<B : Any>(
         while (bytes > maxBytes && it.hasNext() && lru.size > 1) { val e = it.next(); bytes -= sizeOf(e.value); it.remove() }
     }
     @Synchronized fun drop(k: String) { lru.remove(k)?.let { bytes -= sizeOf(it) }; none.remove(k) }
-    @Synchronized fun clear() { lru.clear(); none.clear(); bytes = 0 }
+    @Synchronized fun clear() { lru.clear(); none.clear(); failAt.clear(); bytes = 0 }
 
     private fun layer(k: String, load: () -> B?): B? {
         cached(k)?.let { return it }
-        if (isNone(k)) return null
-        val b = load()
+        if (isNone(k) || coolingDown(k)) return null
+        val b = try { load() } catch (e: Exception) { markFailed(k); return null }
         put(k, b)
         return b
     }

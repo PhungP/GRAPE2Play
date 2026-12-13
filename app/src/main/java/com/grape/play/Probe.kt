@@ -106,16 +106,22 @@ object Covers {
         } finally { rd.close() }
     }
 
-    private fun fromArt(t: Track): Bitmap? = if (t.art.isEmpty()) null else runCatching {
-        Http.client.newCall(Request.Builder().url(t.art).build()).execute().use { r -> r.body?.bytes()?.let { decode(it) } }
-    }.getOrNull()
+    /** Lỗi khi đọc từ nguồn XA (mạng, 403, hạn mức) được ném lên để bộ giải quyết chỉ tạm nghỉ rồi thử lại; file cục bộ lỗi = không có ảnh. */
+    private inline fun <T> io(t: Track, f: () -> T?): T? = try { f() } catch (e: Exception) { if (t.path.startsWith("/")) null else throw e }
 
-    private fun fromFlacPicture(t: Track): Bitmap? = if (t.ext != "flac") null else runCatching {
+    private fun fromArt(t: Track): Bitmap? = if (t.art.isEmpty()) null else io(t) {
+        Http.client.newCall(Request.Builder().url(t.art).build()).execute().use { r -> r.body?.bytes()?.let { decode(it) } }
+    }
+
+    private fun fromFlacPicture(t: Track): Bitmap? = if (t.ext != "flac") null else io(t) {
         val rd = Remote.reader(t.path)
         try { FlacPcm.readMeta(ReaderSource(rd), true).picture?.let { decode(it) } } finally { rd.close() }
-    }.getOrNull()
+    }
 
-    private fun fromEmbedded(t: Track): Bitmap? = runCatching { Media.withMmr(t.path) { r -> r.embeddedPicture?.let { decode(it) } } }.getOrNull()
+    private fun fromEmbedded(t: Track): Bitmap? = io(t) { Media.withMmr(t.path) { r -> r.embeddedPicture?.let { decode(it) } } }
+
+    /** Bài này vừa tải ảnh lỗi tạm thời (nên hỏi lại sau ít giây). */
+    fun transient(t: Track): Boolean = resolver.hasTransientFailure(t)
 
     private fun fromFolder(t: Track): Bitmap? {
         if (t.path.startsWith("http") || (t.dir.isNotEmpty() && !t.path.startsWith("/"))) return null

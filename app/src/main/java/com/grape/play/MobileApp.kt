@@ -25,6 +25,7 @@ import androidx.compose.material.icons.filled.Favorite
 import androidx.compose.material.icons.filled.Visibility
 import androidx.compose.material.icons.filled.FavoriteBorder
 import androidx.compose.material.icons.filled.GraphicEq
+import androidx.compose.material.icons.filled.Image
 import androidx.compose.material.icons.filled.Info
 import androidx.compose.material.icons.filled.LibraryMusic
 import androidx.compose.material.icons.filled.Pause
@@ -369,11 +370,17 @@ private fun NowControls(t: Track, onOut: () -> Unit, onQueue: () -> Unit) {
     Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(10.dp)) {
         TM(t.title, 26, C.Text, Modifier.fillMaxWidth(), serif = true, bold = true)
         T(listOf(t.artist, t.album).filter { it.isNotBlank() }.joinToString(" · "), 17, C.Muted, lines = 2)
-        FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp, Alignment.CenterHorizontally), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+        FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             Pill(formatBadge(t))
             Pill(quality(t, info))
             val i = info
             if (i != null && !dsd && i.sampleRate > 0 && i.bits > 0) Pill("${i.bits}-BIT / ${khz(i.sampleRate)}")
+        }
+        // Công cụ của bài đang phát nằm cùng khối thông tin: phổ tần, ảnh bìa, thông tin & lời
+        FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            ToolChip(Icons.Filled.GraphicEq, "Phổ tần") { Overlay.spectrum.value = true }
+            ToolChip(Icons.Filled.Image, "Tìm ảnh bìa") { Overlay.mediaStart = "now"; Overlay.media.value = true }
+            ToolChip(Icons.Filled.Info, "Thông tin") { Overlay.info.value = true }
         }
         if (remote != null) T("Đang phát tới: $outName", 14, C.PlumSoft, lines = 2)
 
@@ -404,11 +411,19 @@ private fun NowControls(t: Track, onOut: () -> Unit, onQueue: () -> Unit) {
         Row(Modifier.fillMaxWidth().padding(top = 4.dp), horizontalArrangement = Arrangement.SpaceEvenly) {
             ActionBtn(if (fav) Icons.Filled.Favorite else Icons.Filled.FavoriteBorder, "Yêu thích", if (fav) C.Gold else C.Muted) { Favorites.toggle(t) }
             ActionBtn(Icons.Filled.Speaker, "Đầu ra", C.Muted) { onOut() }
-            ActionBtn(Icons.Filled.GraphicEq, "Phổ tần", C.Muted) { Overlay.spectrum.value = true }
-            ActionBtn(Icons.Filled.Info, "Thông tin", C.Muted) { Overlay.info.value = true }
             ActionBtn(Icons.Filled.QueueMusic, "Danh sách", C.Muted) { onQueue() }
         }
         if (err != null) T(err ?: "", 14, Color(0xFFE5575A), lines = 4)
+    }
+}
+
+/** Nút công cụ nhỏ bo tròn hẳn: biểu tượng + chữ, viền mảnh màu trung tính. */
+@Composable
+private fun ToolChip(icon: ImageVector, label: String, onClick: () -> Unit) {
+    Row(Modifier.clip(CircleShape).border(0.8.dp, C.Line, CircleShape).clickable(onClick = onClick).padding(start = 10.dp, end = 14.dp, top = 6.dp, bottom = 6.dp),
+        verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+        Icon(icon, label, tint = C.Muted, modifier = Modifier.size(16.dp))
+        T(label, 13, C.Muted)
     }
 }
 

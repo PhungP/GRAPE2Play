@@ -180,13 +180,16 @@ fun Focusable(onClick: () -> Unit, modifier: Modifier = Modifier, shape: Shape =
 }
 
 @Composable
-fun Pill(text: String) = Box(Modifier.border(1.dp, C.Gold, RoundedCornerShape(4.dp)).padding(horizontal = 10.dp, vertical = 4.dp)) { T(text, 13, C.Gold, bold = true) }
+fun Pill(text: String) = Box(Modifier.clip(CircleShape).background(C.Gold.copy(alpha = 0.10f)).border(0.8.dp, C.Gold.copy(alpha = 0.55f), CircleShape).padding(horizontal = 14.dp, vertical = 5.dp)) { T(text, 12, C.Gold, bold = true) }
 
 @Composable
 fun CoverImage(t: Track?, modifier: Modifier = Modifier, corner: Int = 6) {
     val bmp by produceState<Bitmap?>(null, t?.src, t?.path, t?.size, t?.mtime, t?.folder, t?.album) {
         value = null   // đổi bài: bỏ ngay ảnh cũ, không giữ ảnh của bài trước trong lúc tải
         value = if (t == null) null else Covers.get(t)
+        // Lần tải lỗi tạm thời (nguồn đang bận/đang quét, mạng): thử lại vài lần thay vì để trống mãi
+        var n = 0
+        while (value == null && t != null && n < 5 && Covers.transient(t)) { kotlinx.coroutines.delay(CoverResolver.RETRY_MS + 500); value = Covers.get(t); n++ }
     }
     Box(modifier.clip(RoundedCornerShape(corner.dp)).background(Brush.linearGradient(listOf(Color(0xFF3A2F1E), Color(0xFF14110C))))) {
         val b = bmp

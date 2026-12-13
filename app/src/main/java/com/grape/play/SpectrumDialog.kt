@@ -120,7 +120,7 @@ fun SpectrumDialog(onClose: () -> Unit) {
 
     Dialog(onDismissRequest = onClose, properties = DialogProperties(usePlatformDefaultWidth = false)) {
         Column(
-            (if (compact) Modifier.dlgW(1360).dlgH(820) else Modifier.dlgFrac(0.5f).dlgHFrac(0.5f)).clip(RoundedCornerShape(16.dp)).background(C.Panel).border(1.dp, C.Line, RoundedCornerShape(16.dp))
+            (if (compact) Modifier.dlgW(1500).dlgH(1000) else Modifier.dlgFrac(0.8f).dlgHFrac(0.88f)).clip(RoundedCornerShape(16.dp)).background(C.Panel).border(1.dp, C.Line, RoundedCornerShape(16.dp))
                 .then(if (compact) Modifier.verticalScroll(rememberScrollState()) else Modifier).dlgPad(if (compact) 36 else 20, if (compact) 24 else 12),
             verticalArrangement = Arrangement.spacedBy(if (compact) 8.dp else 4.dp),
         ) {
@@ -214,12 +214,23 @@ fun SpectrumDialog(onClose: () -> Unit) {
                 }
             }
 
-            if (d != null && progress < 1f) {
-                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                    Box(Modifier.width(if (compact) 320.dp else 200.dp).height(5.dp).clip(RoundedCornerShape(3.dp)).background(C.Line)) {
-                        Box(Modifier.fillMaxHeight().fillMaxWidth(progress.coerceIn(0.02f, 1f)).background(C.Gold))
+            // Khu vực trạng thái CÓ CHIỀU CAO CỐ ĐỊNH: thanh tiến độ (đang phân tích) rồi tới nhận xét (xong) nằm cùng một chỗ,
+            // nên khung biểu đồ không đổi kích thước khi phân tích xong (trước đây thanh tiến độ biến mất làm biểu đồ phóng to).
+            val finished = d != null && progress >= 1f
+            val insight = remember(d, finished) { if (d != null && finished) SpectrumInsight.analyze(d.db[0], d.cols, d.rows, d.done, d.sr, Lang.en.value) else null }
+            Box(Modifier.fillMaxWidth().height(if (compact) 128.dp else 74.dp), contentAlignment = Alignment.CenterStart) {
+                if (d != null && !finished) {
+                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                        Box(Modifier.width(if (compact) 320.dp else 200.dp).height(5.dp).clip(RoundedCornerShape(3.dp)).background(C.Line)) {
+                            Box(Modifier.fillMaxHeight().fillMaxWidth(progress.coerceIn(0.02f, 1f)).background(C.Gold))
+                        }
+                        T("Đang giải mã và phân tích… ${(progress * 100).toInt()}%", if (compact) 14 else 10, C.Muted)
                     }
-                    T("Đang giải mã và phân tích… ${(progress * 100).toInt()}%", if (compact) 14 else 10, C.Muted)
+                } else if (insight != null) {
+                    Column(verticalArrangement = Arrangement.spacedBy(if (compact) 3.dp else 2.dp)) {
+                        T("NHẬN XÉT PHỔ TẦN", if (compact) 11 else 9, C.Muted, spaced = true)
+                        insight.lines.forEachIndexed { i, line -> T((if (i == insight.lines.lastIndex) "" else "• ") + line, if (compact) 14 else 11, if (i == insight.lines.lastIndex) C.Muted else C.Text, lines = if (compact) 2 else 1) }
+                    }
                 }
             }
 
