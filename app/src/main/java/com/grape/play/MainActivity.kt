@@ -167,10 +167,6 @@ class MainActivity : ComponentActivity() {
                                 val bz = Brands.cur
                                 Box(Modifier.fillMaxSize().clip(androidx.compose.foundation.shape.RoundedCornerShape((bz?.radius ?: 8).dp)).border(3.dp, bz?.bezel ?: C.Line, androidx.compose.foundation.shape.RoundedCornerShape((bz?.radius ?: 8).dp))) { pages() }
                             }
-                        else if (GlassTheme.on) Column(Modifier.fillMaxSize()) {
-                            GlassTopNav(screen) { screen = it }
-                            Box(Modifier.weight(1f).fillMaxWidth()) { pages() }
-                        }
                         else pages()
                         }
                         val slowMsg by Playback.slow.collectAsState()

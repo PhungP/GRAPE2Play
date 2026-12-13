@@ -48,7 +48,6 @@ object Overlay {
 @Composable
 @Suppress("UNUSED_PARAMETER")
 fun Rail(cur: Screen, onNav: (Screen) -> Unit, onSources: () -> Unit = {}, onOut: () -> Unit = {}) {
-    if (GlassTheme.on && Device.tv) return   // TV Liquid Glass: điều hướng nằm ở thanh trên cùng (GlassTopNav), không có thanh bên
     val ctx = LocalContext.current
     val scanning by Library.scanning.collectAsState()
     val count by Library.tracks.collectAsState()

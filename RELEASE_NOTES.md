@@ -1,3 +1,22 @@
+# GRAPE2Play 3.7.1 — Ghi chú phát hành
+
+**Chưa kiểm chứng trên thiết bị thật sau thay đổi này (chỉ có unit test và build).**
+
+- **Điện thoại, màn Đang phát (dọc):** toàn bộ nội dung vừa một màn hình, không còn bị cắt hàng nút Yêu thích / Đầu ra / Thông tin / Danh sách; ảnh bìa tự co theo chiều cao còn lại. Dòng trạng thái tín hiệu ("NOT BIT-PERFECT ⓘ" hoặc tương đương) nay nằm cùng dòng với thông tin file.
+- **TV Liquid Glass:** trở lại thanh menu bên trái dạng kính (bỏ thanh ngang phía trên của 3.7.0) và bố cục ảnh bìa như Classic.
+- Không thay đổi phát nhạc, giải mã, DSP, UPnP, Cast, NAS hay quét thư viện.
+
+<!-- EN -->
+# GRAPE2Play 3.7.1 — Release notes
+
+**Not tested on real devices after this change (unit tests and build only).**
+
+- **Phone, Now Playing (portrait):** everything now fits one screen; the Favorite / Output / Info / Queue row is no longer cut off, and the artwork shrinks to the remaining height. The signal status ("NOT BIT-PERFECT ⓘ" or similar) now shares the line with the file info.
+- **TV Liquid Glass:** back to the glass side menu on the left (the 3.7.0 top bar is removed) and the Classic artwork layout.
+- No change to playback, decoding, DSP, UPnP, Cast, NAS or library scanning.
+
+---
+
 # GRAPE2Play 3.7.0 — Ghi chú phát hành
 
 **Chưa kiểm chứng trên thiết bị thật sau thay đổi này (chỉ có unit test và build); giao diện mới chưa được xem trên TV/điện thoại.**

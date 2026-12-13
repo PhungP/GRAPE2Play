@@ -55,10 +55,13 @@ fun GlassNowPhone(onOut: () -> Unit, onQueue: () -> Unit) {
         GlassCover(t, Modifier.fillMaxHeight(0.92f).aspectRatio(1f))
         Column(Modifier.weight(1f).verticalScroll(rememberScrollState())) { GlassControls(t, onOut, onQueue) }
     } else Column(
-        Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(start = 20.dp, end = 20.dp, top = 10.dp, bottom = 24.dp),
-        horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(16.dp),
+        // Dọc: toàn bộ nội dung vừa một màn hình, không cuộn. Ảnh bìa nhận phần cao còn lại (co lại trên máy thấp), điều khiển giữ nguyên cỡ.
+        Modifier.fillMaxSize().padding(start = 20.dp, end = 20.dp, top = 8.dp, bottom = 10.dp),
+        horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(10.dp),
     ) {
-        Box(Modifier.fillMaxWidth().goldHalo(), contentAlignment = Alignment.Center) { GlassCover(t, Modifier.widthIn(max = 420.dp).fillMaxWidth(0.88f).aspectRatio(1f)) }
+        Box(Modifier.fillMaxWidth().weight(1f).goldHalo(), contentAlignment = Alignment.Center) {
+            GlassCover(t, Modifier.fillMaxHeight().widthIn(max = 420.dp).aspectRatio(1f))
+        }
         GlassControls(t, onOut, onQueue)
     }
 }
@@ -98,12 +101,15 @@ private fun GlassControls(t: Track, onOut: () -> Unit, onQueue: () -> Unit) {
     val pcm by Playback.level.fmt.collectAsState()
     val fav = t.path in Favorites.paths.value
     val (grade, gl) = signalGrade(t, info, pcm, remote)
-    Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        TM(t.title, 27, C.Text, Modifier.fillMaxWidth(), serif = true, bold = true)
-        T(listOf(t.artist, t.album).filter { it.isNotBlank() }.joinToString(" · "), 17, C.Muted, lines = 2)
-        T(glassMeta(t, info), 14, C.Gold)
-        Row(Modifier.clip(RoundedCornerShape(10.dp)).clickable { BitPerfectUi.open.value = true }.padding(horizontal = 8.dp, vertical = 2.dp), verticalAlignment = Alignment.CenterVertically) {
-            T((if (grade == Grade.GREEN) "✓ " else "") + gl + "  ⓘ", 12, if (grade == Grade.GREEN) grade.color else C.Muted, lines = 1)
+    Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(4.dp)) {
+        TM(t.title, 24, C.Text, Modifier.fillMaxWidth(), serif = true, bold = true)
+        T(listOf(t.artist, t.album).filter { it.isNotBlank() }.joinToString(" · "), 17, C.Muted, lines = 1)
+        // Thông tin file và trạng thái tín hiệu cùng một dòng (tự xuống dòng nếu màn quá hẹp)
+        FlowRow(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp, Alignment.CenterHorizontally), verticalArrangement = Arrangement.Center) {
+            T(glassMeta(t, info), 14, C.Gold, lines = 1)
+            Row(Modifier.clip(RoundedCornerShape(10.dp)).clickable { BitPerfectUi.open.value = true }.padding(horizontal = 6.dp, vertical = 2.dp), verticalAlignment = Alignment.CenterVertically) {
+                T((if (grade == Grade.GREEN) "✓ " else "") + gl + "  ⓘ", 12, if (grade == Grade.GREEN) grade.color else C.Muted, lines = 1)
+            }
         }
         if (remote != null) T("Đang phát tới: $outName", 13, C.PlumSoft, lines = 2)
     }
@@ -127,7 +133,7 @@ private fun GlassProgress() {
     val frac = drag ?: if (dur > 0) (pos.toFloat() / dur).coerceIn(0f, 1f) else 0f
     Column(Modifier.fillMaxWidth()) {
         Box(
-            Modifier.fillMaxWidth().height(30.dp)
+            Modifier.fillMaxWidth().height(26.dp)
                 .pointerInput(dur) { detectTapGestures { o -> if (dur > 0) Playback.seekTo((o.x / size.width).coerceIn(0f, 1f).times(dur).toLong()) } }
                 .pointerInput(dur) {
                     detectHorizontalDragGestures(
@@ -159,7 +165,7 @@ private fun GlassTransport() {
     val playing by Playback.playing.collectAsState()
     val shuffle by Playback.shuffle.collectAsState()
     val repeat by Playback.repeat.collectAsState()
-    Row(Modifier.fillMaxWidth().glassPanel(32.dp).padding(horizontal = 8.dp, vertical = 10.dp), horizontalArrangement = Arrangement.SpaceEvenly, verticalAlignment = Alignment.CenterVertically) {
+    Row(Modifier.fillMaxWidth().glassPanel(32.dp).padding(horizontal = 8.dp, vertical = 6.dp), horizontalArrangement = Arrangement.SpaceEvenly, verticalAlignment = Alignment.CenterVertically) {
         GlassIcon(Icons.Filled.Shuffle, "Ngẫu nhiên", 22, if (shuffle) C.Gold else C.Muted) { Playback.toggleShuffle() }
         GlassIcon(Icons.Filled.SkipPrevious, "Bài trước", 36, C.Text) { Playback.prev() }
         val src = remember { MutableInteractionSource() }
@@ -189,7 +195,7 @@ private fun GlassIcon(icon: ImageVector, desc: String, size: Int, tint: Color, o
 
 @Composable
 private fun GlassAction(icon: ImageVector, label: String, tint: Color, onClick: () -> Unit) =
-    Column(Modifier.clip(RoundedCornerShape(14.dp)).clickable(onClick = onClick).padding(horizontal = 12.dp, vertical = 6.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-        Icon(icon, label, tint = tint, modifier = Modifier.size(24.dp))
+    Column(Modifier.clip(RoundedCornerShape(14.dp)).clickable(onClick = onClick).padding(horizontal = 12.dp, vertical = 4.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+        Icon(icon, label, tint = tint, modifier = Modifier.size(22.dp))
         T(label, 12, C.Muted)
     }
