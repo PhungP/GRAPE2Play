@@ -82,7 +82,7 @@ internal object LangFix {
         "Nghệ sĩ" to "Artist", "Thể loại" to "Genre",
         "Không tìm thấy lời bài hát. Hãy đặt file .lrc hoặc .txt cùng tên với bài nhạc (vd. bai.flac → bai.lrc) hoặc nhúng lời vào tag (MP3/FLAC)." to "No lyrics found. Put a .lrc or .txt file with the same name beside the track (e.g. song.flac → song.lrc), or embed lyrics in the tag (MP3/FLAC).",
         "▲ Trước" to "▲ Previous", "Sau ▼" to "Next ▼",
-        "📊 Phổ tần" to "📊 Spectrum", "🔍 Tìm ảnh bìa" to "🔍 Find cover art", "Tìm ảnh bìa" to "Find cover art", "Ảnh bìa" to "Cover art", "NHẬN XÉT PHỔ TẦN" to "SPECTRUM NOTES",
+        "📊 Phổ tần" to "📊 Spectrum", "🔍 Tìm ảnh bìa" to "🔍 Find cover art", "Tìm ảnh bìa" to "Find cover art", "Ảnh bìa" to "Cover art", "NHẬN XÉT PHỔ TẦN" to "SPECTRUM NOTES", "LIQUID GLASS HI-END" to "LIQUID GLASS HI-END", "Đầy đủ hiệu ứng" to "Full effects", "Giảm hiệu ứng" to "Reduced effects", "Giảm hiệu ứng: bỏ quầng sáng vàng, chỉ giữ nền chuyển sắc — mượt hơn trên TV box hoặc điện thoại cấu hình thấp. Tự bật trên máy RAM thấp." to "Reduced effects: removes the gold glow and keeps only the gradient background — smoother on TV boxes and low-end phones. Turns on automatically on low-RAM devices.",
         // Trang web ghép nối trên điện thoại (khoá AI / hỏi AI)
         "Liên kết đã hết hạn. Hãy mở lại màn hình nhập khóa trên TV và quét lại mã QR." to "The link has expired. Reopen the key screen on the TV and scan the QR code again.",
         "Khóa quá ngắn — hãy dán đúng toàn bộ khóa." to "The key is too short — paste the whole key.",

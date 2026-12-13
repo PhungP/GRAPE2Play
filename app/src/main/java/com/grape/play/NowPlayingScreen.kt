@@ -57,7 +57,9 @@ fun NowPlaying(onNav: (Screen) -> Unit, onAdd: () -> Unit, onOut: () -> Unit, al
     }
 }
 
-private const val COVER = 420
+private const val COVER_CLASSIC = 420
+/** Liquid Glass TV có thanh điều hướng phía trên nên ảnh bìa thấp hơn để cả màn vẫn vừa khung 16:9. */
+private val COVER: Int get() = if (GlassTheme.on) 350 else COVER_CLASSIC
 /** Bảng màu theo giao diện: mặc định đọc từ theme đang chọn, "Nhôm" dùng màu cố định (đen / vàng / nhôm). */
 internal class Skin(val alu: Boolean, val sf: Boolean = false) {
     val panel: Color get() = if (alu) Color.Transparent else C.Panel
@@ -102,14 +104,14 @@ private fun NowPlayingBody(onNav: (Screen) -> Unit, onAdd: () -> Unit, onOut: ()
 
     val center: @Composable () -> Unit = {
           Column(Modifier.fillMaxSize().padding(horizontal = if (alu) 0.dp else 40.dp, vertical = if (alu) 0.dp else 20.dp)) {
-            if (!alu) Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+            if (!alu && !GlassTheme.on) Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
                 T("ĐANG PHÁT", 14, sk.inkMuted, spaced = true)
             }
-            if (!alu) Spacer(Modifier.height(8.dp))
+            if (!alu && !GlassTheme.on) Spacer(Modifier.height(8.dp))
             // Ảnh bìa và hộp thông số chia đôi bằng nhau, đường giữa trùng với đường giữa của hàng hộp bên dưới và với nút Phát/Dừng
             Column(if (alu) Modifier.fillMaxWidth().height(AluMergedH).aluScreen() else Modifier) {   // Nhôm: ảnh bìa + thông số + VU/thiết bị nhận gộp một màn hình, ngăn bằng vạch mực đen
             Row(horizontalArrangement = Arrangement.spacedBy(if (alu) 0.dp else 14.dp)) {
-                CoverImage(t, Modifier.weight(1f).height(COVER.dp), if (alu) 0 else 10)
+                CoverImage(t, Modifier.weight(1f).height(COVER.dp).then(if (GlassTheme.on) Modifier.goldHalo() else Modifier), if (alu) 0 else if (GlassTheme.on) 22 else 10)
                 if (alu) AluDivV(Modifier.height(COVER.dp))
                 Column(Modifier.weight(1f).height(COVER.dp).then(if (alu) Modifier.padding(12.dp, 10.dp) else Modifier)) {
                     if (t == null) {
@@ -118,7 +120,8 @@ private fun NowPlayingBody(onNav: (Screen) -> Unit, onAdd: () -> Unit, onOut: ()
                     } else {
                         val i = info
                         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                            Row(Modifier.weight(1f), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            if (GlassTheme.on) T(glassMeta(t, i), 18, sk.acc, Modifier.weight(1f), lines = 1)   // Liquid Glass: một dòng "♫ FLAC · 16-bit / 44.1 kHz", không dùng nhiều viên thuốc
+                            else Row(Modifier.weight(1f), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                                 PillX(sk, quality(t, i))
                                 if (i != null && i.sampleRate > 0 && i.bits > 0) PillX(sk, if (isDsd) "${dsdLabel(i.sampleRate)} · 1-BIT" else "${i.bits}-BIT / ${khz(i.sampleRate)}")
                             }

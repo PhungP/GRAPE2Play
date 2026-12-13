@@ -71,12 +71,15 @@ fun MobileApp(hasPerm: Boolean, askPerm: () -> Unit, screen: Screen, onNav: (Scr
     BackHandler(screen != Screen.LIB) { onNav(Screen.LIB) }
 
     @Composable fun Page(m: Modifier) = Box(m) {
+        val fade = GlassTheme.on && !GlassTheme.lite.value
+        androidx.compose.animation.Crossfade(screen, animationSpec = if (fade) androidx.compose.animation.core.tween(160) else androidx.compose.animation.core.snap(), label = "page") { screen ->
         when (screen) {
             Screen.LIB, Screen.PLAYLISTS -> MobileLibrary(hasPerm, askPerm, onNav, onAdd, onOut)
             Screen.NOW -> MobileNow(onOut)
             Screen.SOUND -> MobileSettings(onOut)
             Screen.SOURCES -> SourcesPage(onNav)
             Screen.OUTPUT -> OutputPage(onNav)
+        }
         }
     }
 
@@ -115,10 +118,10 @@ private fun MobileTopBar(cur: Screen, onNav: (Screen) -> Unit) {
     val shape = RoundedCornerShape(14.dp)
     val active = if (cur == Screen.SOURCES || cur == Screen.OUTPUT) Screen.LIB else cur
     Box(Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 8.dp)) {
-        Row(Modifier.fillMaxWidth().clip(shape).background(C.Panel).border(1.dp, C.Line, shape).padding(4.dp), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+        Row(Modifier.fillMaxWidth().then(if (GlassTheme.on) Modifier.glassPanel(24.dp) else Modifier.clip(shape).background(C.Panel).border(1.dp, C.Line, shape)).padding(4.dp), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
             NAV.forEach { n ->
                 val sel = n.s == active
-                val seg = RoundedCornerShape(10.dp)
+                val seg = if (GlassTheme.on) RoundedCornerShape(20.dp) else RoundedCornerShape(10.dp)
                 Row(
                     Modifier.weight(1f).clip(seg).background(if (sel) C.Sel else Color.Transparent).clickable { onNav(n.s) }.padding(vertical = 9.dp),
                     horizontalArrangement = Arrangement.Center, verticalAlignment = Alignment.CenterVertically,
@@ -134,7 +137,7 @@ private fun MobileTopBar(cur: Screen, onNav: (Screen) -> Unit) {
 
 @Composable
 private fun MobileRail(cur: Screen, onNav: (Screen) -> Unit) {
-    Column(Modifier.width(84.dp).fillMaxHeight().background(C.Side), verticalArrangement = Arrangement.Center, horizontalAlignment = Alignment.CenterHorizontally) {
+    Column(Modifier.width(84.dp).fillMaxHeight().then(if (GlassTheme.on) Modifier.padding(8.dp).glassPanel(28.dp) else Modifier.background(C.Side)), verticalArrangement = Arrangement.Center, horizontalAlignment = Alignment.CenterHorizontally) {
         NAV.forEach { n ->
             val sel = n.s == cur
             Column(Modifier.fillMaxWidth().clickable { onNav(n.s) }.padding(vertical = 14.dp), horizontalAlignment = Alignment.CenterHorizontally) {
@@ -154,7 +157,7 @@ private fun IconBtn(icon: ImageVector, desc: String, size: Int = 26, tint: Color
 @Composable
 private fun MButton(text: String, modifier: Modifier = Modifier, color: Color = C.Gold, onClick: () -> Unit) =
     Box(
-        modifier.clip(uiShape(10.dp)).background(C.Panel).border(1.dp, if (Themes.style.value == 5) C.Gold.copy(alpha = .4f) else C.Line, uiShape(10.dp))
+        (if (GlassTheme.on) modifier.glassPanel(20.dp) else modifier.clip(uiShape(10.dp)).background(C.Panel).border(1.dp, if (Themes.style.value == 5) C.Gold.copy(alpha = .4f) else C.Line, uiShape(10.dp)))
             .clickable(onClick = onClick).padding(horizontal = 16.dp, vertical = 12.dp),
         contentAlignment = Alignment.Center,
     ) { T(text, 18, color, bold = true) }
@@ -166,16 +169,23 @@ private fun MChip(text: String, selected: Boolean, onClick: () -> Unit) =
             .border(1.dp, if (selected) C.Gold else C.Line, RoundedCornerShape(20.dp)).clickable(onClick = onClick).padding(horizontal = 12.dp, vertical = 6.dp),
     ) { T(text, 15, if (selected) C.Gold else C.Text) }
 
+/** Thanh tiến trình của mini-player: chỉ phần này đọc vị trí phát, nên mỗi nhịp không vẽ lại cả mini-player. */
+@Composable
+private fun MiniProgress(gl: Boolean) {
+    val pos by Playback.position.collectAsState()
+    val dur by Playback.duration.collectAsState()
+    Box(Modifier.fillMaxWidth().height(2.dp).background(C.Line)) {
+        Box(Modifier.fillMaxWidth(if (dur > 0) (pos.toFloat() / dur).coerceIn(0f, 1f) else 0f).fillMaxHeight().then(if (gl) Modifier.background(HiEnd.GoldBrush) else Modifier.background(C.Gold)))
+    }
+}
+
 // ---------------------------------------------------------------- Mini-player
 @Composable
 private fun MiniPlayer(t: Track, onNav: (Screen) -> Unit) {
     val playing by Playback.playing.collectAsState()
-    val pos by Playback.position.collectAsState()
-    val dur by Playback.duration.collectAsState()
-    Column(Modifier.fillMaxWidth().background(C.Panel)) {
-        Box(Modifier.fillMaxWidth().height(2.dp).background(C.Line)) {
-            Box(Modifier.fillMaxWidth(if (dur > 0) (pos.toFloat() / dur).coerceIn(0f, 1f) else 0f).fillMaxHeight().background(C.Gold))
-        }
+    val gl = GlassTheme.on
+    Column(Modifier.fillMaxWidth().then(if (gl) Modifier.padding(horizontal = 10.dp, vertical = 6.dp).glassPanel(24.dp) else Modifier.background(C.Panel))) {
+        MiniProgress(gl)
         Row(
             Modifier.fillMaxWidth().clickable { onNav(Screen.NOW) }.padding(horizontal = 12.dp, vertical = 6.dp),
             verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp),
@@ -232,7 +242,7 @@ private fun MobileLibrary(hasPerm: Boolean, askPerm: () -> Unit, onNav: (Screen)
         }
         LazyRow(horizontalArrangement = Arrangement.spacedBy(2.dp), verticalAlignment = Alignment.CenterVertically) {
             items(Tab.phone) { tb ->
-                Box(Modifier.clip(RoundedCornerShape(8.dp)).clickable { tab = tb; sel = null }.padding(horizontal = 10.dp, vertical = 6.dp)) {
+                Box(Modifier.clip(RoundedCornerShape(if (GlassTheme.on) 20.dp else 8.dp)).then(if (GlassTheme.on && tb == tab) Modifier.background(C.Sel) else Modifier).clickable { tab = tb; sel = null }.padding(horizontal = 12.dp, vertical = 6.dp)) {
                     T(tb.label, 22, if (tb == tab) C.Gold else C.Muted, serif = true, bold = tb == tab)
                 }
             }
@@ -331,7 +341,8 @@ private fun MobileNow(onOut: () -> Unit) {
     val style by Themes.style
     if (style in 5..15) { SciFiPhoneNow(onOut) { showQueue = true }; if (showQueue) QueueDialog { showQueue = false }; return }
     if (style == 4) { AluPhoneNow(onOut) { showQueue = true }; if (showQueue) QueueDialog { showQueue = false }; return }
-    if (style != 0 && style != GlassTheme.ID) { SymNow(style, {}, onOut); return }
+    if (style == GlassTheme.ID) { GlassNowPhone(onOut) { showQueue = true }; if (showQueue) QueueDialog { showQueue = false }; return }
+    if (style != 0) { SymNow(style, {}, onOut); return }
     if (t == null) {
         Box(Modifier.fillMaxSize().padding(32.dp), contentAlignment = Alignment.Center) {
             T("Chưa có bài nào đang phát. Mở Thư viện để chọn nhạc.", 20, C.Muted, lines = 3)
@@ -370,12 +381,7 @@ private fun NowControls(t: Track, onOut: () -> Unit, onQueue: () -> Unit) {
     Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(10.dp)) {
         TM(t.title, 26, C.Text, Modifier.fillMaxWidth(), serif = true, bold = true)
         T(listOf(t.artist, t.album).filter { it.isNotBlank() }.joinToString(" · "), 17, C.Muted, lines = 2)
-        FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            Pill(formatBadge(t))
-            Pill(quality(t, info))
-            val i = info
-            if (i != null && !dsd && i.sampleRate > 0 && i.bits > 0) Pill("${i.bits}-BIT / ${khz(i.sampleRate)}")
-        }
+        T(glassMeta(t, info), 14, C.Gold)
         if (remote != null) T("Đang phát tới: $outName", 14, C.PlumSoft, lines = 2)
 
         Column(Modifier.fillMaxWidth()) {

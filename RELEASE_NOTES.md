@@ -1,3 +1,26 @@
+# GRAPE2Play 3.7.0 — Ghi chú phát hành
+
+**Chưa kiểm chứng trên thiết bị thật sau thay đổi này (chỉ có unit test và build); giao diện mới chưa được xem trên TV/điện thoại.**
+
+- **Giao diện mới "Liquid Glass Hi-End"** (đen sang trọng + vàng champagne, kính bán trong suốt). Báo cáo chi tiết: `docs/LIQUID_GLASS_REPORT.md`.
+- **Điện thoại:** đây là giao diện duy nhất; các giao diện cũ không còn hiển thị trên điện thoại (cài đặt cũ không bị xoá). Màn Đang phát, Thư viện, Cài đặt, Nguồn, Đầu ra, mini-player và thanh điều hướng đều theo giao diện mới. Chọn "Giảm hiệu ứng" trong Cài đặt nếu máy yếu (tự bật trên máy RAM thấp).
+- **TV:** Classic vẫn là mặc định và không đổi. Có thể chọn "Liquid Glass Hi-End" ở Cài đặt ▸ Giao diện: thanh điều hướng nằm phía trên, ảnh bìa bên trái, thông tin bên phải.
+- **Thông tin file nhạc:** hiển thị một dòng, ví dụ "♫ FLAC · 16-bit / 44.1 kHz", thay cho các viên thuốc, ở giao diện Liquid Glass và các giao diện điện thoại/Cổ điển. Đây là định dạng file, không phải tuyên bố Bit-perfect.
+- Không thay đổi phát nhạc, giải mã, DSP, UPnP, Cast, NAS hay quét thư viện. Chưa có kiểm thử hồi quy trên thiết bị thật.
+
+<!-- EN -->
+# GRAPE2Play 3.7.0 — Release notes
+
+**Not tested on real devices after this change (unit tests and build only); the new layout has not been viewed on a TV/phone.**
+
+- **New "Liquid Glass Hi-End" look** (luxury black + champagne gold, translucent glass). Details: `docs/LIQUID_GLASS_REPORT.md`.
+- **Phone:** this is now the only look; the older looks are no longer shown on phones (saved settings are not deleted). Now Playing, Library, Settings, Sources, Output, the mini-player and the navigation bar follow the new look. Choose "Reduced effects" in Settings on weaker devices (turns on automatically on low-RAM devices).
+- **TV:** Classic remains the default and is unchanged. "Liquid Glass Hi-End" can be chosen in Settings ▸ Appearance: navigation bar on top, artwork on the left, info on the right.
+- **Track file info:** shown as one line, e.g. "♫ FLAC · 16-bit / 44.1 kHz", instead of pills, in Liquid Glass and the phone/Classic looks. This is the file format, not a Bit-perfect claim.
+- No change to playback, decoding, DSP, UPnP, Cast, NAS or library scanning. No regression testing on real devices yet.
+
+---
+
 # GRAPE2Play 3.6.3 — Ghi chú phát hành
 
 **Chưa kiểm chứng trên thiết bị thật sau thay đổi này (chỉ có unit test và build); giao diện mới chưa được xem trên TV/điện thoại.**

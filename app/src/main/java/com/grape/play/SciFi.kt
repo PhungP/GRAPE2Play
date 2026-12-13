@@ -257,7 +257,7 @@ internal fun SfInfo(t: Track?, modifier: Modifier, compact: Boolean) {
         val isDsd = t.ext == "dsf" || t.ext == "dff"
         val isFav = t.path in Favorites.paths.value
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-            Row(Modifier.weight(1f), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            if (compact) S(glassMeta(t, i), 14, C.Gold, Modifier.weight(1f)) else Row(Modifier.weight(1f), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 SfTag(quality(t, i))
                 if (i != null && i.sampleRate > 0 && i.bits > 0) SfTag(if (isDsd) "${dsdLabel(i.sampleRate)} · 1-BIT" else "${i.bits}-BIT / ${khz(i.sampleRate)}")
             }

@@ -1,0 +1,195 @@
+@file:OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
+package com.grape.play
+
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.detectHorizontalDragGestures
+import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsPressedAsState
+import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.*
+import androidx.compose.material3.Icon
+import androidx.compose.runtime.*
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.draw.shadow
+import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.ui.unit.dp
+import androidx.media3.common.Player
+
+/**
+ * Màn Đang phát của điện thoại theo Design System Liquid Glass Hi-End.
+ * Chỉ là lớp trình bày: đọc trạng thái từ Playback (một player duy nhất), không tạo engine/state âm thanh mới.
+ * Vị trí phát chỉ được đọc bên trong GlassProgress nên mỗi nhịp tiến trình không vẽ lại cả màn hình.
+ */
+@Composable
+fun GlassNowPhone(onOut: () -> Unit, onQueue: () -> Unit) {
+    val queue by Playback.queue.collectAsState()
+    val idx by Playback.index.collectAsState()
+    val t = queue.getOrNull(idx)
+    val cfg = LocalConfiguration.current
+    val land = cfg.screenWidthDp > cfg.screenHeightDp
+    if (t == null) {
+        Box(Modifier.fillMaxSize().padding(32.dp), contentAlignment = Alignment.Center) { T("Chưa có bài nào đang phát. Mở Thư viện để chọn nhạc.", 20, C.Muted, lines = 3) }
+        return
+    }
+    if (land) Row(Modifier.fillMaxSize().padding(16.dp), horizontalArrangement = Arrangement.spacedBy(24.dp), verticalAlignment = Alignment.CenterVertically) {
+        GlassCover(t, Modifier.fillMaxHeight(0.92f).aspectRatio(1f))
+        Column(Modifier.weight(1f).verticalScroll(rememberScrollState())) { GlassControls(t, onOut, onQueue) }
+    } else Column(
+        Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(start = 20.dp, end = 20.dp, top = 10.dp, bottom = 24.dp),
+        horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(16.dp),
+    ) {
+        Box(Modifier.fillMaxWidth().goldHalo(), contentAlignment = Alignment.Center) { GlassCover(t, Modifier.widthIn(max = 420.dp).fillMaxWidth(0.88f).aspectRatio(1f)) }
+        GlassControls(t, onOut, onQueue)
+    }
+}
+
+/** Ảnh bìa lớn, bo mềm, viền vàng mảnh, một bóng đổ duy nhất. */
+@Composable
+private fun GlassCover(t: Track, modifier: Modifier) {
+    val sh = RoundedCornerShape(26.dp)
+    Box(modifier.goldHalo().then(if (GlassTheme.lite.value) Modifier else Modifier.shadow(22.dp, sh, ambientColor = Color.Black, spotColor = Color.Black)).border(1.dp, Brush.linearGradient(listOf(Color(0x99F4DFA8), Color(0x14FFFFFF), Color(0x55D9B96C))), sh)) {
+        CoverImage(t, Modifier.fillMaxSize(), 26)
+    }
+}
+
+/** "♫ FLAC · 16-bit / 44.1 kHz": định dạng FILE + thông số đọc được. Không tuyên bố Bit-perfect ở đây. */
+internal fun glassMeta(t: Track, i: AudioInfo?): String {
+    val dsd = t.ext == "dsf" || t.ext == "dff"
+    val e = t.ext.uppercase()
+    val sr = i?.sampleRate?.takeIf { it > 0 } ?: t.sr
+    val bits = i?.bits?.takeIf { it > 0 } ?: t.bits
+    val kbps = i?.bitrateKbps?.takeIf { it > 0 } ?: t.kbps
+    val tail = when {
+        dsd -> listOfNotNull(dsdLabel(sr).takeIf { sr > 0 }, "1-bit").joinToString(" · ")
+        bits > 0 && sr > 0 -> "$bits-bit / ${khz(sr)}"
+        kbps > 0 -> "$kbps kbps" + if (sr > 0) " / ${khz(sr)}" else ""
+        sr > 0 -> khz(sr)
+        else -> ""
+    }
+    return "♫ " + listOf(if (dsd) "DSD" else e, tail).filter { it.isNotBlank() }.joinToString(" · ")
+}
+
+@Composable
+private fun GlassControls(t: Track, onOut: () -> Unit, onQueue: () -> Unit) {
+    val info by Playback.info.collectAsState()
+    val remote by Playback.remote.collectAsState()
+    val outName by Playback.outName.collectAsState()
+    val err by Playback.error.collectAsState()
+    val pcm by Playback.level.fmt.collectAsState()
+    val fav = t.path in Favorites.paths.value
+    val (grade, gl) = signalGrade(t, info, pcm, remote)
+    Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        TM(t.title, 27, C.Text, Modifier.fillMaxWidth(), serif = true, bold = true)
+        T(listOf(t.artist, t.album).filter { it.isNotBlank() }.joinToString(" · "), 17, C.Muted, lines = 2)
+        T(glassMeta(t, info), 14, C.Gold)
+        Row(Modifier.clip(RoundedCornerShape(10.dp)).clickable { BitPerfectUi.open.value = true }.padding(horizontal = 8.dp, vertical = 2.dp), verticalAlignment = Alignment.CenterVertically) {
+            T((if (grade == Grade.GREEN) "✓ " else "") + gl + "  ⓘ", 12, if (grade == Grade.GREEN) grade.color else C.Muted, lines = 1)
+        }
+        if (remote != null) T("Đang phát tới: $outName", 13, C.PlumSoft, lines = 2)
+    }
+    GlassProgress()
+    GlassTransport()
+    Row(Modifier.fillMaxWidth().glassPanel(24.dp).padding(horizontal = 6.dp, vertical = 6.dp), horizontalArrangement = Arrangement.SpaceEvenly) {
+        GlassAction(if (fav) Icons.Filled.Favorite else Icons.Filled.FavoriteBorder, "Yêu thích", if (fav) C.Gold else C.Muted) { Favorites.toggle(t) }
+        GlassAction(Icons.Filled.Speaker, "Đầu ra", if (remote != null) C.Gold else C.Muted) { onOut() }
+        GlassAction(Icons.Filled.Info, "Thông tin", C.Muted) { Overlay.info.value = true }
+        GlassAction(Icons.Filled.QueueMusic, "Danh sách", C.Muted) { onQueue() }
+    }
+    if (err != null) T(err ?: "", 14, Color(0xFFE5575A), lines = 4)
+}
+
+/** Thanh tiến trình vàng chuyển sắc: chạm để nhảy tới, kéo để tua. Chỉ phần này đọc vị trí phát. */
+@Composable
+private fun GlassProgress() {
+    val pos by Playback.position.collectAsState()
+    val dur by Playback.duration.collectAsState()
+    var drag by remember { mutableStateOf<Float?>(null) }
+    val frac = drag ?: if (dur > 0) (pos.toFloat() / dur).coerceIn(0f, 1f) else 0f
+    Column(Modifier.fillMaxWidth()) {
+        Box(
+            Modifier.fillMaxWidth().height(30.dp)
+                .pointerInput(dur) { detectTapGestures { o -> if (dur > 0) Playback.seekTo((o.x / size.width).coerceIn(0f, 1f).times(dur).toLong()) } }
+                .pointerInput(dur) {
+                    detectHorizontalDragGestures(
+                        onDragStart = { o -> drag = (o.x / size.width).coerceIn(0f, 1f) },
+                        onHorizontalDrag = { c, _ -> drag = (c.position.x / size.width).coerceIn(0f, 1f) },
+                        onDragEnd = { drag?.let { f -> if (dur > 0) Playback.seekTo((f * dur).toLong()) }; drag = null },
+                        onDragCancel = { drag = null },
+                    )
+                }
+                .drawBehind {
+                    val h = 5.dp.toPx(); val y = (size.height - h) / 2; val r = CornerRadius(h / 2)
+                    drawRoundRect(Color(0x26FFFFFF), Offset(0f, y), Size(size.width, h), r)
+                    val w = size.width * frac
+                    if (w > 0f) drawRoundRect(Brush.horizontalGradient(listOf(HiEnd.MutedGold, HiEnd.Champagne, HiEnd.WarmGold), 0f, size.width.coerceAtLeast(1f)), Offset(0f, y), Size(w, h), r)
+                    val cx = w.coerceIn(8.dp.toPx(), size.width - 8.dp.toPx())
+                    if (!GlassTheme.lite.value) drawCircle(Brush.radialGradient(listOf(HiEnd.WarmGold.copy(alpha = 0.45f), Color.Transparent), Offset(cx, size.height / 2), 14.dp.toPx()), 14.dp.toPx(), Offset(cx, size.height / 2))
+                    drawCircle(HiEnd.WarmGold, 6.dp.toPx(), Offset(cx, size.height / 2))
+                },
+        )
+        Row(Modifier.fillMaxWidth().padding(horizontal = 4.dp), horizontalArrangement = Arrangement.SpaceBetween) {
+            T(fmt(drag?.let { (it * dur).toLong() } ?: pos), 13, C.Muted)
+            T(fmt(dur), 13, C.Muted)
+        }
+    }
+}
+
+@Composable
+private fun GlassTransport() {
+    val playing by Playback.playing.collectAsState()
+    val shuffle by Playback.shuffle.collectAsState()
+    val repeat by Playback.repeat.collectAsState()
+    Row(Modifier.fillMaxWidth().glassPanel(32.dp).padding(horizontal = 8.dp, vertical = 10.dp), horizontalArrangement = Arrangement.SpaceEvenly, verticalAlignment = Alignment.CenterVertically) {
+        GlassIcon(Icons.Filled.Shuffle, "Ngẫu nhiên", 22, if (shuffle) C.Gold else C.Muted) { Playback.toggleShuffle() }
+        GlassIcon(Icons.Filled.SkipPrevious, "Bài trước", 36, C.Text) { Playback.prev() }
+        val src = remember { MutableInteractionSource() }
+        val pressed by src.collectIsPressedAsState()
+        val sc by animateFloatAsState(if (pressed) 0.93f else 1f, label = "playScale")
+        Box(
+            Modifier.graphicsLayer { scaleX = sc; scaleY = sc }.size(72.dp)
+                .then(if (GlassTheme.lite.value) Modifier else Modifier.shadow(if (pressed) 26.dp else 16.dp, CircleShape, ambientColor = HiEnd.Champagne, spotColor = HiEnd.Champagne))
+                .clip(CircleShape).background(Brush.linearGradient(listOf(HiEnd.WarmGold, HiEnd.Champagne, HiEnd.MutedGold)))
+                .border(1.dp, Color(0x66FFFFFF), CircleShape)
+                .clickable(src, null) { Playback.toggle() },
+            contentAlignment = Alignment.Center,
+        ) { Icon(if (playing) Icons.Filled.Pause else Icons.Filled.PlayArrow, "Phát / Dừng", tint = HiEnd.DeepBlack, modifier = Modifier.size(42.dp)) }
+        GlassIcon(Icons.Filled.SkipNext, "Bài sau", 36, C.Text) { Playback.next() }
+        GlassIcon(if (repeat == Player.REPEAT_MODE_ONE) Icons.Filled.RepeatOne else Icons.Filled.Repeat, "Lặp lại", 22, if (repeat == Player.REPEAT_MODE_OFF) C.Muted else C.Gold) { Playback.cycleRepeat() }
+    }
+}
+
+@Composable
+private fun GlassIcon(icon: ImageVector, desc: String, size: Int, tint: Color, onClick: () -> Unit) {
+    val src = remember { MutableInteractionSource() }
+    val pressed by src.collectIsPressedAsState()
+    Box(Modifier.size(48.dp).clip(CircleShape).background(if (pressed) Color(0x33EACB82) else Color.Transparent).clickable(src, null, onClick = onClick), contentAlignment = Alignment.Center) {
+        Icon(icon, desc, tint = if (pressed) HiEnd.WarmGold else tint, modifier = Modifier.size(size.dp))
+    }
+}
+
+@Composable
+private fun GlassAction(icon: ImageVector, label: String, tint: Color, onClick: () -> Unit) =
+    Column(Modifier.clip(RoundedCornerShape(14.dp)).clickable(onClick = onClick).padding(horizontal = 12.dp, vertical = 6.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+        Icon(icon, label, tint = tint, modifier = Modifier.size(24.dp))
+        T(label, 12, C.Muted)
+    }

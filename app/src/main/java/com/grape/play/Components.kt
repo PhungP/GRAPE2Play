@@ -46,7 +46,7 @@ object C {
     val Bg: Color get() = Themes.eff.bg
     val Panel: Color get() = Themes.eff.panel
     /** Nền hộp thoại: Liquid Glass dùng nền tối đặc hơn để chữ rõ. */
-    val Dlg: Color get() = if (GlassTheme.on) Color(0xE61D1A3E) else Themes.eff.panel
+    val Dlg: Color get() = if (GlassTheme.on) Color(0xF2171717) else Themes.eff.panel
     /** Nền ô nhập / khung lõm: Liquid Glass dùng kính trắng rất nhạt thay cho màu đen. */
     val Inset: Color get() = if (GlassTheme.on) Color(0x24FFFFFF) else Themes.eff.bg
     val Side: Color get() = Themes.eff.side
@@ -156,6 +156,9 @@ fun Focusable(onClick: () -> Unit, modifier: Modifier = Modifier, shape: Shape =
     val longDone = remember { BooleanArray(1) }
     var m = modifier
     val sh = uiShapeOf(shape)
+    // Liquid Glass: nền chọn chuyển mượt 140ms; giảm hiệu ứng hoặc giao diện khác: đổi tức thì như cũ
+    val bgTarget = if (f || selected) selColor else Color.Transparent
+    val bgNow = if (GlassTheme.on && !GlassTheme.lite.value) androidx.compose.animation.animateColorAsState(bgTarget, androidx.compose.animation.core.tween(140), label = "focusBg").value else bgTarget
     if (requester != null) m = m.focusRequester(requester)
     Box(
         m.onFocusChanged { f = it.isFocused; if (it.isFocused) onFocus?.invoke() }
@@ -172,7 +175,7 @@ fun Focusable(onClick: () -> Unit, modifier: Modifier = Modifier, shape: Shape =
                 }
             }
             .clip(sh)
-            .background(if (f || selected) selColor else Color.Transparent)
+            .background(bgNow)
             .then(if (f) Modifier.border(3.dp, ring, sh) else Modifier)
             // Nhấn giữ bằng cảm ứng (điện thoại) = cùng hành động phụ như giữ OK / phím Menu trên remote
             .combinedClickable(onClick = { if (longDone[0]) longDone[0] = false else onClick() }, onLongClick = onLong),
@@ -239,7 +242,7 @@ fun TrackRow(i: Int, t: Track, current: Boolean, compact: Boolean = false, menu:
         val hov by hs.collectIsHoveredAsState()
         Row(Modifier.hoverable(hs).padding(if (compact) 5.dp else 10.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(if (compact) 10.dp else 14.dp)) {
             T("${i + 1}", if (compact) 13 else 16, C.Muted, Modifier.width(if (compact) 26.dp else 36.dp))
-            CoverImage(t, Modifier.size(if (compact) 38.dp else 56.dp), 4)
+            CoverImage(t, Modifier.size(if (compact) 38.dp else 56.dp), if (GlassTheme.on) 10 else 4)
             Column(Modifier.weight(1f)) {
                 TM(t.title, if (compact) 16 else 19, if (current) C.Gold else C.Text, run = f || hov)
                 T("${t.artist} · ${t.ext.uppercase()}", if (compact) 12 else 14, C.Muted)

@@ -96,6 +96,7 @@ fun ThemeCard() {
 /** Một nơi duy nhất chọn giao diện (Mặc định, Nhôm phay xước, Robot / Sci-Fi, Cổ điển) + thẻ tuỳ biến riêng của giao diện đó. */
 @Composable
 fun AppearanceCards() {
+    if (!Device.tv) { GlassStyleCard(); return }   // điện thoại: một giao diện duy nhất, không có lựa chọn quay lại cổ điển
     StyleCard()
     when (Themes.style.value) {
         4 -> AluStyleCard()
@@ -111,21 +112,21 @@ private fun ThemeNone() {}
 
 @Composable
 private fun GlassStyleCard() {
-    val dk by GlassTheme.dark
+    val lite by GlassTheme.lite
     Card {
-        T("LIQUID GLASS", 13, C.Muted, spaced = true)
+        T("LIQUID GLASS HI-END", 13, C.Muted, spaced = true)
         FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-            Opt("Chế độ sáng", !dk) { GlassTheme.setDark(false) }
-            Opt("Chế độ tối", dk) { GlassTheme.setDark(true) }
+            Opt("Đầy đủ hiệu ứng", !lite) { GlassTheme.setLite(false) }
+            Opt("Giảm hiệu ứng", lite) { GlassTheme.setLite(true) }
         }
-        T("Chế độ tối: nền gần đen, cực quang dịu, kính nhạt hơn — dịu mắt khi xem ban đêm và hợp màn OLED.", 14, C.Muted, lines = 3)
+        T("Giảm hiệu ứng: bỏ quầng sáng vàng, chỉ giữ nền chuyển sắc — mượt hơn trên TV box hoặc điện thoại cấu hình thấp. Tự bật trên máy RAM thấp.", 14, C.Muted, lines = 3)
     }
 }
 
 @Composable
 fun StyleCard() {
     val cur by Themes.style
-    val styles = listOf(0 to "Mặc định", 4 to "Nhôm phay xước", 5 to "Robot / Sci-Fi", 1 to "Cổ điển", GlassTheme.ID to "Liquid Glass")
+    val styles = listOf(0 to "Mặc định", 4 to "Nhôm phay xước", 5 to "Robot / Sci-Fi", 1 to "Cổ điển", GlassTheme.ID to "Liquid Glass Hi-End")
     Card {
         T("GIAO DIỆN", 13, C.Muted, spaced = true)
         FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {

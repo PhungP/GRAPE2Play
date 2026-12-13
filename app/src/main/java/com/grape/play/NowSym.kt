@@ -156,12 +156,7 @@ private fun SymBody(style: Int, tv: Boolean, onOut: () -> Unit, onQueue: () -> U
 
             @Composable
             fun Badges() = Column(Modifier.fillMaxWidth(), horizontalAlignment = if (center) Alignment.CenterHorizontally else Alignment.Start, verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp, if (center) Alignment.CenterHorizontally else Alignment.Start), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                    Pill(formatBadge(t))
-                    Pill(quality(t, info))
-                    val i = info
-                    if (i != null && i.sampleRate > 0 && i.bits > 0) Pill(if (dsd) "${dsdLabel(i.sampleRate)} · 1-BIT" else "${i.bits}-BIT / ${khz(i.sampleRate)}")
-                }
+                T(glassMeta(t, info), 14, C.Gold)
                 val (grade, gl) = signalGrade(t, info, pcm, remote)
                 Focusable({ BitPerfectUi.open.value = true }) { T((if (grade == Grade.GREEN) "✓ " else "") + gl + "  ⓘ", 14, grade.color, Modifier.padding(4.dp, 2.dp), bold = true, lines = 2) }
                 if (remote != null) T("Đang phát tới: $outName", 14, C.PlumSoft, lines = 2)

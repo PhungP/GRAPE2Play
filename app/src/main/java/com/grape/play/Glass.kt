@@ -13,49 +13,69 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 
 /**
- * Giao diện "Liquid Glass" (kiểu 20): nền cực quang nhiều màu, các khối là kính mờ trắng bo tròn lớn
- * có viền sáng chéo (vệt phản chiếu), chữ trắng. Màu bảng bên dưới là màu bán trong suốt nên mọi
- * khung dùng C.Panel / C.Side tự thành kính.
+ * Design System "Liquid Glass Hi-End" (kiểu giao diện 20): đen sang trọng + vàng champagne, kính bán trong suốt.
+ *  - Điện thoại: đây là giao diện DUY NHẤT (xem Themes.init / Themes.setStyle).
+ *  - TV: một lựa chọn bên cạnh giao diện Classic, không thay thế Classic.
+ * Mọi khung dùng C.Panel / C.Side / C.Line tự thành kính vì màu bảng bên dưới là màu bán trong suốt.
+ * Kính được mô phỏng bằng độ trong suốt + viền sáng (không làm mờ nền thật) để nhẹ GPU trên TV yếu.
  */
+object HiEnd {
+    val DeepBlack = Color(0xFF080808)
+    val Graphite = Color(0xFF171717)
+    val Champagne = Color(0xFFD9B96C)
+    val WarmGold = Color(0xFFEACB82)
+    val MutedGold = Color(0xFF806B40)
+    val Silver = Color(0xFFA9A7A2)
+    val TextMain = Color(0xFFF3F0E8)
+    /** Vàng chuyển sắc dùng cho thanh tiến trình, nút Phát/Dừng. */
+    val GoldBrush: Brush get() = Brush.horizontalGradient(listOf(MutedGold, Champagne, WarmGold))
+}
+
 object GlassTheme {
     const val ID = 20
-    private val light = Palette("glass", "Liquid Glass",
-        Color(0xFF0E0D22), Color(0x33FFFFFF), Color(0x24FFFFFF), Color(0x59FFFFFF), Color(0x66FFFFFF), Color(0x59FFFFFF),
-        Color(0xFFFFF1DA), Color(0xFFFFFFFF), Color(0xB8FFFFFF), Color(0xFF7A5CFF), Color(0xFFB9A8FF))
-    private val darkP = Palette("glassdark", "Liquid Glass tối",
-        Color(0xFF05050D), Color(0x1FFFFFFF), Color(0x14FFFFFF), Color(0x33FFFFFF), Color(0x4DFFFFFF), Color(0x3DFFFFFF),
-        Color(0xFFF3DDB8), Color(0xFFF2F2F7), Color(0xA6FFFFFF), Color(0xFF6A4FE0), Color(0xFFA796F0))
-    /** Chế độ tối: nền gần đen, cực quang mờ (hợp OLED), kính trắng nhạt hơn. */
-    val dark = androidx.compose.runtime.mutableStateOf(false)
+    private val pal = Palette("hiend", "Liquid Glass Hi-End",
+        HiEnd.DeepBlack, Color(0x1AFFFFFF), Color(0x12FFFFFF), Color(0x33EACB82), Color(0x4DFFFFFF), Color(0x29D9B96C),
+        HiEnd.Champagne, HiEnd.TextMain, HiEnd.Silver, HiEnd.MutedGold, HiEnd.WarmGold)
+    /** Chế độ giảm hiệu ứng: bỏ các quầng sáng, chỉ còn nền chuyển sắc đơn giản. Tự bật trên máy RAM thấp. */
+    val lite = androidx.compose.runtime.mutableStateOf(false)
     private var sp: android.content.SharedPreferences? = null
     fun init(ctx: android.content.Context) {
         if (sp != null) return
-        sp = ctx.getSharedPreferences("glass", android.content.Context.MODE_PRIVATE)
-        dark.value = sp!!.getBoolean("dark", false)
+        val p = ctx.getSharedPreferences("glass", android.content.Context.MODE_PRIVATE)
+        sp = p
+        lite.value = if (p.contains("lite")) p.getBoolean("lite", false)
+            else (ctx.getSystemService(android.content.Context.ACTIVITY_SERVICE) as? android.app.ActivityManager)?.isLowRamDevice == true
     }
-    fun setDark(v: Boolean) { dark.value = v; sp?.edit()?.putBoolean("dark", v)?.apply() }
-    val palette: Palette get() = if (dark.value) darkP else light
-    val base: Color get() = if (dark.value) Color(0xFF05050D) else Color(0xFF0E0D22)
+    fun setLite(v: Boolean) { lite.value = v; sp?.edit()?.putBoolean("lite", v)?.apply() }
+    val palette: Palette get() = pal
+    val base: Color get() = HiEnd.DeepBlack
     val on: Boolean get() = Themes.style.value == ID
 }
 
-/** Nền cực quang tĩnh (không chuyển động để không in bóng OLED). */
+/**
+ * Nền tĩnh (không chuyển động: tiết kiệm CPU/GPU, không in bóng OLED): đen → than chì → vàng đậm ở đáy,
+ * cộng hai quầng sáng champagne dịu. Chế độ giảm hiệu ứng chỉ vẽ phần chuyển sắc tuyến tính.
+ */
 fun Modifier.glassBackdrop(): Modifier = this.drawBehind {
     val w = size.width; val h = size.height; val r = maxOf(w, h)
-    drawRect(GlassTheme.base)
-    fun blob(cx: Float, cy: Float, rad: Float, c: Color) =
-        drawCircle(Brush.radialGradient(listOf(c, Color.Transparent), Offset(cx * w, cy * h), rad * r), rad * r, Offset(cx * w, cy * h))
-    val k = if (GlassTheme.dark.value) 0.32f else 1f
-    blob(.15f, .22f, .55f, Color(0xFFFF8A5C).copy(alpha = .8f * k))
-    blob(.82f, .18f, .55f, Color(0xFF7A5CFF).copy(alpha = .8f * k))
-    blob(.62f, .88f, .55f, Color(0xFF19C3B3).copy(alpha = .73f * k))
-    blob(.08f, .92f, .45f, Color(0xFFC2417C).copy(alpha = .7f * k))
+    drawRect(Brush.verticalGradient(listOf(HiEnd.DeepBlack, Color(0xFF110F0C), Color(0xFF2A2112)), 0f, h))
+    if (GlassTheme.lite.value) return@drawBehind
+    fun glow(cx: Float, cy: Float, rad: Float, a: Float) =
+        drawCircle(Brush.radialGradient(listOf(HiEnd.Champagne.copy(alpha = a), Color.Transparent), Offset(cx * w, cy * h), rad * r), rad * r, Offset(cx * w, cy * h))
+    glow(.85f, .08f, .55f, .16f)
+    glow(.10f, .95f, .6f, .20f)
 }
 
-/** Khối kính: nền trắng mờ chuyển sắc + viền sáng chéo. */
+/** Quầng sáng vàng nằm sau ảnh bìa (vẽ phía sau nội dung). Giảm hiệu ứng: tắt. */
+fun Modifier.goldHalo(strength: Float = 0.28f): Modifier = if (GlassTheme.lite.value) this else this.drawBehind {
+    val r = maxOf(size.width, size.height) * 0.75f
+    drawCircle(Brush.radialGradient(listOf(HiEnd.WarmGold.copy(alpha = strength), Color.Transparent), center, r), r, center)
+}
+
+/** Khối kính: nền trắng mờ chuyển sắc, viền mảnh có vệt phản chiếu sáng ở góc trên trái. */
 fun Modifier.glassPanel(r: Dp = 24.dp): Modifier {
     val sh = RoundedCornerShape(r)
     return this.clip(sh)
-        .background(Brush.linearGradient(if (GlassTheme.dark.value) listOf(Color(0x26FFFFFF), Color(0x0AFFFFFF)) else listOf(Color(0x3DFFFFFF), Color(0x14FFFFFF))))
-        .border(1.dp, Brush.linearGradient(listOf(Color(0x99FFFFFF), Color(0x1AFFFFFF), Color(0x4DFFFFFF))), sh)
+        .background(Brush.linearGradient(listOf(Color(0x24FFFFFF), Color(0x0AFFFFFF))))
+        .border(1.dp, Brush.linearGradient(listOf(Color(0x80F4DFA8), Color(0x14FFFFFF), Color(0x40D9B96C))), sh)
 }

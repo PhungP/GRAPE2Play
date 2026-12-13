@@ -100,11 +100,7 @@ internal fun AluPhoneNow(onOut: () -> Unit, onQueue: () -> Unit) {
     val cover: @Composable (Modifier) -> Unit = { m -> CoverImage(t, m, 0) }
     val infoBox: @Composable () -> Unit = {
         Column(Modifier.fillMaxWidth().padding(12.dp, 10.dp)) {
-            Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                APill(formatBadge(t)); APill(quality(t, info))
-                val i = info
-                if (i != null && !dsd && i.sampleRate > 0 && i.bits > 0) APill("${i.bits}-BIT / ${khz(i.sampleRate)}")
-            }
+            T(glassMeta(t, info), 14, AluAmberInk, bold = true)
             Spacer(Modifier.height(6.dp))
             T(t.title, 22, AluAmberInk, serif = true, lines = 2)
             T(listOf(t.artist, t.album).filter { it.isNotBlank() }.joinToString(" · "), 14, AluTheme.g.accent, lines = 2)

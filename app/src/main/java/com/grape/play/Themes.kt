@@ -55,8 +55,11 @@ object Themes {
         val id = sp.getString("id", "grape")
         cur.value = ALL.firstOrNull { it.id == id } ?: ALL[0]
         style.value = sp.getInt("nowStyle", 0).coerceIn(0, 20).let { if (it == 2 || it == 3 || it in 6..19) 0 else it }   // kiểu "Toàn ảnh" đã bỏ
+        if (!Device.tv) style.value = GlassTheme.ID   // điện thoại: chỉ dùng Liquid Glass Hi-End (lựa chọn cũ vẫn nằm trong prefs, không bị xoá)
     }
-    fun setStyle(i: Int) { style.value = i; if (::sp.isInitialized) sp.edit().putInt("nowStyle", i).apply() }
+    /** Gọi sau khi biết thiết bị là TV hay điện thoại (nếu Themes đã khởi tạo sớm, ví dụ từ dịch vụ). */
+    fun enforceDevice() { if (!Device.tv) style.value = GlassTheme.ID }
+    fun setStyle(i: Int) { if (!Device.tv) return; style.value = i; if (::sp.isInitialized) sp.edit().putInt("nowStyle", i).apply() }
     fun set(id: String) {
         cur.value = ALL.firstOrNull { it.id == id } ?: ALL[0]
         if (::sp.isInitialized) sp.edit().putString("id", cur.value.id).apply()

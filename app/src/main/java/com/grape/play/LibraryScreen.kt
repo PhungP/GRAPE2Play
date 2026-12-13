@@ -182,10 +182,10 @@ private fun Chip(text: String, selected: Boolean, onClick: () -> Unit) =
 fun AlbumTile(g: Group, onClick: () -> Unit) {
     val first = g.tracks.first()
     val dsd = first.ext == "dsf" || first.ext == "dff"
-    Focusable(onClick, Modifier.fillMaxWidth(), RoundedCornerShape(12.dp)) {
+    Focusable(onClick, Modifier.fillMaxWidth(), RoundedCornerShape(if (GlassTheme.on) 22.dp else 12.dp)) {
         Column(Modifier.padding(8.dp)) {
             Box(Modifier.fillMaxWidth().aspectRatio(1f)) {
-                CoverImage(first, Modifier.fillMaxSize(), 8)
+                CoverImage(first, Modifier.fillMaxSize(), if (GlassTheme.on) 18 else 8)
                 Box(Modifier.align(Alignment.BottomStart).padding(8.dp).clip(RoundedCornerShape(4.dp)).background(C.Bg.copy(alpha = 0.8f)).border(1.dp, if (dsd) C.PlumSoft else C.Gold, RoundedCornerShape(4.dp)).padding(6.dp, 2.dp)) {
                     T(formatBadge(first), 12, if (dsd) C.PlumSoft else C.Gold, bold = true)
                 }

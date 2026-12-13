@@ -48,6 +48,7 @@ object Overlay {
 @Composable
 @Suppress("UNUSED_PARAMETER")
 fun Rail(cur: Screen, onNav: (Screen) -> Unit, onSources: () -> Unit = {}, onOut: () -> Unit = {}) {
+    if (GlassTheme.on && Device.tv) return   // TV Liquid Glass: điều hướng nằm ở thanh trên cùng (GlassTopNav), không có thanh bên
     val ctx = LocalContext.current
     val scanning by Library.scanning.collectAsState()
     val count by Library.tracks.collectAsState()
@@ -99,3 +100,42 @@ private fun RailItem(icon: ImageVector, label: String, selected: Boolean, highli
 @Composable
 fun LimitedBadge(engraved: Boolean = false) =
     Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) { LimitedArt(104.dp, if (engraved) AluTheme.m.gold else C.Gold) }
+
+
+/**
+ * Thanh điều hướng phía trên của TV Liquid Glass Hi-End: logo bên trái, các mục nằm ngang trong một dải kính.
+ * Mỗi mục là một Focusable (vùng bấm cao 52dp, viền vàng + nền vàng nhạt khi D-pad chọn) nên không phụ thuộc chuột hay cảm ứng.
+ * Classic không dùng thanh này: vẫn là thanh bên trái (Rail).
+ */
+@Composable
+fun GlassTopNav(cur: Screen, onNav: (Screen) -> Unit) {
+    val scanning by Library.scanning.collectAsState()
+    val count by Library.tracks.collectAsState()
+    val remote by Playback.remote.collectAsState()
+    Row(
+        Modifier.fillMaxWidth().padding(horizontal = 24.dp, vertical = 12.dp).glassPanel(32.dp).padding(horizontal = 16.dp, vertical = 8.dp),
+        verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp),
+    ) {
+        GrapeLogo(Modifier.size(40.dp))
+        Wordmark(14, Modifier.padding(start = 6.dp, end = 14.dp))
+        TopItem(Icons.Outlined.MusicNote, "Đang phát", cur == Screen.NOW) { onNav(Screen.NOW) }
+        TopItem(Icons.Outlined.GridView, "Thư viện", cur == Screen.LIB) { onNav(Screen.LIB) }
+        TopItem(Icons.Outlined.PlaylistPlay, "DS phát", cur == Screen.PLAYLISTS) { onNav(Screen.PLAYLISTS) }
+        TopItem(Icons.Outlined.CloudQueue, "Nguồn nhạc", cur == Screen.SOURCES) { onNav(Screen.SOURCES) }
+        TopItem(Icons.Outlined.Cast, "Đầu ra", cur == Screen.OUTPUT, highlight = remote != null) { onNav(Screen.OUTPUT) }
+        TopItem(Icons.Outlined.Equalizer, "Phổ tần", false) { Overlay.spectrum.value = true }
+        TopItem(Icons.Outlined.Settings, "Cài đặt", cur == Screen.SOUND) { onNav(Screen.SOUND) }
+        Spacer(Modifier.weight(1f))
+        if (scanning) T("Đang quét… ${count.size} bài", 13, C.Gold)
+        TopItem(Icons.Outlined.PowerSettingsNew, "Thoát", false, tint = Color(0xFFE5575A)) { Overlay.exit.value = true }
+    }
+}
+
+@Composable
+private fun TopItem(icon: ImageVector, label: String, selected: Boolean, highlight: Boolean = false, tint: Color? = null, onClick: () -> Unit) =
+    Focusable(onClick, Modifier.height(52.dp), RoundedCornerShape(26.dp), selected = selected) {
+        Row(Modifier.fillMaxHeight().padding(horizontal = 16.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            Icon(icon, null, tint = tint ?: if (selected || highlight) C.Gold else C.Muted, modifier = Modifier.size(26.dp))
+            T(label, 16, if (selected) C.Gold else C.Text, bold = selected)
+        }
+    }

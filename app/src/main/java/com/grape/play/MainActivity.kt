@@ -14,6 +14,8 @@ import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.displayCutout
@@ -106,6 +108,7 @@ class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         Device.tv = isTv
+        Themes.enforceDevice()
         SourceStore.init(applicationContext); GoogleClient.init(applicationContext); MsScope.init(applicationContext); ScanConfig.init(applicationContext)
         BurnIn.init(applicationContext)
         SourceVisibility.init(applicationContext)
@@ -164,6 +167,10 @@ class MainActivity : ComponentActivity() {
                                 val bz = Brands.cur
                                 Box(Modifier.fillMaxSize().clip(androidx.compose.foundation.shape.RoundedCornerShape((bz?.radius ?: 8).dp)).border(3.dp, bz?.bezel ?: C.Line, androidx.compose.foundation.shape.RoundedCornerShape((bz?.radius ?: 8).dp))) { pages() }
                             }
+                        else if (GlassTheme.on) Column(Modifier.fillMaxSize()) {
+                            GlassTopNav(screen) { screen = it }
+                            Box(Modifier.weight(1f).fillMaxWidth()) { pages() }
+                        }
                         else pages()
                         }
                         val slowMsg by Playback.slow.collectAsState()
