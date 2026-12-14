@@ -12,6 +12,15 @@ import java.net.URLEncoder
 object LazyCloud {
     const val MODE = "lazy"
 
+    /**
+     * Danh sách mục của MỘT thư mục có thể chứa trùng id: "Được chia sẻ với tôi" có nhiều shortcut cùng trỏ một đích, hoặc cùng một mục do nhiều người chia sẻ.
+     * LazyColumn dùng id làm khoá nên id trùng làm app sập (IllegalArgumentException: Key was already used). Giữ mục đầu tiên của mỗi id, giữ thứ tự.
+     */
+    fun distinctById(items: List<CloudItem>): List<CloudItem> = items.distinctBy { it.id }
+
+    /** Đổi chế độ quét của nguồn đã đăng nhập: chỉ cần ghi lại [Source.scan] (token, thư mục gốc, cache giữ nguyên); không bao giờ cần đăng nhập lại. */
+    fun withMode(s: Source, lazy: Boolean): Source = s.copy(scan = if (lazy) MODE else "")
+
     fun childKey(parent: String, name: String) = if (parent.isEmpty()) name else "$parent/$name"
 
     /** Kết quả liệt kê MỘT thư mục (có thể gộp nhiều id thư mục cùng khoá, vd. nhiều thư mục gốc). */

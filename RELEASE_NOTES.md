@@ -1,3 +1,22 @@
+# GRAPE2Play 3.8.1 — Ghi chú phát hành
+
+**Chưa kiểm chứng trên thiết bị thật và chưa thử với tài khoản Google Drive / OneDrive thật (chỉ có unit test và build).**
+
+- **Quét lười đổi được ngay khi đang đăng nhập:** mỗi nguồn Drive/OneDrive đã thêm có dòng "☐/☑ Quét lười" ở màn Nguồn; bấm là đổi chế độ, không cần đăng xuất/đăng nhập lại (giữ token, thư mục gốc, cache). Tắt Quét lười có hộp xác nhận vì sẽ quét đầy đủ lại.
+- **Sửa app sập khi duyệt/quét "Được chia sẻ với tôi":** danh sách thư mục có thể chứa id trùng (nhiều shortcut cùng đích, cùng mục do nhiều người chia sẻ) làm danh sách giao diện sập; nay loại id trùng và bỏ qua mục thiếu id thay vì làm hỏng cả danh sách.
+- Không thay đổi phát nhạc, giải mã, DSP, UPnP, Cast, NAS hay giao diện.
+
+<!-- EN -->
+# GRAPE2Play 3.8.1 — Release notes
+
+**Not tested on real devices or with a real Google Drive / OneDrive account (unit tests and build only).**
+
+- **Lazy Scan can be switched while signed in:** each added Drive/OneDrive source has a "☐/☑ Lazy scan" row on the Sources screen; tap to change mode, no sign-out/sign-in needed (token, root folders and cache are kept). Turning it off asks for confirmation because it triggers a full scan.
+- **Fixed crash when browsing/scanning "Shared with me":** folder lists could contain duplicate ids (several shortcuts to one target, the same item shared by several people), crashing the UI list; duplicates are now removed and entries without an id are skipped instead of failing the whole listing.
+- No change to playback, decoding, DSP, UPnP, Cast, NAS or UI.
+
+---
+
 # GRAPE2Play 3.8.0 — Ghi chú phát hành
 
 **Chưa kiểm chứng trên thiết bị thật và chưa thử với tài khoản Google Drive / OneDrive thật (chỉ có unit test trên Drive giả và build).**

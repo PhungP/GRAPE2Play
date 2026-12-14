@@ -110,7 +110,7 @@ object Cloud {
                 val j = getJson(s, if (token == null) base else base + "&pageToken=" + Uri.encode(token))
                 val a = j.optJSONArray("files")
                 for (i in 0 until (a?.length() ?: 0)) {
-                    val o = a!!.getJSONObject(i); val m = o.optString("mimeType")
+                    val o = a!!.optJSONObject(i) ?: continue; val m = o.optString("mimeType")
                     val size = o.optString("size").toLongOrNull() ?: 0L
                     val mtime = runCatching { java.time.Instant.parse(o.optString("modifiedTime")).toEpochMilli() }.getOrDefault(0L)
                     if (DriveRules.isShortcut(m)) {
@@ -119,7 +119,7 @@ object Cloud {
                         val tg = DriveRules.resolveShortcut(sd?.optString("targetId"), sd?.optString("targetMimeType"))
                         if (tg == null) { brokenShortcuts++; continue }
                         out += CloudItem(tg.id, o.optString("name"), tg.folder, tg.mime, 0L, mtime)
-                    } else out += CloudItem(o.getString("id"), o.optString("name"), m == DriveRules.FOLDER, m, size, mtime)
+                    } else { val gid = o.optString("id"); if (gid.isEmpty()) continue; out += CloudItem(gid, o.optString("name"), m == DriveRules.FOLDER, m, size, mtime) }
                 }
                 token = j.optString("nextPageToken").ifEmpty { null }
             } while (token != null)
@@ -147,9 +147,10 @@ object Cloud {
                             val r = o.optJSONObject("remoteItem") ?: continue
                             val d = r.optJSONObject("parentReference")?.optString("driveId").orEmpty()
                             if (d.isEmpty()) continue
-                            out += CloudItem(DriveRules.oneDriveSharedId(d, r.getString("id")), r.optString("name").ifEmpty { o.optString("name") }, r.has("folder"), r.optJSONObject("file")?.optString("mimeType").orEmpty(), r.optLong("size", 0L))
+                            val rid = r.optString("id"); if (rid.isEmpty()) continue
+                            out += CloudItem(DriveRules.oneDriveSharedId(d, rid), r.optString("name").ifEmpty { o.optString("name") }, r.has("folder"), r.optJSONObject("file")?.optString("mimeType").orEmpty(), r.optLong("size", 0L))
                         } else {
-                            val id = o.getString("id")
+                            val id = o.optString("id"); if (id.isEmpty()) continue
                             out += CloudItem(if (drive.isNotEmpty()) DriveRules.oneDriveSharedId(drive, id) else id, o.optString("name"), o.has("folder"), o.optJSONObject("file")?.optString("mimeType").orEmpty())
                         }
                     }
@@ -162,7 +163,7 @@ object Cloud {
                 throw e
             }
         }
-        return out
+        return LazyCloud.distinctById(out)
     }
 
     /** Ổ đĩa dùng chung (Google Workspace): mỗi ổ là một thư mục gốc, id dạng "sd:<driveId>". Chưa thử trên tài khoản Workspace thật. */

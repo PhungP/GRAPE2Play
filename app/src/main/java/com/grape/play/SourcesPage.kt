@@ -139,6 +139,7 @@ fun SourcesPage(onNav: (Screen) -> Unit) {
     fun Detail(m: Modifier) = DetailPanel(m, scroll = !compact) {
         var picking by remember { mutableStateOf<Source?>(null) }
         var confirmFull by remember { mutableStateOf<String?>(null) }
+        var confirmOffLazy by remember { mutableStateOf<String?>(null) }   // nguồn đám mây đang chờ xác nhận tắt Quét lười (sẽ quét đầy đủ)
         val meta = srcTypes().first { it.id == type }
         val mine = if (type == "local") emptyList() else sources.filter { it.type == type }
         if (!Cloud.isCloud(type)) {
@@ -157,6 +158,11 @@ fun SourcesPage(onNav: (Screen) -> Unit) {
                     if (s.type == "ftp") Focusable({ confirmFull = if (confirmFull == s.id) null else s.id }) { T(if (confirmFull == s.id) "Đóng" else "Làm mới toàn bộ", 16, C.Gold, Modifier.padding(12.dp, 8.dp)) }
                     Focusable({ Library.removeSource(ctx, s.id) }) { T("Xoá", 16, C.Text, Modifier.padding(12.dp, 8.dp)) }
                 }
+                // Đổi chế độ quét NGAY khi đang đăng nhập: chỉ ghi lại chế độ, giữ token / thư mục gốc / cache — không phải đăng xuất hay đăng nhập lại
+                if (Cloud.isCloud(s.type)) Focusable({
+                    if (s.lazyScan) confirmOffLazy = if (confirmOffLazy == s.id) null else s.id
+                    else { val u = LazyCloud.withMode(s, true); SourceStore.update(u); confirmOffLazy = null; Library.scanSourceAsync(ctx, u) }
+                }) { T(if (s.lazyScan) "☑ Quét lười đang bật (bấm để tắt)" else "☐ Quét lười đang tắt (bấm để bật)", 15, C.Gold, Modifier.padding(12.dp, 6.dp), lines = 2) }
             }
             // FTP/FTPS: "Quét lại" chỉ liệt kê thư mục gốc. Duyệt cả cây NAS chỉ khi người dùng xác nhận ở đây (không bao giờ tự chạy).
             mine.firstOrNull { it.id == confirmFull && it.type == "ftp" }?.let { f ->
@@ -166,6 +172,16 @@ fun SourcesPage(onNav: (Screen) -> Unit) {
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         Focusable({ confirmFull = null; Library.scanSourceAsync(ctx, f, fullFtp = true) }) { T("Làm mới toàn bộ", 16, C.Gold, Modifier.padding(12.dp, 8.dp)) }
                         Focusable({ confirmFull = null }) { T("Huỷ", 16, C.Text, Modifier.padding(12.dp, 8.dp)) }
+                    }
+                }
+            }
+            mine.firstOrNull { it.id == confirmOffLazy && it.lazyScan }?.let { c ->
+                NoteBox {
+                    T("Tắt Quét lười của “${c.name}”?", 18, C.Text, bold = true, lines = 2)
+                    T("Sẽ quay lại Quét đầy đủ: duyệt toàn bộ thư mục (kể cả “Được chia sẻ với tôi”) để lấy lại danh sách. Drive lớn có thể mất nhiều thời gian. Đăng nhập, thư mục đã chọn và dữ liệu đã tải được giữ nguyên.", 14, C.Muted, lines = 6)
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Focusable({ confirmOffLazy = null; val u = LazyCloud.withMode(c, false); SourceStore.update(u); Library.scanSourceAsync(ctx, u) }) { T("Tắt và quét đầy đủ", 16, C.Gold, Modifier.padding(12.dp, 8.dp)) }
+                        Focusable({ confirmOffLazy = null }) { T("Huỷ", 16, C.Text, Modifier.padding(12.dp, 8.dp)) }
                     }
                 }
             }

@@ -124,4 +124,20 @@ class LazyCloudTests {
     @Test fun childKeys() {
         assertEquals("A", LazyCloud.childKey("", "A")); assertEquals("A/B", LazyCloud.childKey("A", "B"))
     }
+
+    // ---- 3.8.1: id trùng trong "Được chia sẻ với tôi" (crash LazyColumn) và đổi chế độ khi đang đăng nhập ----
+    @Test fun distinctById_dropsRepeatedIds_keepsFirstAndOrder() {
+        val items = listOf(dir("X", "Chia sẻ 1"), dir("Y", "Y"), dir("X", "Shortcut tới X"), song("s", "a.flac"), song("s", "a.flac"))
+        val out = LazyCloud.distinctById(items)
+        assertEquals(listOf("X", "Y", "s"), out.map { it.id })
+        assertEquals("Chia sẻ 1", out[0].name)
+    }
+
+    @Test fun withMode_togglesOnlyScan_keepsLoginAndRoots() {
+        val s = Source("s1", "onedrive", "OneDrive · a@b", host = "work", root = "sharedWithMe", url = "/", user = "a@b", pass = "refresh")
+        val lz = LazyCloud.withMode(s, true)
+        assertTrue(lz.lazyScan); assertEquals("refresh", lz.pass); assertEquals("sharedWithMe", lz.root)
+        val back = LazyCloud.withMode(lz, false)
+        assertFalse(back.lazyScan); assertEquals(s, back)
+    }
 }
