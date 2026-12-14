@@ -50,6 +50,7 @@ object MediaSessionBridge {
             override fun onMediaButtonEvent(mediaButtonIntent: Intent): Boolean {
                 @Suppress("DEPRECATION") val ev = mediaButtonIntent.getParcelableExtra<android.view.KeyEvent>(Intent.EXTRA_KEY_EVENT)
                 KeyEventLogHook.log("Session", ev)
+                if (ev != null && HidMediaKeys.handle(app, ev)) return true   // HID của USB DAC: chỉ nhận cú bấm ngắn
                 if (ev != null && !MediaKeyPolicy.accept(ev.repeatCount)) return true   // phím tự lặp: không đảo Phát/Dừng
                 return super.onMediaButtonEvent(mediaButtonIntent)
             }

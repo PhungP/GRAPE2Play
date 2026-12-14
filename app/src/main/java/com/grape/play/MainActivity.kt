@@ -248,7 +248,12 @@ class MainActivity : ComponentActivity() {
         BurnIn.touch(); return super.dispatchTouchEvent(ev)
     }
 
+    override fun onKeyUp(keyCode: Int, event: KeyEvent): Boolean {
+        if (HidMediaKeys.handle(this, event)) return true   // HID của USB DAC: nhận cú bấm ngắn khi nhả phím
+        return super.onKeyUp(keyCode, event)
+    }
     override fun onKeyDown(keyCode: Int, event: KeyEvent): Boolean {
+        if (HidMediaKeys.handle(this, event)) return true   // HID của USB DAC: chưa làm gì khi nhấn (phím kẹt không được thành lệnh)
         // Phím media tự lặp (phím kẹt/giữ, HID của DAC): chỉ nhận lần nhấn đầu; nuốt các lần lặp để không đảo Phát/Dừng liên tục.
         val media = keyCode == KeyEvent.KEYCODE_MEDIA_PLAY_PAUSE || keyCode == KeyEvent.KEYCODE_MEDIA_PLAY || keyCode == KeyEvent.KEYCODE_MEDIA_PAUSE ||
             keyCode == KeyEvent.KEYCODE_MEDIA_NEXT || keyCode == KeyEvent.KEYCODE_MEDIA_PREVIOUS
