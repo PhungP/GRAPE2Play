@@ -1,6 +1,6 @@
 # Đề xuất đóng giai đoạn v3.8.x (Android 12 USB Audio – Stability)
 
-Trạng thái: ĐỀ XUẤT, chưa được người dùng duyệt. Nhánh `fix-3.8.2-media-key-repeat`, pre-release `v3.8.2-s5` (versionCode 158 chỉ khi build; mã nguồn giữ 144 / 3.8.1). Dòng code: kế thừa tag `v3.8.1`.
+Trạng thái: ĐÃ DUYỆT ĐÓNG có điều kiện (2026-12-14) với các giới hạn ở mục 7. Việc đưa lên Stable, gộp `main` hoặc đẩy nhánh khác CHƯA được duyệt. Nhánh `fix-3.8.2-media-key-repeat`, pre-release `v3.8.2-s5` (versionCode 158 chỉ khi build; mã nguồn giữ 144 / 3.8.1). Dòng code: kế thừa tag `v3.8.1`.
 Phạm vi: Android 12. Không có công việc Android 14+ BIT_PERFECT. KHÔNG phải Hardware Verified.
 
 ## 1. Nguyên nhân gốc
