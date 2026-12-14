@@ -20,6 +20,10 @@ public final class UsbDescParser {
         return sb.toString();
     }
 
+    private static String className(int c) {
+        switch (c) { case 1: return "Audio"; case 2: return "CDC"; case 3: return "HID"; case 8: return "Mass storage"; case 14: return "Video"; case 0xef: return "Misc"; case 0xff: return "Vendor"; default: return "class " + c; }
+    }
+
     private static String sync(int attr) {
         switch ((attr >> 2) & 3) { case 0: return "none"; case 1: return "async"; case 2: return "adaptive"; default: return "sync"; }
     }
@@ -47,9 +51,33 @@ public final class UsbDescParser {
                 inAudio = cls == 1;
                 if (inAudio) o.append(String.format(Locale.US, "Interface %d alt %d: Audio class, subclass=%s, proto=0x%02x, endpoint=%d\n",
                         curIf, curAlt, curSub == 1 ? "Control" : curSub == 2 ? "Streaming" : curSub == 3 ? "MIDI" : String.valueOf(curSub), u8(d, p + 7), u8(d, p + 4)));
+                else o.append(String.format(Locale.US, "Interface %d alt %d: %s (class=%d, subclass=%d, proto=%d), endpoint=%d\n",
+                        curIf, curAlt, className(cls), cls, curSub, u8(d, p + 7), u8(d, p + 4)));
+            } else if (type == 0x0b && len >= 8) { // INTERFACE ASSOCIATION
+                o.append(String.format(Locale.US, "IAD: interface đầu=%d, số interface=%d, class=%d (%s), subclass=%d, proto=0x%02x\n",
+                        u8(d, p + 2), u8(d, p + 3), u8(d, p + 4), className(u8(d, p + 4)), u8(d, p + 5), u8(d, p + 6)));
+            } else if (type == 0x21 && !inAudio && len >= 9) { // HID
+                o.append(String.format(Locale.US, "  HID descriptor: bcdHID=0x%04x, số descriptor=%d, loại=0x%02x, độ dài report descriptor=%d byte\n",
+                        u16(d, p + 2), u8(d, p + 5), u8(d, p + 6), u16(d, p + 7)));
             } else if (type == 0x24 && inAudio && len >= 3) { // CS_INTERFACE
                 int sub = u8(d, p + 2);
-                if (curSub == 1 && sub == 1 && len >= 5) { uac = u16(d, p + 3) >= 0x0200 ? 2 : 1; o.append(String.format(Locale.US, "  AC header: bcdADC=0x%04x (UAC%d)\n", u16(d, p + 3), uac)); }
+                if (curSub == 1 && uac == 2 && sub == 0x0a && len >= 8) {
+                    int at = u8(d, p + 4);
+                    o.append(String.format(Locale.US, "  Clock source id=%d: %s, bmControls=0x%02x (tần số: %s)\n", u8(d, p + 3),
+                            (at & 3) == 0 ? "external" : (at & 3) == 1 ? "internal fixed" : (at & 3) == 2 ? "internal variable" : "internal programmable", u8(d, p + 5),
+                            (u8(d, p + 5) & 3) == 3 ? "đọc/ghi" : (u8(d, p + 5) & 3) == 1 ? "chỉ đọc" : "không có"));
+                } else if (curSub == 1 && uac == 2 && sub == 0x0b && len >= 6) {
+                    o.append(String.format(Locale.US, "  Clock selector id=%d, số pin=%d\n", u8(d, p + 3), u8(d, p + 4)));
+                } else if (curSub == 1 && uac == 2 && sub == 0x02 && len >= 17) {
+                    o.append(String.format(Locale.US, "  Input terminal id=%d, type=0x%04x, clock=%d, kênh=%d\n", u8(d, p + 3), u16(d, p + 4), u8(d, p + 7), u8(d, p + 8)));
+                } else if (curSub == 1 && uac == 2 && sub == 0x03 && len >= 12) {
+                    o.append(String.format(Locale.US, "  Output terminal id=%d, type=0x%04x, nguồn=%d, clock=%d\n", u8(d, p + 3), u16(d, p + 4), u8(d, p + 7), u8(d, p + 8)));
+                } else if (curSub == 1 && uac == 2 && sub == 0x06 && len >= 10) {
+                    int mc = u8(d, p + 5);
+                    o.append(String.format(Locale.US, "  Feature unit id=%d, nguồn=%d, điều khiển master=0x%08x (mute: %s, volume: %s)\n", u8(d, p + 3), u8(d, p + 4),
+                            (u8(d, p + 5) | u8(d, p + 6) << 8 | u8(d, p + 7) << 16) | (long) u8(d, p + 8) << 24,
+                            (mc & 3) == 3 ? "có" : (mc & 3) == 1 ? "chỉ đọc" : "không", ((mc >> 2) & 3) == 3 ? "có" : ((mc >> 2) & 3) == 1 ? "chỉ đọc" : "không"));
+                } else if (curSub == 1 && sub == 1 && len >= 5) { uac = u16(d, p + 3) >= 0x0200 ? 2 : 1; o.append(String.format(Locale.US, "  AC header: bcdADC=0x%04x (UAC%d)\n", u16(d, p + 3), uac)); }
                 else if (curSub == 2 && sub == 1) {
                     if (uac == 2 && len >= 16) o.append(String.format(Locale.US, "  AS_GENERAL (UAC2): terminalLink=%d, formatType=%d, bmFormats=0x%08x (bit0=PCM, bit1=PCM8, bit2=IEEE_FLOAT, bit31=RAW_DATA/DSD), kênh=%d\n",
                             u8(d, p + 3), u8(d, p + 5), (u8(d, p + 6) | u8(d, p + 7) << 8 | u8(d, p + 8) << 16) | (long) u8(d, p + 9) << 24, u8(d, p + 10)));
@@ -63,7 +91,7 @@ public final class UsbDescParser {
                         else { o.append("tần số rời rạc:"); for (int i = 0; i < n && p + 8 + i * 3 + 3 <= p + len; i++) o.append(' ').append(u24(d, p + 8 + i * 3)); o.append(" Hz\n"); }
                     }
                 }
-            } else if (type == 0x05 && inAudio && len >= 7) { // ENDPOINT
+            } else if (type == 0x05 && curIf >= 0 && len >= 7) { // ENDPOINT
                 int addr = u8(d, p + 2), attr = u8(d, p + 3);
                 o.append(String.format(Locale.US, "  Endpoint 0x%02x (%s): %s, sync=%s, usage=%s, maxPacket=%d, interval=%d\n",
                         addr, (addr & 0x80) != 0 ? "IN" : "OUT", xfer(attr), sync(attr), usage(attr), u16(d, p + 4) & 0x7ff, u8(d, p + 6)));
