@@ -242,7 +242,7 @@ class MainActivity : ComponentActivity() {
 
     // Ghi nhận lần thao tác cuối (cho chế độ tự giảm sáng chống lưu ảnh OLED)
     override fun dispatchKeyEvent(event: KeyEvent): Boolean {
-        BurnIn.touch(); return super.dispatchKeyEvent(event)
+        BurnIn.touch(); KeyEventLogHook.log("Activity", event); return super.dispatchKeyEvent(event)
     }
     override fun dispatchTouchEvent(ev: MotionEvent): Boolean {
         BurnIn.touch(); return super.dispatchTouchEvent(ev)

@@ -66,6 +66,7 @@ fun UsbDiagnosticSection() {
             GhostButton("TXT") { msg = UsbDiagnosticCollect.share(ctx, false).orEmpty() }
             GhostButton("JSON") { msg = UsbDiagnosticCollect.share(ctx, true).orEmpty() }
             GhostButton("DESC (S0)") { msg = UsbDescriptorDump.run(ctx) }
+            GhostButton("PHÍM (S0d)") { msg = KeyLogShare.share(ctx) }
         }
         if (msg.isNotEmpty()) T(msg, 14, C.Gold, lines = 2)
     }
