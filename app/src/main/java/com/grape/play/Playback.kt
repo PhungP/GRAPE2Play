@@ -72,6 +72,7 @@ object Playback {
     private val retried = HashSet<String>()
     /** Số lần thử lại tại chỗ (cùng bài, cùng vị trí) cho lỗi đầu ra/đường truyền thoáng qua; xoá khi bài đã phát ổn định > 8 giây. */
     private val retries = PlayLogic.Retries()
+    private val deviceRecovery = DeviceRecovery()   // giới hạn số lần tự khôi phục theo sự kiện thiết bị
     /** Đang chờ tự phục hồi sau lỗi (thử lại tại chỗ / sao chép từ ổ): người dùng bấm Phát-Tạm dừng lúc này nghĩa là HUỶ phục hồi và tạm dừng, không phải bắt đầu phát. */
     @Volatile private var pendingRecovery = false
     private var recoverJob: Job? = null
@@ -317,7 +318,7 @@ object Playback {
         Keepalive.init(appCtx)
         QueuePersist.start(appCtx)   // lưu/khôi phục hàng đợi (chỉ quan sát, không chạm luồng âm thanh)
         main.launch {
-            while (true) { if (exo.isPlaying) { position.value = exo.currentPosition; if (position.value > 8000) { errCount = 0; if (!retries.isEmpty()) retries.clear() }; if (position.value > 4000 && error.value != null) error.value = null }; delay(250) }
+            while (true) { if (exo.isPlaying) { position.value = exo.currentPosition; if (position.value > 8000) { errCount = 0; if (!retries.isEmpty()) retries.clear(); if (deviceRecovery.used() > 0) deviceRecovery.reset() }; if (position.value > 4000 && error.value != null) error.value = null }; delay(250) }
         }
     }
 
@@ -385,9 +386,11 @@ object Playback {
     /** Đầu ra vừa đổi sau một lỗi phát: thử lại bài đang chọn ngay trên đầu ra mới, không bắt người dùng bấm thêm. */
     private fun retryAfterFailure() {
         if (rc != null || error.value == null || queue.value.isEmpty() || exo.playbackState != Player.STATE_IDLE) return
+        if (!deviceRecovery.take()) { AppLog.w("Player", "Đã tự khôi phục ${DeviceRecovery.MAX} lần theo sự kiện thiết bị mà chưa ổn định: không thử thêm"); return }
         clearFailure()
-        AppLog.i("Player", "Đổi đầu ra sang ${outName.value} sau lỗi: thử phát lại")
-        exo.prepare(); exo.play()
+        // Chỉ nạp lại: giữ nguyên ý người dùng (playWhenReady). Cắm/rút thiết bị KHÔNG phải lệnh Phát — nếu họ đã Tạm dừng/Dừng thì không tự phát.
+        AppLog.i("Player", "Đổi đầu ra sang ${outName.value} sau lỗi: nạp lại (${if (exo.playWhenReady) "tiếp tục phát" else "giữ nguyên trạng thái dừng"})")
+        exo.prepare()
     }
 
     /** Áp dụng lại cài đặt âm thanh: dựng lại bộ phát, giữ nguyên danh sách, bài và vị trí đang nghe. */
@@ -564,7 +567,7 @@ object Playback {
             else { playing.value = true; c.play() }
         }
         else if (pendingRecovery) { pendingRecovery = false; recoverJob?.cancel(); exo.pause(); error.value = null }   // đang chờ tự phục hồi: bấm = huỷ và tạm dừng
-        else if (exo.isPlaying) exo.pause() else { if (exo.playbackState == Player.STATE_IDLE) clearFailure(); ensureReady(); exo.play() }
+        else if (exo.isPlaying) exo.pause() else { if (exo.playbackState == Player.STATE_IDLE) clearFailure(); deviceRecovery.reset(); ensureReady(); exo.play() }
     }
     fun next() {
         markSwitch()
