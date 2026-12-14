@@ -21,7 +21,7 @@ object UsbDescriptorDump {
         val audio = um.deviceList.values.filter { dev -> (0 until dev.interfaceCount).any { dev.getInterface(it).interfaceClass == UsbConstants.USB_CLASS_AUDIO } }
         if (audio.isEmpty()) "Không thấy thiết bị USB Audio nào đang cắm."
         else {
-            val sb = StringBuilder("GRAPE2Play – USB descriptor dump (S0, chỉ đọc)\n")
+            val sb = StringBuilder("GRAPE2Play – USB descriptor dump (S0 + S0c InputDevice, chỉ đọc)\n")
             var asked = false
             for (dev in audio) {
                 if (!um.hasPermission(dev)) {
@@ -34,6 +34,7 @@ object UsbDescriptorDump {
             }
             if (asked && sb.length < 60) "Hãy cấp quyền USB trong hộp thoại, rồi bấm lại."
             else {
+                sb.append(InputDeviceProbe.summarize(audio.map { it.vendorId to it.productId }))
                 val f = File(File(ctx.cacheDir, "logs").apply { mkdirs() }, "GRAPE2Play-usb-descriptor.txt")
                 f.writeText(sb.toString())
                 val uri = FileProvider.getUriForFile(ctx, ctx.packageName + ".fileprovider", f)
