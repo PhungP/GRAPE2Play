@@ -248,7 +248,12 @@ class MainActivity : ComponentActivity() {
         BurnIn.touch(); return super.dispatchTouchEvent(ev)
     }
 
-    override fun onKeyDown(keyCode: Int, event: KeyEvent): Boolean = when (keyCode) {
+    override fun onKeyUp(keyCode: Int, event: KeyEvent): Boolean {
+        if (HidMediaKeys.handle(this, event)) return true   // HID của USB DAC: chỉ nhận cú bấm ngắn
+        return super.onKeyUp(keyCode, event)
+    }
+
+    override fun onKeyDown(keyCode: Int, event: KeyEvent): Boolean = if (HidMediaKeys.handle(this, event)) true else when (keyCode) {
         KeyEvent.KEYCODE_MEDIA_PLAY_PAUSE -> { Playback.userPauseAt = android.os.SystemClock.elapsedRealtime(); Playback.toggle(); true }
         KeyEvent.KEYCODE_MEDIA_PLAY -> { if (!Playback.playing.value) Playback.toggle(); true }
         KeyEvent.KEYCODE_MEDIA_PAUSE -> { Playback.userPauseAt = android.os.SystemClock.elapsedRealtime(); if (Playback.playing.value) Playback.toggle(); true }
