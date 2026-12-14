@@ -308,7 +308,7 @@ object Playback {
         // Thiết bị đầu ra cắm/rút (USB DAC, HDMI…): áp lại lựa chọn đầu ra ưu tiên.
         runCatching {
             (appCtx.getSystemService(Context.AUDIO_SERVICE) as AudioManager).registerAudioDeviceCallback(object : AudioDeviceCallback() {
-                override fun onAudioDevicesAdded(addedDevices: Array<out AudioDeviceInfo>?) { PlayCmdTracer.devices("thêm", addedDevices); reapplyDevice(); UsbBitPerfect.onDevicesChanged() }
+                override fun onAudioDevicesAdded(addedDevices: Array<out AudioDeviceInfo>?) { PlayCmdTracer.devices("thêm", addedDevices); HidMediaKeys.onAudioDevicesAdded(addedDevices); reapplyDevice(); UsbBitPerfect.onDevicesChanged() }
                 override fun onAudioDevicesRemoved(removedDevices: Array<out AudioDeviceInfo>?) {
                     PlayCmdTracer.devices("rút", removedDevices)
                     pauseIfSelectedOutputLost(removedDevices)

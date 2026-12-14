@@ -12,6 +12,13 @@ import android.view.KeyEvent
  */
 object HidMediaKeys {
     private val gates = HashMap<Int, HidKeyGate>()
+    private val quarantine = HidAttachQuarantine()
+
+    /** Gọi khi có thiết bị âm thanh mới: nếu là USB thì mở khoảng chặn phím "ma" của HID. */
+    fun onAudioDevicesAdded(added: Array<out android.media.AudioDeviceInfo>?) {
+        if (added?.any { it.type == android.media.AudioDeviceInfo.TYPE_USB_DEVICE || it.type == android.media.AudioDeviceInfo.TYPE_USB_HEADSET || it.type == android.media.AudioDeviceInfo.TYPE_USB_ACCESSORY } == true)
+            quarantine.mark(android.os.SystemClock.uptimeMillis())
+    }
 
     private fun media(k: Int) = k == KeyEvent.KEYCODE_MEDIA_PLAY_PAUSE || k == KeyEvent.KEYCODE_MEDIA_PLAY || k == KeyEvent.KEYCODE_MEDIA_PAUSE ||
         k == KeyEvent.KEYCODE_MEDIA_NEXT || k == KeyEvent.KEYCODE_MEDIA_PREVIOUS || k == KeyEvent.KEYCODE_HEADSETHOOK
@@ -33,8 +40,9 @@ object HidMediaKeys {
         when (ev.action) {
             KeyEvent.ACTION_DOWN -> gate.down(now, ev.repeatCount)
             KeyEvent.ACTION_UP -> {
-                val ok = gate.up(now)
-                KeyEventLog.note(now, "HID-USB ${KeyEvent.keyCodeToString(ev.keyCode).removePrefix("KEYCODE_")} nhả: " + if (ok) "bấm ngắn → thực hiện" else "giữ/kẹt → bỏ")
+                val fresh = quarantine.blocked(now)
+                val ok = gate.up(now) && !fresh
+                KeyEventLog.note(now, "HID-USB ${KeyEvent.keyCodeToString(ev.keyCode).removePrefix("KEYCODE_")} nhả: " + if (ok) "bấm ngắn → thực hiện" else if (fresh) "mới cắm DAC → bỏ" else "giữ/kẹt → bỏ")
                 if (ok) perform(ev.keyCode)
             }
         }
