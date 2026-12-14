@@ -1,0 +1,90 @@
+# v3.9.x Giai đoạn 1 — Báo cáo khả thi Exclusive USB Backend (Android 12)
+
+Ngày: 2026-12-14 · Nhánh `feasibility-v39-stage1` (cắt từ `fix-3.8.2-media-key-repeat`) · Chỉ có tài liệu, **không có mã, không có bản build mới**.
+Trạng thái: **ĐỀ XUẤT, chờ duyệt**. Chưa vào Giai đoạn 2. Không backend nào được viết.
+Kế thừa: `USB_EXCLUSIVE_FEASIBILITY_ANDROID12.md` và `USB_AUDIT_FEASIBILITY.md` (nhánh `spike-usb-s0`), cộng dữ liệu thật của spike S0 (đọc descriptor, không claim).
+
+## 0. Phân loại bằng chứng
+| Ký hiệu | Nghĩa |
+|---|---|
+| **[ĐO]** | Lấy từ thiết bị thật trong S0/S4 (một điện thoại Android 12 + một dongle CX31993) |
+| **[MÃ]** | Đọc từ mã nguồn hiện tại / `android.jar` |
+| **[SUY LUẬN]** | Từ kiến thức chung về Linux USB/UAC, **chưa kiểm chứng ở đây** (không tra lại nguồn chính thức trong lần này) |
+
+## 1. Hiện trạng [MÃ]
+- Phát cục bộ chỉ có một đường: ExoPlayer (Media3 1.3.1) → `DefaultAudioSink` → `AudioTrack` → Android mixer/HAL → DAC.
+- Không có `UsbDeviceConnection`, `claimInterface`, `getFileDescriptor`; manifest không khai báo `android.hardware.usb.host`, không có intent filter USB.
+- `app/build.gradle.kts`: minSdk 26, targetSdk/compileSdk 34; **không có NDK, CMake, `abiFilters`**. Máy build hiện tại **không có NDK/CMake** (`~/Library/Android/sdk/ndk`, `cmake` không tồn tại) → phải cài trước khi có bất kỳ mã native nào.
+- Các điểm nối đường phát: `Playback.build()`/`buildAudioSink`, `reapplyDevice`, `pauseIfSelectedOutputLost`, `retryAfterFailure` (mới sửa ở 3.8.2), `LevelProcessor`/`Spectrogram` (đo ở cửa vào sink).
+
+## 2. Dữ liệu thật về DAC mục tiêu (S0) [ĐO]
+Thiết bị: Synaptics CX31993 + MAX97220, VID 06cb PID 1594, `bcdUSB 0x0201`, 440 byte descriptor, 1 cấu hình.
+
+| Mục | Giá trị đo được | Ý nghĩa cho backend |
+|---|---|---|
+| Lớp | **UAC2** (`bcdADC 0x0200`), IAD gom interface 0–2 | Phải viết UAC2, không phải UAC1 |
+| Interface 0 | Audio Control | Chứa clock/unit; điều khiển qua control transfer |
+| Interface 1 (phát) | alt 1 = 16-bit (subslot 2 B), alt 2 = 24-bit (3 B), alt 3 = 32-bit (4 B); 2 kênh; `bmFormats = PCM` | PCM 16/24/32 khả dụng. **Không có IEEE_FLOAT, không có RAW_DATA/DSD** trong descriptor |
+| Endpoint phát | `0x01 OUT`, **isochronous, đồng bộ kiểu "synchronous"**, `maxPacket` 192/288/384, `bInterval=1` | **Không có endpoint feedback** → không cần viết cơ chế feedback; gói đều theo SOF |
+| Interface 2 (thu) | 1 kênh 16/24-bit, `0x81 IN` iso | Không dùng cho phát; chỉ cần để không làm hỏng cấu trúc |
+| Clock | 2 clock source (id 9 phát, id 10 thu), **internal programmable**, `bmControls=0x07` (đọc/ghi tần số) | Tần số đặt bằng `SET_CUR` lên clock 9 qua control transfer (Java API đủ cho bước này). Danh sách tần số hợp lệ nằm ở `RANGE` control, **chưa đọc** |
+| Feature unit | Master: **mute có, volume KHÔNG** | DAC không có volume phần cứng qua USB → xem rủi ro 5.6 |
+| HID (interface 3) | `0x83 IN` interrupt, báo PLAY_PAUSE, VOL_UP, VOL_DOWN | Là interface tách; nguồn gốc lỗi "phím ma" 3.8.2. Backend không được chạm HID |
+| Tốc độ bus | Suy ra **high-speed** (maxPacket 192 B ứng với 48 khung/microframe 125 µs → tối đa 384 kHz, khớp `AudioDeviceInfo` báo 8–384 kHz ở S4) | Băng thông thừa: 24-bit/192 kHz stereo ≈ 1,15 MB/s so với ~60 MB/s bus. **Suy ra từ số liệu, chưa đọc tốc độ trực tiếp** |
+
+Hệ quả: DAC này là **ca dễ nhất** của UAC2 (không feedback, PCM thuần, clock lập trình được). Nó **không đại diện** cho DAC async cao cấp. Kết quả trên CX31993 không chứng minh được cho DAC khác.
+
+## 3. Câu hỏi khả thi theo brief
+| # | Hạng mục brief | Đánh giá | Bằng chứng | Chắc chắn |
+|---|---|---|---|---|
+| 1 | **USB Host API trên Android 12** | Có: `UsbManager`, `requestPermission`, `openDevice`, `getRawDescriptors`, `claimInterface(intf, force)`, `controlTransfer`, `bulkTransfer`, `getFileDescriptor`. **Không có isochronous trong API Java** | [MÃ] `android.jar` 34; [ĐO] `openDevice` + `getRawDescriptors` chạy thật ở S0 | Cao |
+| 2 | **Quyền USB** | Quyền theo thiết bị qua hộp thoại hệ thống; đã cấp thành công ở S0 trên điện thoại. Cần khai báo `android.hardware.usb.host` (`required=false` để không loại máy khỏi Play/TV) | [ĐO] S0 | Cao |
+| 3 | **Tương thích UAC** | UAC2 đã xác nhận cho CX31993; UAC1 và các DAC khác **chưa có mẫu**. Thiết kế phải tách tầng "đọc descriptor → mô hình thiết bị" (đã có `UsbDescParser` ở nhánh spike, 5 test JVM) | [ĐO] 1 DAC | Trung bình |
+| 4 | **Xung đột claim interface với driver audio Android** | Lõi rủi ro. Claim interface audio buộc **ngắt `snd-usb-audio`** khỏi interface đó; Android mất đầu ra USB (và có thể gỡ cả card ALSA của DAC) cho tới khi nhả. Phải nhả khi dừng/rút/app chết. Việc kernel có tự gắn lại driver khi `releaseInterface`/`close` hay không: **chưa biết, phải đo ở S1**; phương án dự phòng là hướng dẫn rút/cắm | [SUY LUẬN] | Thấp–Trung bình, **chưa kiểm chứng** |
+| 5 | **libusb / NDK** | Cần native vì isochronous. Ứng viên A: libusb bọc fd (`libusb_wrap_sys_device`) + `libusb_submit_transfer` iso. Ứng viên B: gọi `ioctl USBDEVFS_SUBMITURB/REAPURB` qua JNI, không phụ thuộc ngoài. libusb là LGPL-2.1 theo hiểu biết của mình — **chưa tra nguồn chính thức** trong báo cáo này; phải xác nhận trước khi đưa vào repo. **Chưa có NDK trên máy build** | [MÃ] không NDK; [SUY LUẬN] phần còn lại | Trung bình |
+| 6 | **Băng thông** | PCM 24-bit/192 kHz stereo ≈ 1,15 MB/s; 32-bit/384 kHz ≈ 3,07 MB/s; trong khả năng high-speed. Nếu thiết bị rơi về full-speed (12 Mbit/s ≈ 1,5 MB/s thực dụng), 192 kHz/24-bit **không** chạy được | [SUY LUẬN] từ [ĐO] maxPacket | Trung bình |
+| 7 | **Buffering** | Gói 125 µs; cần nhiều URB đang bay (ví dụ vòng 8–16 URB, mỗi URB 8 gói = 1 ms), luồng nền ưu tiên cao, không cấp phát bộ nhớ trong vòng gửi, xử lý underrun/overrun. Đồng bộ clock: DAC "synchronous" bám SOF nên không drift tương đối như async, nhưng nguồn nhịp phía điện thoại (AudioSink/ExoPlayer) vẫn cần bộ đệm | [SUY LUẬN] | Trung bình |
+
+## 4. Kiến trúc đề xuất (chỉ khi spike đạt)
+- Giữ AudioTrack làm mặc định và fallback. Backend USB là tuỳ chọn tách rời, bật theo thiết bị.
+- Tầng: `UsbDeviceModel` (từ descriptor) → `UsbExclusiveSession` (permission/claim/restore, khóa sở hữu duy nhất) → `NativeIsoWriter` (JNI, vòng URB) → `ExclusiveAudioSink` (thay `DefaultAudioSink`, nhận PCM từ ExoPlayer, cấp dữ liệu cho VU/Spectrogram, báo vị trí phát cho seek/pause).
+- Không đụng: UPnP, Cast, Cloud, thư viện, EQ (EQ vẫn là DSP trong chuỗi nên bật EQ = không bit-perfect, đã có nhãn).
+- Trạng thái hiển thị riêng: *Requested → Opened → Streaming*; chỉ gắn "Verified" khi app **tự biết** những byte nó đã gửi (đây chính là lợi ích mà quyết định "dừng ở S4" đã chốt).
+
+## 5. Rủi ro (xếp theo mức nguy hiểm)
+1. **Isochronous qua usbfs trên ROM/kernel cụ thể** (SELinux, quyền `usbfs`): nếu không chạy trên điện thoại Android 12 của tester thì hướng này dừng. **Chưa biết.**
+2. **Mất đầu ra USB của Android và kẹt trạng thái** nếu app chết khi đang claim. Cần cơ chế nhả (Service `onDestroy`, `ACTION_USB_DEVICE_DETACHED`, watchdog), và kịch bản người dùng rút/cắm để khôi phục.
+3. **Phần UAC tự viết** (descriptor, clock `SET_CUR`/`RANGE`, đổi alt-setting, đồng bộ khung) chỉ kiểm được bằng DAC thật; một DAC không đủ.
+4. **Đồng bộ với ExoPlayer**: sink tuỳ biến phải xử lý `handleBuffer`, `getCurrentPositionUs`, `flush`, pause/seek, thay đổi định dạng giữa bài (gapless).
+5. **Hai backend cùng chiếm USB**: cần khóa sở hữu; chặn AudioTrack ra cùng thiết bị khi exclusive đang mở.
+6. **Âm lượng**: DAC không có volume phần cứng (feature unit chỉ có mute). Âm lượng phím hệ thống sẽ **không tác dụng** khi exclusive. Hoặc để người dùng chỉnh bằng núm ngoài, hoặc thêm gain phần mềm (mất bit-perfect, phải ghi rõ). Cần quyết định sản phẩm trước Giai đoạn 2.
+7. **HID cùng thiết bị**: không claim interface 3; giữ nguyên bộ lọc `HidKeyGate`/`HidAttachQuarantine` (3.8.2).
+8. **Công cụ build**: chưa có NDK/CMake; thêm native làm tăng kích thước APK, ABI (`arm64-v8a` đủ cho thiết bị mục tiêu?) và yêu cầu kiểm tra giấy phép.
+9. **TV (Mibox 4, Android 12)**: nguồn USB-A và kernel khác điện thoại; không được cài/chạy thử nếu chưa có phép riêng (ghi chú vận hành).
+
+## 6. Giới hạn của báo cáo này
+- Chỉ **một** thiết bị, **một** DAC, **chỉ đọc** descriptor. Chưa claim, chưa truyền dữ liệu, chưa chạy NDK.
+- Chưa đọc `RANGE` của clock (danh sách tần số hợp lệ), chưa đo tốc độ bus trực tiếp.
+- Hành vi gắn lại driver, SELinux và `usbfs` chưa kiểm chứng.
+- Giấy phép libusb và khả năng build NDK chưa tra nguồn chính thức.
+- Không có kết luận về DSD (descriptor của DAC này **không** quảng bá RAW_DATA nên Native DSD không áp dụng cho nó).
+
+## 7. Kết luận khả thi
+**Có đường kỹ thuật hợp lý (NDK + isochronous qua usbfs), CHƯA được chứng minh.** CX31993 là DAC thuận lợi (UAC2, synchronous, không feedback, PCM 16/24/32). Theo brief, **không viết backend** trước khi spike chứng minh được: mở/claim → gửi iso → nghe/đo được → nhả sạch.
+
+## 8. Kế hoạch spike đề xuất (chưa làm, cần duyệt từng bước)
+| Bước | Nội dung | Điều kiện đạt | Rủi ro với DAC/máy |
+|---|---|---|---|
+| S0 | Đọc descriptor | **ĐÃ XONG** | Không |
+| S0.5 | Chỉ đọc thêm: `GET_RANGE` clock 9 (tần số), tốc độ bus, `AudioManager`/`/proc` không cần quyền | Có danh sách tần số hợp lệ | Rất thấp (control transfer đọc, không claim) |
+| S1 | Claim interface 1 (force), chọn alt 1 (16-bit), rồi **nhả** và quan sát Android có khôi phục đầu ra USB không; đo xem cần rút/cắm không | Nhả sạch, hoặc biết chắc cách khôi phục | **Trung bình**: tạm mất tiếng USB; dự phòng rút/cắm |
+| S2 | Cài NDK, gửi iso một âm thử sin vài giây (16-bit/44,1 rồi 24-bit/96) | DAC ra âm, 0 lỗi URB | Trung bình (âm lượng đột ngột: **giảm âm lượng trước khi thử**, nghe bằng tai nghe có thể hại tai) |
+| S3 | 5 phút liên tục + rút/cắm + kill app | Không treo, không rò interface, không vòng khôi phục | Trung bình |
+
+Mỗi bước: build bản thử nghiệm trên nhánh spike, đăng pre-release, **không vào Stable/`main`**, báo cáo theo mẫu (nguyên nhân/giả thuyết, file, diff, build, test JVM, test thiết bị thật, hồi quy, tồn đọng, bước tiếp).
+
+## 9. Điều cần bạn quyết định
+1. Duyệt báo cáo này (đóng Giai đoạn 1 về mặt tài liệu)?
+2. Có cho phép S0.5 (chỉ đọc, gần như không rủi ro) ngay không?
+3. S1 chỉ làm khi bạn đồng ý riêng, vì có thể làm tạm mất đầu ra USB của máy tester.
+4. Quyết định sản phẩm về âm lượng khi exclusive (5.6) có thể để sau, nhưng phải chốt trước Giai đoạn 2.
