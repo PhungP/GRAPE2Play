@@ -29,9 +29,9 @@ Ký hiệu kết quả: ĐẠT / KHÔNG ĐẠT / KHÔNG THỬ. Ghi chú ngắn g
 | 9 | Sau hotplug: Phát / Tạm dừng / Dừng | Cả ba lệnh hoạt động đúng | ĐẠT | Người test ghi “bình thường” |
 | 10 | Next / Previous | Chuyển bài đúng | ĐẠT | Người test ghi “bình thường” |
 | 11 | Nhấn giữ phím media (nút tai nghe/Bluetooth/bàn phím) | Không đảo Phát/Dừng liên tục (chỉ nhận lần nhấn đầu). Ghi rõ nguồn phím (tai nghe/Bluetooth/bàn phím/DAC). | KHÔNG THỬ | Tai nghe không có nút; chưa thử nguồn phím khác (Bluetooth/bàn phím) |
-| 12 | Phát liên tục ≥ 30 phút (ghi giờ bắt đầu/kết thúc) | Không dừng, không lỗi | CHƯA TÍNH | Người test đã thử 30 phút “hồi trưa”, chưa xác nhận bản APK nào; cần chạy lại trên v3.8.2-s5 hoặc xác nhận bản đã dùng |
-| 13 | Nghe kiểm tra ngắt quãng/giật trong lúc 12 | Không ngắt quãng. Nếu có: ghi thời điểm | CHƯA THỬ | Người test chưa rõ cách kiểm; xem hướng dẫn trong chat |
-| 14 | Sau recovery (kịch bản 7 rồi cắm lại, bấm Phát): vị trí phát | Tiếp tục gần vị trí cũ, không về đầu bài | CHƯA THỬ | Người test chưa rõ cách kiểm; xem hướng dẫn trong chat |
+| 12 | Phát liên tục ≥ 30 phút (ghi giờ bắt đầu/kết thúc) | Không dừng, không lỗi | ĐẠT | Người test báo “OK” (30 phút liên tục); không có log |
+| 13 | Nghe kiểm tra ngắt quãng/giật trong lúc 12 | Không ngắt quãng. Nếu có: ghi thời điểm | ĐẠT | Người test báo “OK”; không nghe ngắt quãng |
+| 14 | Sau recovery (kịch bản 7 rồi cắm lại, bấm Phát): vị trí phát | Tiếp tục gần vị trí cũ, không về đầu bài | ĐẠT | Người test báo “OK”; không ghi vị trí cụ thể |
 
 ## Kiểm tra thêm (không phải USB)
 Bản này chỉ chạm HID và `Playback` (khôi phục đầu ra). Kiểm nhanh không hồi quy: phát bộ nhớ trong, UPnP, Cast, EQ bật/tắt. Android TV: chỉ đọc log, không thao tác.
@@ -41,4 +41,5 @@ Không còn autoplay ngoài ý muốn; không mất điều khiển sau hotplug;
 
 
 ## Trạng thái hiện tại (2026-12-14)
-10/14 kịch bản được người test báo “bình thường” (1–10) trên một thiết bị, một DAC, nguồn bộ nhớ trong; không có log đi kèm. Kịch bản 11 không thử được (tai nghe không có nút), 12 chưa tính cho bản này, 13 và 14 chưa thử. Chưa đủ để đề xuất đóng v3.8.x.
+13/14 kịch bản ĐẠT theo người test (1–10, 12–14) trên một thiết bị, một DAC, nguồn bộ nhớ trong; không có log đi kèm, không ghi số liệu đo. Kịch bản 11 KHÔNG THỬ (tai nghe không có nút; chưa thử nguồn phím khác).
+Chưa có: kết quả UPnP, Cast, EQ, Android TV (chỉ phần kiểm nhanh không hồi quy); không tái hiện được lỗi mà sửa Giai đoạn 3 nhắm tới nên sửa đó chưa được kiểm chứng trực tiếp; Hi-Res chỉ xác minh tới AudioSink (xem HIRES_STAGE4_ANDROID12.md). Đây KHÔNG phải Hardware Verified.
