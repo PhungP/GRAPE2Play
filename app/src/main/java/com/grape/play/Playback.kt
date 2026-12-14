@@ -308,8 +308,9 @@ object Playback {
         // Thiết bị đầu ra cắm/rút (USB DAC, HDMI…): áp lại lựa chọn đầu ra ưu tiên.
         runCatching {
             (appCtx.getSystemService(Context.AUDIO_SERVICE) as AudioManager).registerAudioDeviceCallback(object : AudioDeviceCallback() {
-                override fun onAudioDevicesAdded(addedDevices: Array<out AudioDeviceInfo>?) { reapplyDevice(); UsbBitPerfect.onDevicesChanged() }
+                override fun onAudioDevicesAdded(addedDevices: Array<out AudioDeviceInfo>?) { PlayCmdTracer.devices("thêm", addedDevices); reapplyDevice(); UsbBitPerfect.onDevicesChanged() }
                 override fun onAudioDevicesRemoved(removedDevices: Array<out AudioDeviceInfo>?) {
+                    PlayCmdTracer.devices("rút", removedDevices)
                     pauseIfSelectedOutputLost(removedDevices)
                     reapplyDevice()
                     UsbBitPerfect.onDevicesChanged()
@@ -359,6 +360,7 @@ object Playback {
             .build()
         p.repeatMode = Player.REPEAT_MODE_ALL
         p.addListener(listener)
+        p.addListener(PlayCmdTracer)   // S0f: chỉ ghi nhận, không đổi hành vi
         AudioSettings.current(appCtx)?.let { runCatching { p.setPreferredAudioDevice(it) } }
         outName.value = AudioSettings.currentName(appCtx)
         return p

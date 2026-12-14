@@ -24,8 +24,16 @@ public final class KeyEventLog {
         BUF.addLast(line);
     }
 
+    /** Ghi một dòng sự kiện tự do (S0f): thiết bị âm thanh cắm/rút, playWhenReady đổi + lý do + nơi gọi. */
+    public static synchronized void note(long uptimeMs, String text) {
+        if (t0 < 0) t0 = uptimeMs;
+        String line = String.format(Locale.US, "+%d.%03ds %s", (uptimeMs - t0) / 1000, (uptimeMs - t0) % 1000, text);
+        if (BUF.size() >= CAP) BUF.pollFirst();
+        BUF.addLast(line);
+    }
+
     public static synchronized String dump() {
-        StringBuilder sb = new StringBuilder("GRAPE2Play – nhật ký phím media (S0d, trong bộ nhớ)\n");
+        StringBuilder sb = new StringBuilder("GRAPE2Play – nhật ký phím media + lệnh phát (S0d/S0f, trong bộ nhớ)\n");
         sb.append("Số dòng: ").append(BUF.size()).append(" (tối đa ").append(CAP).append(")\n");
         if (BUF.isEmpty()) sb.append("(chưa nhận phím media/âm lượng nào)\n");
         for (String s : BUF) sb.append(s).append('\n');

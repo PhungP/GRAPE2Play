@@ -18,4 +18,5 @@ public class KeyEventLogTests {
         assertTrue(KeyEventLog.dump().contains("Số dòng: " + KeyEventLog.CAP));
     }
     @Test public void emptyMessage() { KeyEventLog.clear(); assertTrue(KeyEventLog.dump().contains("chưa nhận")); }
+    @Test public void noteIsKept() { KeyEventLog.clear(); KeyEventLog.note(5, "PWR true lý do=USER_REQUEST"); assertTrue(KeyEventLog.dump().contains("PWR true lý do=USER_REQUEST")); }
 }
