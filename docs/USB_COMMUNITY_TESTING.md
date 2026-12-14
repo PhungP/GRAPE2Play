@@ -119,3 +119,18 @@ Một Issue cho mỗi lỗi. Nêu: bài thử số mấy, các bước chính x�
 - **Software Verified**: do kiểm thử tự động, đã đạt.
 - **Android Reported**: báo cáo của bạn cho thấy Android chấp nhận định dạng yêu cầu. Không đủ để gọi là bit-perfect.
 - **Hardware Verified**: chỉ khi có bằng chứng L3 (bắt tín hiệu số tại ngõ ra DAC/loopback số và so sánh bit-exact với nguồn). Nghe bằng tai, đèn DAC hay "Android báo OK" không đủ.
+
+## Thiết bị đã thử
+
+Bảng này chỉ ghi kết quả tester báo, không phải Hardware Verified.
+
+| Máy / Android | USB DAC | Bản app | Kết quả | Ghi chú |
+|---|---|---|---|---|
+| Android 12 (API 31) | Dongle CX31993 + op-amp MAX97220 (Android nhận là `USB-Audio - CX31993+MAX97220`) | 3.9.0-fix (versionCode 146) | Định tuyến ra DAC: OK. Phím media: OK. | Android dưới 14 nên mục "Android USB Bit-perfect" tự ẩn (đúng thiết kế); chưa kiểm thử được bit-perfect. |
+
+### Lỗi đã gặp và đã sửa (phím Play/Pause tự lặp)
+
+- **Hiện tượng:** với dongle trên, khi cắm cùng tai nghe, âm thanh giật và không điều khiển được Play/Pause. Cắm dongle không có tai nghe thì không bị.
+- **Nguyên nhân (từ log chẩn đoán):** một thiết bị đầu vào phát phím `KEYCODE_MEDIA_PLAY_PAUSE` bị giữ và tự lặp khoảng 25 giây, app coi mỗi lần lặp là một lần bấm nên chuyển phát/dừng hàng trăm lần. Vì sao dongle phát phím này chưa rõ.
+- **Cách sửa:** app chỉ nhận lần bấm đầu (`repeatCount == 0`) với các phím media, bỏ qua các lần lặp. Một phím kẹt vẫn có thể bắt đầu phát một lần khi cắm.
+- **Trạng thái:** tester xác nhận hết lỗi trên máy trên ở bản 3.9.0-fix.

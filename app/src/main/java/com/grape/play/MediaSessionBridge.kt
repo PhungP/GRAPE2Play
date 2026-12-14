@@ -47,6 +47,11 @@ object MediaSessionBridge {
         app = ctx.applicationContext
         val s = MediaSession(app, "GRAPE2Play")
         s.setCallback(object : MediaSession.Callback() {
+            override fun onMediaButtonEvent(mediaButtonIntent: Intent): Boolean {
+                @Suppress("DEPRECATION") val ev = mediaButtonIntent.getParcelableExtra<android.view.KeyEvent>(Intent.EXTRA_KEY_EVENT)
+                if (ev != null && !MediaKeyPolicy.accept(ev.repeatCount)) return true   // phím tự lặp: không đảo Phát/Dừng
+                return super.onMediaButtonEvent(mediaButtonIntent)
+            }
             override fun onPlay() { if (!Playback.playing.value) Playback.toggle() }
             override fun onPause() { if (Playback.playing.value) Playback.toggle() }
             override fun onStop() { if (Playback.playing.value) Playback.toggle() }
