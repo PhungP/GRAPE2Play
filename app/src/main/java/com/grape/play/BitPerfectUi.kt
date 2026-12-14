@@ -230,6 +230,7 @@ fun BitPerfectDialog() {
             Focusable({ BitPerfectUi.open.value = false; DeviceCatalogStore.open.value = true }) { T(s("Bit-perfect Verified Devices (danh mục thiết bị)", "Bit-perfect Verified Devices (catalog)"), 15, C.Text, Modifier.padding(24.dp, 8.dp)) }
             Focusable({ BitPerfectUi.open.value = false; DeviceCatalogStore.mine.value = true }) { T(s("Thiết bị âm thanh của tôi", "My Audio Devices"), 15, C.Text, Modifier.padding(24.dp, 8.dp)) }
             Focusable({ BitPerfectUi.open.value = false; DeviceProfiles.manage.value = true }) { T(s("Quản lý thiết bị Bit-perfect", "Manage Bit-perfect devices"), 15, C.Text, Modifier.padding(24.dp, 8.dp)) }
+            Focusable({ android.widget.Toast.makeText(lctx, HiResProbe.share(lctx), android.widget.Toast.LENGTH_SHORT).show() }) { T("Hi-Res (S4): xuất chẩn đoán (đang phát nhạc rồi bấm)", 14, C.Text, Modifier.padding(24.dp, 8.dp), lines = 2) }
             Focusable({ BitPerfectUi.open.value = false }) { T(s("Đóng", "Close"), 16, C.Gold, Modifier.padding(24.dp, 8.dp), bold = true) }
     }
     if (verifying) prof?.let { VerifyPlaybackDialog(it, inp) { verifying = false } }
