@@ -30,7 +30,7 @@ object UsbDescriptorDump {
                 }
                 val c = um.openDevice(dev)
                 if (c == null) { sb.append("openDevice thất bại.\n"); continue }
-                try { sb.append("\n").append(UsbDescParser.summarize(c.rawDescriptors)) } finally { c.close() }
+                try { val raw = c.rawDescriptors; sb.append("\n").append(UsbDescParser.summarize(raw)); sb.append(clockProbe(c, raw, dev.deviceName)) } finally { c.close() }
             }
             if (asked && sb.length < 60) "Hãy cấp quyền USB trong hộp thoại, rồi bấm lại."
             else {
@@ -44,4 +44,46 @@ object UsbDescriptorDump {
             }
         }
     } catch (e: Exception) { "Không đọc được descriptor: ${e.message}" }
+
+    /** S0.5: CHỈ ĐỌC. Không claimInterface. Có thể bị từ chối (EBUSY) khi driver hệ thống đang giữ interface: đó cũng là kết quả cần ghi. */
+    private fun clockProbe(c: android.hardware.usb.UsbDeviceConnection, raw: ByteArray, devName: String): String {
+        val sb = StringBuilder("\nS0.5 (chỉ đọc, không claim)\n")
+        sb.append("Tốc độ bus (sysfs): ").append(busSpeed(devName)).append("\n")
+        val ids = UsbClockProbe.findClocks(raw)
+        if (ids.isEmpty()) return sb.append("Không có clock UAC2 để đọc.\n").toString()
+        val ac = ids[0]
+        for (i in 1 until ids.size) {
+            val id = ids[i]
+            val idx = UsbClockProbe.wIndex(id, ac)
+            val head = ByteArray(2)
+            val r0 = c.controlTransfer(UsbClockProbe.REQ_TYPE_IN, UsbClockProbe.REQ_RANGE, UsbClockProbe.wValue(), idx, head, 2, 1000)
+            sb.append("Clock ").append(id).append(": GET_RANGE(2 byte) kết quả=").append(r0)
+            if (r0 == 2) {
+                val n = UsbClockProbe.rangeCount(head)
+                if (n in 1..64) {
+                    val full = ByteArray(2 + 12 * n)
+                    val r1 = c.controlTransfer(UsbClockProbe.REQ_TYPE_IN, UsbClockProbe.REQ_RANGE, UsbClockProbe.wValue(), idx, full, full.size, 1000)
+                    sb.append(", GET_RANGE(đủ)=").append(r1).append(" -> ").append(if (r1 == full.size) UsbClockProbe.summarizeRange(full) else "không đọc đủ")
+                } else sb.append(" -> số subrange bất thường: ").append(n)
+            } else sb.append(" (âm = bị từ chối/lỗi, thường do interface đang bị driver hệ thống giữ)")
+            sb.append("\n")
+            val cur = ByteArray(4)
+            val r2 = c.controlTransfer(UsbClockProbe.REQ_TYPE_IN, UsbClockProbe.REQ_CUR, UsbClockProbe.wValue(), idx, cur, 4, 1000)
+            sb.append("Clock ").append(id).append(": GET_CUR kết quả=").append(r2).append(if (r2 == 4) " -> " + UsbClockProbe.summarizeCur(cur) else "").append("\n")
+        }
+        return sb.toString()
+    }
+
+    private fun busSpeed(devName: String): String = try {
+        val m = Regex("/dev/bus/usb/(\\d+)/(\\d+)").find(devName) 
+        if (m == null) "không rõ tên thiết bị" else {
+        val bus = m.groupValues[1].toInt(); val dev = m.groupValues[2].toInt()
+        val root = File("/sys/bus/usb/devices")
+        val hit = root.listFiles()?.firstOrNull { d -> File(d, "busnum").readTextOrNull()?.trim()?.toIntOrNull() == bus && File(d, "devnum").readTextOrNull()?.trim()?.toIntOrNull() == dev }
+        val sp = hit?.let { File(it, "speed").readTextOrNull()?.trim() }
+        if (sp != null) "$sp Mbit/s" else "không đọc được (sysfs không cho phép hoặc không khớp)"
+        }
+    } catch (e: Exception) { "không đọc được (${e.javaClass.simpleName})" }
+
+    private fun File.readTextOrNull(): String? = try { readText() } catch (e: Exception) { null }
 }
