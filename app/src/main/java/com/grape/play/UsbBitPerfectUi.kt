@@ -65,6 +65,7 @@ fun UsbDiagnosticSection() {
         Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
             GhostButton("TXT") { msg = UsbDiagnosticCollect.share(ctx, false).orEmpty() }
             GhostButton("JSON") { msg = UsbDiagnosticCollect.share(ctx, true).orEmpty() }
+            GhostButton("DESC (S0)") { msg = UsbDescriptorDump.run(ctx) }
         }
         if (msg.isNotEmpty()) T(msg, 14, C.Gold, lines = 2)
     }
