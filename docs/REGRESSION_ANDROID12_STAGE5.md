@@ -1,12 +1,12 @@
 # Giai đoạn 5 – Checklist hồi quy USB DAC trên Android 12
 
-Bản kiểm: `v3.8.2-s4` (APK `GRAPE2Play-3.8.2-s4.apk`, commit `d0ea952`). Gồm bộ lọc phím HID của USB DAC, sửa khôi phục đầu ra (Giai đoạn 3) và nút chẩn đoán S4.
+Bản kiểm: `v3.8.2-s5` (APK `GRAPE2Play-3.8.2-s5.apk`; commit ghi ở trang release). Gồm bộ lọc phím HID của USB DAC, sửa khôi phục đầu ra (Giai đoạn 3), bộ lọc phím media tự lặp (`MediaKeyPolicy`) và nút chẩn đoán S4. Tác dụng phụ đã biết: giữ phím Next/Previous không còn tự lặp (chỉ nhận lần nhấn đầu).
 Mọi kết quả dưới đây chỉ có giá trị khi ghi rõ: APK/commit, thiết bị, phiên bản Android, DAC, hành động, kết quả. Bản này KHÔNG có nút nhật ký phím (S0d): kết quả là quan sát của người test.
 
 ## Thông tin người test điền một lần
 | Mục | Giá trị |
 |---|---|
-| APK / commit | v3.8.2-s4 / d0ea952 |
+| APK / commit | v3.8.2-s5 / (xem trang release) |
 | Thiết bị | |
 | Android | |
 | DAC | |
@@ -28,7 +28,7 @@ Ký hiệu kết quả: ĐẠT / KHÔNG ĐẠT / KHÔNG THỬ. Ghi chú ngắn g
 | 8 | Cắm/rút liên tục ~10 lần (cách nhau vài giây) | Không tự phát; không sập; điều khiển còn hoạt động; không báo lỗi lặp | | |
 | 9 | Sau hotplug: Phát / Tạm dừng / Dừng | Cả ba lệnh hoạt động đúng | | |
 | 10 | Next / Previous | Chuyển bài đúng | | |
-| 11 | Nhấn giữ phím media (nút tai nghe/Bluetooth/bàn phím) | Không đảo Phát/Dừng liên tục. LƯU Ý: bộ lọc nhấn giữ cũ (`8e7cc20`) KHÔNG có trong dòng 3.8.x; chỉ phím từ HID của USB DAC được lọc. Ghi rõ nguồn phím. | | |
+| 11 | Nhấn giữ phím media (nút tai nghe/Bluetooth/bàn phím) | Không đảo Phát/Dừng liên tục (chỉ nhận lần nhấn đầu). Ghi rõ nguồn phím (tai nghe/Bluetooth/bàn phím/DAC). | | |
 | 12 | Phát liên tục ≥ 30 phút (ghi giờ bắt đầu/kết thúc) | Không dừng, không lỗi | | |
 | 13 | Nghe kiểm tra ngắt quãng/giật trong lúc 12 | Không ngắt quãng. Nếu có: ghi thời điểm | | |
 | 14 | Sau recovery (kịch bản 7 rồi cắm lại, bấm Phát): vị trí phát | Tiếp tục gần vị trí cũ, không về đầu bài | | |

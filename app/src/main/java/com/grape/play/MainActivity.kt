@@ -253,7 +253,15 @@ class MainActivity : ComponentActivity() {
         return super.onKeyUp(keyCode, event)
     }
 
-    override fun onKeyDown(keyCode: Int, event: KeyEvent): Boolean = if (HidMediaKeys.handle(this, event)) true else when (keyCode) {
+    override fun onKeyDown(keyCode: Int, event: KeyEvent): Boolean {
+        if (HidMediaKeys.handle(this, event)) return true   // HID của USB DAC: chỉ nhận cú bấm ngắn
+        // Phím media tự lặp (giữ phím, phím kẹt): chỉ nhận lần nhấn đầu; nuốt các lần lặp để không đảo Phát/Dừng liên tục.
+        val media = keyCode == KeyEvent.KEYCODE_MEDIA_PLAY_PAUSE || keyCode == KeyEvent.KEYCODE_MEDIA_PLAY || keyCode == KeyEvent.KEYCODE_MEDIA_PAUSE ||
+            keyCode == KeyEvent.KEYCODE_MEDIA_NEXT || keyCode == KeyEvent.KEYCODE_MEDIA_PREVIOUS
+        if (media && !MediaKeyPolicy.accept(event.repeatCount)) return true
+        return handleMediaKey(keyCode, event)
+    }
+    private fun handleMediaKey(keyCode: Int, event: KeyEvent): Boolean = when (keyCode) {
         KeyEvent.KEYCODE_MEDIA_PLAY_PAUSE -> { Playback.userPauseAt = android.os.SystemClock.elapsedRealtime(); Playback.toggle(); true }
         KeyEvent.KEYCODE_MEDIA_PLAY -> { if (!Playback.playing.value) Playback.toggle(); true }
         KeyEvent.KEYCODE_MEDIA_PAUSE -> { Playback.userPauseAt = android.os.SystemClock.elapsedRealtime(); if (Playback.playing.value) Playback.toggle(); true }
