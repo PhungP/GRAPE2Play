@@ -24,6 +24,12 @@ int main() {
       int last = 0; while (!t.done()) last = t.next(); CHECK(std::abs(last) <= 2, "mau cuoi ~ 0"); CHECK(t.next() == 0, "sau khi het = 0"); }
     // 5) NaN và giá trị lạ không làm hỏng giới hạn.
     CHECK(tone::clampAmpDb(NAN) <= -20.0, "NaN bi kep"); CHECK(tone::clampAmpDb(10.0) == -20.0, "+10 dB bi kep"); CHECK(tone::clampAmpDb(-500.0) == -90.0, "-500 dB bi kep");
+    // 6) Pulse: chu kỳ/bíp đúng, im lặng ngoài bíp, kẹp -20 dBFS, biên bíp bằng 0.
+    { tone::Pulse p(48000, 440.0, 0.0, 10.0, 3000, 300, 0.05); int mx = 0; long nz = 0; long n = 48000L * 10; bool silentOk = true; bool edgeOk = true;
+      for (long i = 0; i < n; i++) { int v = p.next(); long ph = i % 144000; if (ph >= 14400 && v != 0) silentOk = false; if ((ph == 0 || ph == 14399) && std::abs(v) > 2) edgeOk = false; if (v) nz++; if (std::abs(v) > mx) mx = std::abs(v); }
+      double lim = 32767.0 * std::pow(10.0, -20.0 / 20.0);
+      CHECK(silentOk, "pulse im lang ngoai bip"); CHECK(edgeOk, "pulse bien bip ~0"); CHECK(mx <= (int)lim + 1 && mx > (int)(lim * 0.95), "pulse bi kep -20 dBFS");
+      CHECK(nz > 3 * 14400 * 0.9 && nz < 4 * 14400, "pulse so mau ~ 3 bip (10 s = 4 chu ky, bip cuoi cat o 10 s)"); CHECK(p.next() == 0, "pulse sau het = 0"); }
     printf(fails ? "CO LOI: %d\n" : "TAT CA DAT\n", fails);
     return fails ? 1 : 0;
 }

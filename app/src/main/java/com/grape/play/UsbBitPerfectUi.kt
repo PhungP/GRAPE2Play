@@ -89,6 +89,18 @@ fun UsbDiagnosticSection() {
                 if (!armed2) { armed2 = true; msg = "" } else { armed2 = false; msg = UsbClaimProbe.start(ctx, true) { msg = it } }
             }
         }
+        // S3: chạy lâu (tối đa 5 phút), chuỗi bíp ngắn. Dùng để thử rút/cắm khi đang phát và kill app.
+        var armed3 by remember { mutableStateOf(false) }
+        T(s("S3 (thử nghiệm): chuỗi bíp 440 Hz (0,3 giây mỗi 3 giây, -20 dBFS) trong tối đa 5 phút, thẳng tới DAC. BỎ TAI NGHE RA KHỎI TAI. Âm lượng hệ thống KHÔNG có tác dụng. Giữ màn hình sáng. Có thể rút/cắm DAC hoặc kill app khi đang chạy để thử độ bền. Dừng nhạc trước.", "S3 (experimental): 440 Hz beep train (0.3 s every 3 s, -20 dBFS) for up to 5 min straight to the DAC. KEEP headphones OFF your ears. System volume has NO effect. Keep the screen on. You may unplug the DAC or kill the app while running to test resilience. Stop playback first."), 14, C.Gold, lines = 7)
+        Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+            GhostButton(if (armed3) "XÁC NHẬN S3 (bấm lần nữa)" else "CHẠY LÂU (S3)") {
+                if (!armed3) { armed3 = true; msg = "" } else { armed3 = false; msg = UsbClaimProbe.start(ctx, true, true) { msg = it } }
+            }
+            GhostButton("DỪNG S3") { UsbClaimProbe.stop(); msg = "Đã xin dừng (dừng sau bíp hiện tại)." }
+        }
+        Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+            GhostButton("GỬI LOG S3") { msg = UsbClaimProbe.shareLastS3(ctx) }
+        }
         if (msg.isNotEmpty()) T(msg, 14, C.Gold, lines = 2)
     }
 }

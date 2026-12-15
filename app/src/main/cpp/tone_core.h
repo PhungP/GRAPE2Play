@@ -50,4 +50,28 @@ struct Tone {
     }
 };
 
+// S3: chuỗi tiếng bíp ngắn lặp theo chu kỳ (để chạy lâu mà tai không phải chịu âm liên tục).
+// Trong mỗi chu kỳ, bíp chiếm beep khung đầu (có fade ở hai đầu), phần còn lại im lặng.
+struct Pulse {
+    double phase = 0.0, inc, amp;
+    uint64_t pos = 0, total, period, beep, fade;
+    Pulse(uint32_t rate, double hz, double ampDb, double seconds, uint32_t periodMs, uint32_t beepMs, double fadeSeconds)
+        : inc(2.0 * M_PI * hz / rate), amp(32767.0 * std::pow(10.0, clampAmpDb(ampDb) / 20.0)),
+          total((uint64_t)(seconds * rate)), period((uint64_t)periodMs * rate / 1000), beep((uint64_t)beepMs * rate / 1000),
+          fade((uint64_t)(fadeSeconds * rate)) {
+        if (period == 0) period = 1;
+        if (beep > period) beep = period;
+        if (fade * 2 > beep) fade = beep / 2;
+    }
+    int16_t next() {
+        uint64_t p = pos % period; bool on = pos < total && p < beep; pos++;
+        if (!on) return 0;
+        double g = 1.0;
+        if (fade > 0) { if (p < fade) g = (double)p / fade; else if (p + fade > beep) g = (double)(beep - p) / fade; }
+        double s = std::sin(phase) * amp * g;
+        phase += inc; if (phase > 2.0 * M_PI) phase -= 2.0 * M_PI;
+        return (int16_t)std::lrint(s);
+    }
+};
+
 }  // namespace tone
