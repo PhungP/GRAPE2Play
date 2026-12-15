@@ -5,8 +5,8 @@
 
 namespace tone {
 
-// Giới hạn an toàn cứng: không bao giờ vượt -30 dBFS, bất kể tham số truyền vào.
-constexpr double kMaxAmpDb = -30.0;
+// Giới hạn an toàn cứng: không bao giờ vượt -20 dBFS, bất kể tham số truyền vào.
+constexpr double kMaxAmpDb = -20.0;
 
 inline double clampAmpDb(double db) {
     if (!(db == db)) return -60.0;          // NaN
