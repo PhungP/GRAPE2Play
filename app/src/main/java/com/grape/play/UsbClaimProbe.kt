@@ -28,7 +28,7 @@ object UsbClaimProbe {
     @Volatile private var running = false
 
     /** Trả về thông báo ngay; phần còn lại chạy nền, xong thì mở chia sẻ file. */
-    fun start(ctx: Context, onMsg: (String) -> Unit): String {
+    fun start(ctx: Context, tone: Boolean = false, onMsg: (String) -> Unit): String {
         if (running) return "S1 đang chạy, chờ xong."
         val um = ctx.getSystemService(Context.USB_SERVICE) as UsbManager
         val am = ctx.getSystemService(Context.AUDIO_SERVICE) as AudioManager
@@ -43,7 +43,7 @@ object UsbClaimProbe {
         running = true
         val app = ctx.applicationContext
         Thread({
-            val result = try { execute(app, um, am, dev) } catch (e: Throwable) { "S1 lỗi ngoài dự kiến: ${e.javaClass.simpleName}: ${e.message}" }
+            val result = try { execute(app, um, am, dev, tone) } catch (e: Throwable) { "S1 lỗi ngoài dự kiến: ${e.javaClass.simpleName}: ${e.message}" }
             running = false
             Handler(Looper.getMainLooper()).post { onMsg(result) }
         }, "usb-s1").start()
@@ -65,10 +65,10 @@ object UsbClaimProbe {
             .filter { it.type == AudioDeviceInfo.TYPE_USB_DEVICE || it.type == AudioDeviceInfo.TYPE_USB_HEADSET || it.type == AudioDeviceInfo.TYPE_USB_ACCESSORY }
             .joinToString { "loại ${it.type} id ${it.id}" }.ifEmpty { "(không có đầu ra USB)" }
 
-    private fun execute(ctx: Context, um: UsbManager, am: AudioManager, dev: UsbDevice): String {
-        val file = File(File(ctx.cacheDir, "logs").apply { mkdirs() }, "GRAPE2Play-usb-s1.txt")
+    private fun execute(ctx: Context, um: UsbManager, am: AudioManager, dev: UsbDevice, tone: Boolean): String {
+        val file = File(File(ctx.cacheDir, "logs").apply { mkdirs() }, if (tone) "GRAPE2Play-usb-s2.txt" else "GRAPE2Play-usb-s1.txt")
         val log = Log(file)
-        log.add("GRAPE2Play – S1 claim/nhả (không gửi âm thanh)")
+        log.add(if (tone) "GRAPE2Play – S2 âm thử 440 Hz qua isochronous (16-bit/44,1 kHz, -40 dBFS, 3 s)" else "GRAPE2Play – S1 claim/nhả (không gửi âm thanh)")
         log.add("Trước khi bắt đầu: đầu ra USB = ${usbOut(am)}; isMusicActive=${am.isMusicActive}")
         val cb = object : AudioDeviceCallback() {
             override fun onAudioDevicesAdded(d: Array<out AudioDeviceInfo>) { log.add("AudioDeviceCallback THÊM: " + d.joinToString { "loại ${it.type} id ${it.id} out=${it.isSink}" }) }
@@ -105,7 +105,7 @@ object UsbClaimProbe {
             if (!claimed.contains(st1)) log.add("claimInterface(1, force=true) = ${conn.claimInterface(st1, true).also { if (it) claimed.add(st1) }}")
             if (claimed.contains(st1)) {
                 log.add("setInterface(1, alt 1 = 16-bit) = ${conn.setInterface(st1alt1)}")
-                SystemClock.sleep(500)
+                if (tone) toneStep(conn, raw, ac, st1alt1, claimed.contains(ac), log) else SystemClock.sleep(500)
                 log.add("setInterface(1, alt 0) = ${conn.setInterface(st1)}")
             } else log.add("Không claim được interface 1 → bỏ chọn alt.")
             log.add("Đầu ra USB sau claim interface 1: ${usbOut(am)}")
@@ -132,6 +132,37 @@ object UsbClaimProbe {
         log.add("UsbManager còn thấy thiết bị: $still")
         val verdict = if (restoredAt >= 0) "Đầu ra USB còn/được khôi phục (sau ${restoredAt} ms từ lúc nhả)." else "Đầu ra USB KHÔNG trở lại sau ${WATCH_MS / 1000}s: cần rút/cắm DAC."
         return finish(ctx, file, log, verdict)
+    }
+
+    /** S2: đặt clock 44100 Hz, gửi âm thử bằng native, rồi trả clock về giá trị cũ. Luôn trả lại clock dù lỗi. */
+    private fun toneStep(conn: UsbDeviceConnection, raw: ByteArray, ac: UsbInterface, alt1: UsbInterface, acClaimed: Boolean, log: Log) {
+        log.add("Lưu ý: âm lượng hệ thống KHÔNG ảnh hưởng đường này (đi thẳng tới DAC); mức do biên độ -40 dBFS quyết định.")
+        if (!UsbIsoNative.available) { log.add("Không nạp được thư viện native (libgrapeusb) → bỏ S2."); return }
+        val ids = UsbClockProbe.findClocks(raw)
+        if (!acClaimed || ids.size < 2) { log.add("Không claim được interface 0 hoặc không có clock → bỏ S2."); return }
+        val acNum = ids[0]; val clk = ids[1]   // giả định: clock đầu tiên là clock phát (clock 9 trên CX31993; S1 cho thấy dải tới 384 kHz)
+        val idx = UsbClockProbe.wIndex(clk, acNum)
+        val ep = (0 until alt1.endpointCount).map { alt1.getEndpoint(it) }.firstOrNull { it.type == UsbConstants.USB_ENDPOINT_XFER_ISOC && it.direction == UsbConstants.USB_DIR_OUT }
+        if (ep == null) { log.add("Không thấy endpoint isochronous OUT ở alt 1 → bỏ S2."); return }
+        log.add("Endpoint 0x%02x maxPacket=%d interval=%d".format(ep.address, ep.maxPacketSize, ep.interval))
+        fun cur(): Int { val b = ByteArray(4); val r = conn.controlTransfer(UsbClockProbe.REQ_TYPE_IN, UsbClockProbe.REQ_CUR, UsbClockProbe.wValue(), idx, b, 4, 1000)
+            return if (r == 4) (b[0].toInt() and 255) or ((b[1].toInt() and 255) shl 8) or ((b[2].toInt() and 255) shl 16) or ((b[3].toInt() and 255) shl 24) else -1 }
+        fun setRate(hz: Int): Int { val b = byteArrayOf(hz.toByte(), (hz shr 8).toByte(), (hz shr 16).toByte(), (hz shr 24).toByte())
+            return conn.controlTransfer(0x21, UsbClockProbe.REQ_CUR, UsbClockProbe.wValue(), idx, b, 4, 1000) }
+        val prev = cur()
+        log.add("Clock $clk trước khi đặt: $prev Hz")
+        if (prev <= 0) { log.add("Không đọc được clock hiện tại → bỏ S2 (không đặt mù)."); return }
+        try {
+            log.add("SET_CUR clock $clk = 44100 → kết quả ${setRate(44100)}")
+            val now = cur()
+            log.add("GET_CUR sau khi đặt: $now Hz")
+            if (now != 44100) { log.add("Clock không về 44100 → KHÔNG gửi âm thử (tránh lệch cao độ/tần số)."); return }
+            val fd = conn.fileDescriptor
+            log.add("Gửi âm thử (fd hợp lệ=${fd >= 0})…")
+            UsbIsoNative.runTone(fd, ep.address, ep.maxPacketSize, 44100, 2, 2, 3.0f, -40.0f).trim().lines().forEach { log.add(it) }
+        } finally {
+            log.add("Trả clock $clk về $prev Hz → kết quả ${setRate(prev)}; GET_CUR=${cur()}")
+        }
     }
 
     private fun finish(ctx: Context, file: File, log: Log, verdict: String): String {
