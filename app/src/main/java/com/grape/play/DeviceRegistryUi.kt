@@ -12,6 +12,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
@@ -100,14 +101,32 @@ internal fun DevField(label: String, value: String, startOpen: Boolean = false, 
  * (3) nút đầu trang là nút nhận tiêu điểm đầu tiên. Cảm ứng vẫn cuộn bằng verticalScroll như cũ.
  */
 @Composable
-internal fun Frame(onDismiss: () -> Unit, armAfterMs: Long = 0L, content: @Composable () -> Unit) {
-    // Menu mở bằng nhấn-giữ chuột: lúc nhả chuột sự kiện UP rơi vào cửa sổ mới (ngoài khung) → Dialog tự đóng. Bỏ qua yêu cầu đóng trong [armAfterMs] đầu.
-    var armed by remember { mutableStateOf(armAfterMs <= 0L) }
-    if (!armed) LaunchedEffect(Unit) { delay(armAfterMs); armed = true }
+internal fun Frame(onDismiss: () -> Unit, swallowStrayUp: Boolean = false, content: @Composable () -> Unit) {
     val compact = LocalCompact.current
     val scroll = rememberScrollState()
     val scope = androidx.compose.runtime.rememberCoroutineScope()
-    Dialog(onDismissRequest = { if (armed) onDismiss() }, properties = DialogProperties(usePlatformDefaultWidth = false)) {
+    Dialog(onDismissRequest = onDismiss, properties = DialogProperties(usePlatformDefaultWidth = false)) {
+        // Menu mở bằng nhấn-giữ CHUỘT: khi nhả, sự kiện UP rơi vào cửa sổ hộp thoại mới, nằm ngoài khung → Android (Window.shouldCloseOnTouch) đóng hộp thoại ngay.
+        // Dù giữ bao lâu cũng vậy, nên không dùng thời gian chờ: cửa sổ này nuốt MỘT sự kiện UP/CANCEL đến TRƯỚC mọi DOWN (nhả của lần nhấn giữ), rồi chạy như thường.
+        // Chạm tay: sự kiện đầu tiên là DOWN → không nuốt gì.
+        if (swallowStrayUp) {
+            val dv = androidx.compose.ui.platform.LocalView.current
+            DisposableEffect(dv) {
+                val win = ((dv.parent as? androidx.compose.ui.window.DialogWindowProvider) ?: (dv as? androidx.compose.ui.window.DialogWindowProvider))?.window
+                val orig = win?.callback
+                var seenDown = false
+                if (win != null && orig != null) win.callback = object : android.view.Window.Callback by orig {
+                    override fun dispatchTouchEvent(e: android.view.MotionEvent): Boolean {
+                        if (!seenDown) {
+                            if (e.actionMasked == android.view.MotionEvent.ACTION_DOWN) seenDown = true
+                            else if (e.actionMasked == android.view.MotionEvent.ACTION_UP || e.actionMasked == android.view.MotionEvent.ACTION_CANCEL) { seenDown = true; return true }
+                        }
+                        return orig.dispatchTouchEvent(e)
+                    }
+                }
+                onDispose { if (win != null && orig != null) win.callback = orig }
+            }
+        }
         // QUAN TRỌNG: LocalFocusManager phải đọc BÊN TRONG nội dung Dialog (cửa sổ riêng). Đọc ở ngoài sẽ là FocusManager của cửa sổ chính,
         // khiến phím ▲/▼ di chuyển tiêu điểm của trang bên dưới ("con trỏ nhảy sang menu khác của app").
         val fm = androidx.compose.ui.platform.LocalFocusManager.current
