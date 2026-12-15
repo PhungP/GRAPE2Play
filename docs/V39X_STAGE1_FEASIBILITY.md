@@ -115,6 +115,13 @@ Mỗi bước: build bản thử nghiệm trên nhánh spike, đăng pre-release
 - Nhả sạch: `setInterface` alt 0, `releaseInterface` 1 và 0, close đều thành công; đầu ra USB trong danh sách Android không đổi id (dòng "khôi phục sau 1 ms" trong nhật ký vẫn chịu lỗi vòng quan sát của S1, không dùng làm bằng chứng).
 - **Chưa có:** (a) lời người test có nghe tiếng 440 Hz hay không, sạch hay rè (chờ báo); (b) 24-bit và tần số cao; (c) chạy lâu, rút/cắm khi đang phát, kill app (S3); (d) hành vi khi máy bận (underrun); (e) bit-perfect đo được (không đo được bằng app).
 
+### 8.5 Kết quả S2 về nghe được hay không, và S2b (bản `v3.9.0-s2b`) [ĐO]
+- Người test báo **không có tiếng** ở S2 (-40 dBFS) và ở S2b (-30 dBFS). Sau S2, phát nhạc bình thường qua đường Android vẫn có tiếng, không cần cắm lại DAC.
+- S2b đọc thêm trước khi phát: Feature Unit 2 (nguồn terminal 1, đường phát) **MUTE = 0** (không tắt tiếng); Clock 9 **CLOCK_VALID = 1**, cả trước và sau khi đặt 44100 Hz. Vậy hai giả thuyết "DAC đang mute" và "clock chưa hợp lệ" **bị loại** cho lần chạy này.
+- Tầng USB vẫn sạch: 613 URB, 24520 gói, 0 lỗi, thời gian thực lệch 1 ms.
+- Còn lại (chưa kiểm chứng): mức -30 dBFS quá nhỏ với tai nghe/loa đang dùng; DAC cần thao tác khác ngoài claim + alt 1 + clock (ví dụ mixer/selector, hoặc thứ driver kernel của Android làm khi mở stream); alt 1 không đúng số kênh/định dạng giả định; hoặc không nghe được vì thiết bị nghe. Chưa biết người test nối gì vào DAC.
+- Hệ quả: **chưa chứng minh được đường isochronous trực tiếp cho ra âm thanh**. Không chuyển sang S3 hay 24-bit khi chưa có tiếng.
+
 ## 9. Điều cần bạn quyết định
 1. Duyệt báo cáo này (đóng Giai đoạn 1 về mặt tài liệu)?
 2. S0.5 đã chạy xong: kết quả -1 (8.1). Có duyệt chuyển sang S1 không?
