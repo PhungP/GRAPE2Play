@@ -83,7 +83,7 @@ fun UsbDiagnosticSection() {
         }
         // S2: có phát ra âm thanh thật. Bấm 2 lần.
         var armed2 by remember { mutableStateOf(false) }
-        T(s("S2 (thử nghiệm): phát âm 440 Hz trong 3 giây thẳng tới DAC (mức rất thấp, -40 dBFS). TUYỆT ĐỐI bỏ tai nghe ra khỏi tai, dùng loa/ampli nhỏ hoặc để tai nghe cách xa. Âm lượng hệ thống KHÔNG có tác dụng ở bước này. Dừng nhạc trước.", "S2 (experimental): plays a 440 Hz tone for 3 s straight to the DAC (very low level, -40 dBFS). KEEP headphones OFF your ears; use a small speaker/amp or hold them away. System volume has NO effect here. Stop playback first."), 14, C.Gold, lines = 6)
+        T(s("S2 (thử nghiệm): phát âm 440 Hz trong 3 giây thẳng tới DAC (mức thấp, -30 dBFS). TUYỆT ĐỐI bỏ tai nghe ra khỏi tai, dùng loa/ampli nhỏ hoặc để tai nghe cách xa. Âm lượng hệ thống KHÔNG có tác dụng ở bước này. Dừng nhạc trước.", "S2 (experimental): plays a 440 Hz tone for 3 s straight to the DAC (low level, -30 dBFS). KEEP headphones OFF your ears; use a small speaker/amp or hold them away. System volume has NO effect here. Stop playback first."), 14, C.Gold, lines = 6)
         Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
             GhostButton(if (armed2) "XÁC NHẬN S2 (bấm lần nữa)" else "ÂM THỬ (S2)") {
                 if (!armed2) { armed2 = true; msg = "" } else { armed2 = false; msg = UsbClaimProbe.start(ctx, true) { msg = it } }

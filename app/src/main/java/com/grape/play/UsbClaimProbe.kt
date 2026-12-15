@@ -68,7 +68,7 @@ object UsbClaimProbe {
     private fun execute(ctx: Context, um: UsbManager, am: AudioManager, dev: UsbDevice, tone: Boolean): String {
         val file = File(File(ctx.cacheDir, "logs").apply { mkdirs() }, if (tone) "GRAPE2Play-usb-s2.txt" else "GRAPE2Play-usb-s1.txt")
         val log = Log(file)
-        log.add(if (tone) "GRAPE2Play – S2 âm thử 440 Hz qua isochronous (16-bit/44,1 kHz, -40 dBFS, 3 s)" else "GRAPE2Play – S1 claim/nhả (không gửi âm thanh)")
+        log.add(if (tone) "GRAPE2Play – S2b âm thử 440 Hz qua isochronous (16-bit/44,1 kHz, -30 dBFS, 3 s; đọc mute + clock hợp lệ)" else "GRAPE2Play – S1 claim/nhả (không gửi âm thanh)")
         log.add("Trước khi bắt đầu: đầu ra USB = ${usbOut(am)}; isMusicActive=${am.isMusicActive}")
         val cb = object : AudioDeviceCallback() {
             override fun onAudioDevicesAdded(d: Array<out AudioDeviceInfo>) { log.add("AudioDeviceCallback THÊM: " + d.joinToString { "loại ${it.type} id ${it.id} out=${it.isSink}" }) }
@@ -136,7 +136,7 @@ object UsbClaimProbe {
 
     /** S2: đặt clock 44100 Hz, gửi âm thử bằng native, rồi trả clock về giá trị cũ. Luôn trả lại clock dù lỗi. */
     private fun toneStep(conn: UsbDeviceConnection, raw: ByteArray, ac: UsbInterface, alt1: UsbInterface, acClaimed: Boolean, log: Log) {
-        log.add("Lưu ý: âm lượng hệ thống KHÔNG ảnh hưởng đường này (đi thẳng tới DAC); mức do biên độ -40 dBFS quyết định.")
+        log.add("Lưu ý: âm lượng hệ thống KHÔNG ảnh hưởng đường này (đi thẳng tới DAC); mức do biên độ -30 dBFS (mức kẹp cứng) quyết định.")
         if (!UsbIsoNative.available) { log.add("Không nạp được thư viện native (libgrapeusb) → bỏ S2."); return }
         val ids = UsbClockProbe.findClocks(raw)
         if (!acClaimed || ids.size < 2) { log.add("Không claim được interface 0 hoặc không có clock → bỏ S2."); return }
@@ -149,6 +149,19 @@ object UsbClaimProbe {
             return if (r == 4) (b[0].toInt() and 255) or ((b[1].toInt() and 255) shl 8) or ((b[2].toInt() and 255) shl 16) or ((b[3].toInt() and 255) shl 24) else -1 }
         fun setRate(hz: Int): Int { val b = byteArrayOf(hz.toByte(), (hz shr 8).toByte(), (hz shr 16).toByte(), (hz shr 24).toByte())
             return conn.controlTransfer(0x21, UsbClockProbe.REQ_CUR, UsbClockProbe.wValue(), idx, b, 4, 1000) }
+        // S2b: chẩn đoán "không có tiếng". Đọc mute của Feature Unit nhánh phát và độ hợp lệ của clock; nếu đang tắt tiếng thì bỏ tắt tiếng và TRẢ LẠI sau.
+        fun getByte(wValue: Int, wIndex: Int): Int { val b = ByteArray(1); val r = conn.controlTransfer(UsbClockProbe.REQ_TYPE_IN, UsbClockProbe.REQ_CUR, wValue, wIndex, b, 1, 1000); return if (r == 1) b[0].toInt() and 255 else -1 }
+        fun setByte(wValue: Int, wIndex: Int, v: Int): Int = conn.controlTransfer(0x21, UsbClockProbe.REQ_CUR, wValue, wIndex, byteArrayOf(v.toByte()), 1, 1000)
+        val fus = UsbClockProbe.featureUnits(raw)
+        log.add("Feature unit (id,nguồn): " + fus.joinToString { "(${it[0]},${it[1]})" })
+        val fuPlay = fus.firstOrNull { it[1] == 1 } ?: fus.firstOrNull()   // giả định: nhánh phát lấy nguồn từ terminal 1 (USB streaming)
+        var muteIdx = -1; var prevMute = -1
+        if (fuPlay != null) {
+            muteIdx = (fuPlay[0] shl 8) or acNum
+            prevMute = getByte(UsbClockProbe.wValueMute(), muteIdx)
+            log.add("Feature unit ${fuPlay[0]} MUTE hiện tại = $prevMute (1 = đang tắt tiếng, -1 = không đọc được)")
+        }
+        log.add("Clock $clk CLOCK_VALID = ${getByte(UsbClockProbe.wValueClockValid(), idx)} (1 = hợp lệ, -1 = không đọc được)")
         val prev = cur()
         log.add("Clock $clk trước khi đặt: $prev Hz")
         if (prev <= 0) { log.add("Không đọc được clock hiện tại → bỏ S2 (không đặt mù)."); return }
@@ -157,10 +170,13 @@ object UsbClaimProbe {
             val now = cur()
             log.add("GET_CUR sau khi đặt: $now Hz")
             if (now != 44100) { log.add("Clock không về 44100 → KHÔNG gửi âm thử (tránh lệch cao độ/tần số)."); return }
+            log.add("Clock $clk CLOCK_VALID sau khi đặt 44100 = ${getByte(UsbClockProbe.wValueClockValid(), idx)}")
+            if (prevMute == 1) log.add("Đang tắt tiếng → bỏ tắt tiếng tạm thời (SET_CUR mute=0 → ${setByte(UsbClockProbe.wValueMute(), muteIdx, 0)}; đọc lại=${getByte(UsbClockProbe.wValueMute(), muteIdx)})")
             val fd = conn.fileDescriptor
             log.add("Gửi âm thử (fd hợp lệ=${fd >= 0})…")
-            UsbIsoNative.runTone(fd, ep.address, ep.maxPacketSize, 44100, 2, 2, 3.0f, -40.0f).trim().lines().forEach { log.add(it) }
+            UsbIsoNative.runTone(fd, ep.address, ep.maxPacketSize, 44100, 2, 2, 3.0f, -30.0f).trim().lines().forEach { log.add(it) }
         } finally {
+            if (prevMute == 1) log.add("Trả mute về 1 → ${setByte(UsbClockProbe.wValueMute(), muteIdx, 1)}; đọc lại=${getByte(UsbClockProbe.wValueMute(), muteIdx)}")
             log.add("Trả clock $clk về $prev Hz → kết quả ${setRate(prev)}; GET_CUR=${cur()}")
         }
     }

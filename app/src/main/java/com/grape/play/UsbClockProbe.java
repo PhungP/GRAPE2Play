@@ -61,4 +61,21 @@ public final class UsbClockProbe {
     }
 
     public static String summarizeCur(byte[] c) { return c == null || c.length < 4 ? "CUR quá ngắn" : u32(c, 0) + " Hz"; }
+
+    /** Feature Unit của UAC2: mỗi phần tử {id, sourceId}. Rỗng nếu không phải UAC2. Dùng để đọc/đặt mute của nhánh phát. */
+    public static int[][] featureUnits(byte[] d) {
+        if (d == null || findClocks(d).length == 0) return new int[0][];
+        java.util.ArrayList<int[]> out = new java.util.ArrayList<>();
+        int i = 0;
+        while (i + 2 < d.length) {
+            int len = u8(d, i);
+            if (len < 2 || i + len > d.length) break;
+            if (len >= 6 && u8(d, i + 1) == 0x24 && u8(d, i + 2) == 0x06) out.add(new int[]{u8(d, i + 3), u8(d, i + 4)});
+            i += len;
+        }
+        return out.toArray(new int[0][]);
+    }
+    /** wValue cho MUTE (CS=1) kênh master (0) và CLOCK_VALID (CS=2). */
+    public static int wValueMute() { return 0x0100; }
+    public static int wValueClockValid() { return 0x0200; }
 }

@@ -34,4 +34,15 @@ public class UsbClockProbeTests {
         assertTrue(UsbClockProbe.summarizeRange(h("02 00 44")).contains("cắt"));
         assertEquals(-1, UsbClockProbe.rangeCount(null));
     }
+
+    @Test public void findsFeatureUnits() {
+        String dev = "12 01 00 02 ef 02 01 40 cb 06 94 15 00 00 00 00 00 01";
+        String ac = "09 04 00 00 00 01 01 00 20" + " 09 24 01 00 02 08 00 00 00"
+                + " 08 24 0a 09 01 07 00 00" + " 0a 24 06 02 01 03 00 00 00 00" + " 0a 24 06 05 04 03 00 00 00 00";
+        int[][] r = UsbClockProbe.featureUnits(h(dev + " " + ac));
+        assertEquals(2, r.length);
+        assertArrayEquals(new int[]{2, 1}, r[0]);
+        assertArrayEquals(new int[]{5, 4}, r[1]);
+        assertEquals(0, UsbClockProbe.featureUnits(null).length);
+    }
 }
