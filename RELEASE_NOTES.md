@@ -1,3 +1,20 @@
+# GRAPE2Play 3.8.3 — Ghi chú phát hành
+
+**Chưa kiểm chứng trên thiết bị thật (chỉ có unit test và build).**
+
+- **Menu nhanh của bài hát (nhấn giữ chuột):** sửa lại để nhả chuột không làm menu tự đóng dù giữ lâu bao nhiêu (3.8.2 chỉ chống được khi nhả trong chưa đầy 1 giây). Cách sửa dựa trên suy luận về sự kiện nhả chuột của Android, chưa thử bằng chuột thật.
+- Không thay đổi phát nhạc, giải mã, DSP, UPnP, Cast, NAS hay quét thư viện.
+
+<!-- EN -->
+# GRAPE2Play 3.8.3 — Release notes
+
+**Not tested on real devices (unit tests and build only).**
+
+- **Track quick menu (mouse long-press):** reworked so releasing the button no longer closes the menu however long it was held (3.8.2 only covered releases within about a second). Based on reasoning about Android's mouse-release handling; not tried with a real mouse.
+- No change to playback, decoding, DSP, UPnP, Cast, NAS or library scanning.
+
+---
+
 # GRAPE2Play 3.8.2 — Ghi chú phát hành
 
 **Chưa kiểm chứng trên thiết bị thật (chỉ có unit test và build).**
