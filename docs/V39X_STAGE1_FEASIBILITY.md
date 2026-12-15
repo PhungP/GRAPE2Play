@@ -100,6 +100,13 @@ Mỗi bước: build bản thử nghiệm trên nhánh spike, đăng pre-release
 - **Khôi phục: CHƯA kết luận.** Android vẫn liệt kê đầu ra USB (id không đổi) và `AudioDeviceCallback` không ghi sự kiện rút/thêm nào. Nhưng bản S1 này thoát vòng quan sát ngay lần đầu thấy đầu ra (0 ms), nên **không quan sát 15 giây** như dự định; và việc liệt kê còn thấy thiết bị **không chứng minh** âm thanh còn ra được. Chưa biết kernel có gắn lại `snd-usb-audio` hay không. Cần: (a) người test phát nhạc ngay sau S1 và báo còn ra tiếng không, (b) sửa vòng quan sát để chạy đủ thời gian.
 - Chưa có: isochronous, thông lượng, độ ổn định, bất kỳ phép đo nào ở tầng dữ liệu. S1 mới chứng minh quyền điều khiển, chưa chứng minh truyền âm thanh.
 
+### 8.3 Bổ sung sau S1: phát nhạc ngay sau claim/nhả [ĐO một phần]
+- Người test báo (lời kể, không đo): **bấm Play thì có tiếng sau khoảng 1,5 giây**, không cần rút/cắm DAC. Đây là hiện tượng người dùng nghe được, không có số đo; **chưa có mốc so sánh** (không biết trước S1 độ trễ là bao nhiêu), nên không quy độ trễ cho S1.
+- Nhật ký phím cùng phiên: id thiết bị âm thanh 3615/3618 giữ nguyên từ lúc cắm tới hết nhật ký (khoảng 455 s), **không có sự kiện rút/thêm** nào quanh S1.
+- Cơ chế gắn lại driver **chưa biết**: `claimInterface(force=true)` chỉ thành công khi driver hệ thống bị gỡ (lần `force=false` bị từ chối), vậy mà Android không báo rút thiết bị. Có thể Android tự gắn lại driver khi `releaseInterface` (nhớ từ mã AOSP, **chưa kiểm lại trong phiên này**). Cần kiểm trên nhiều máy/ROM trước khi coi là bảo đảm.
+- HID: PLAY_PAUSE bị kẹt/lặp hàng trăm lần (rep tới 2170) vẫn bị bộ lọc bỏ; mọi lệnh phát/dừng trong phiên đều là `USER_REQUEST` do chạm màn hình. Hành vi kẹt phím này đã thấy trong log trước S1, nên **không quy cho S1**.
+- Cập nhật kết luận S1: claim, đọc clock, chọn alt, nhả đều chạy; sau đó phát nhạc bình thường (1 máy, 1 DAC, 1 lần). Vẫn chưa có isochronous.
+
 ## 9. Điều cần bạn quyết định
 1. Duyệt báo cáo này (đóng Giai đoạn 1 về mặt tài liệu)?
 2. S0.5 đã chạy xong: kết quả -1 (8.1). Có duyệt chuyển sang S1 không?
