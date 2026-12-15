@@ -122,6 +122,14 @@ Mỗi bước: build bản thử nghiệm trên nhánh spike, đăng pre-release
 - Còn lại (chưa kiểm chứng): mức -30 dBFS quá nhỏ với tai nghe/loa đang dùng; DAC cần thao tác khác ngoài claim + alt 1 + clock (ví dụ mixer/selector, hoặc thứ driver kernel của Android làm khi mở stream); alt 1 không đúng số kênh/định dạng giả định; hoặc không nghe được vì thiết bị nghe. Chưa biết người test nối gì vào DAC.
 - Hệ quả: **chưa chứng minh được đường isochronous trực tiếp cho ra âm thanh**. Không chuyển sang S3 hay 24-bit khi chưa có tiếng.
 
+### 8.6 Kết quả S2c (bản `v3.9.0-s2c`, mức -20 dBFS, hai lần chạy, một máy Android 12 + CX31993) [ĐO + người nghe]
+- **Có tiếng.** Người test báo: đầu tiên có tiếng tách rất nhỏ, sau đó là tiếng 440 Hz kéo dài, **sạch, trong**. Phát nhạc thường ngay sau đó có tiếng **ngay lập tức**, không trễ dù nửa giây (khác nhận xét "1,5 giây" sau S1).
+- Hai lần chạy cho nhật ký giống nhau: MUTE=0, CLOCK_VALID=1, SET_CUR 44100 đọc lại đúng, 613 URB, 24520 gói, 0 lỗi, lệch thời gian 1 ms, trả clock về 48000.
+- Kết luận: các lần S2/S2b im lặng là do **mức quá nhỏ** (-40/-30 dBFS) với thiết bị nghe đang dùng, không phải do mute hay clock. Đường isochronous trực tiếp qua usbfs (claim + alt 1 + đặt clock + gói đúng nhịp) **cho ra âm thanh thật** trên cấu hình này. Đây là bằng chứng đầu tiên cho câu hỏi "mở và truyền tới DAC thật được không".
+- Quan sát nhỏ: Clock 10 (thu) đọc 48000 ở S2c, trước đó 96000; chưa rõ nguyên nhân (có thể do trạng thái DAC khác nhau), không ảnh hưởng đường phát.
+- Tiếng tách đầu: chưa rõ nguồn (có thể do DAC khi đổi alt/clock, dù tín hiệu của app có fade-in 0,2 s). Cần xét trước khi dùng thật.
+- **Vẫn chưa có:** 24-bit và tần số cao (96/192/384 kHz), chạy lâu, rút/cắm khi đang phát, kill app (S3), underrun khi máy bận, bit-perfect đo được, thiết bị/ROM khác. Mỗi bước cần duyệt riêng.
+
 ## 9. Điều cần bạn quyết định
 1. Duyệt báo cáo này (đóng Giai đoạn 1 về mặt tài liệu)?
 2. S0.5 đã chạy xong: kết quả -1 (8.1). Có duyệt chuyển sang S1 không?
