@@ -4,6 +4,7 @@ import android.content.Context
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
 import androidx.compose.foundation.Image
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.OutlinedTextField
@@ -260,6 +261,13 @@ private fun PendingPage(lib: List<Track>, open: (CoverGroup) -> Unit) {
 }
 
 /** Hộp thoại "Ảnh bìa" — không dùng AI. */
+/** Thẻ menu: bấm/chọn ở bất kỳ chỗ nào trên thẻ (không còn nút "Mở" riêng). */
+@Composable
+private fun MenuCard(onOpen: () -> Unit, content: @Composable ColumnScope.() -> Unit) =
+    Focusable(onOpen, Modifier.fillMaxWidth(), RoundedCornerShape(12.dp)) {
+        Column(Modifier.fillMaxWidth().then(Modifier.background(C.Inset)).padding(horizontal = 18.dp, vertical = 14.dp), verticalArrangement = Arrangement.spacedBy(6.dp), content = content)
+    }
+
 @Composable
 fun MediaToolsDialog(onClose: () -> Unit) {
     val rawTracks by Library.tracks.collectAsState()
@@ -288,21 +296,18 @@ fun MediaToolsDialog(onClose: () -> Unit) {
         }
         else -> DialogFrame(s("Ảnh bìa", "Cover art"), null, goMenu, ::close) {
             T(s("Các công cụ này KHÔNG dùng AI và không cần khoá. Mọi thay đổi chỉ lưu trong app, không ghi vào file nhạc, và chỉ xảy ra sau khi bạn xác nhận.", "These tools do NOT use AI and need no key. Changes are stored inside the app only, never in your music files, and only after you confirm."), 13, C.Muted, lines = 4)
-            NoteBox {
+            MenuCard({ page = "now" }) {
                 T(s("🖼 Ảnh bìa bài đang phát", "🖼 Cover of the current track"), 16, C.Text, bold = true, lines = 2)
                 T(s("Tìm ảnh ở Deezer, iTunes, MusicBrainz — hiện nguồn và kích cỡ để bạn chọn.", "Searches Deezer, iTunes, MusicBrainz — shows source and size so you can choose."), 13, lines = 3)
-                Btn(s("Mở", "Open")) { page = "now" }
             }
-            NoteBox {
+            MenuCard({ page = "missing" }) {
                 T(s("🔎 Album/thư mục chưa có ảnh bìa", "🔎 Albums/folders without a cover"), 16, C.Text, bold = true, lines = 2)
                 T(s("Tự lọc những album chưa có ảnh rồi đề xuất ảnh theo tên bài, nghệ sĩ, album, tên file (có dấu và không dấu).", "Finds albums without a cover and suggests images from title, artist, album and file name (with and without diacritics)."), 13, lines = 4)
-                Btn(s("Mở", "Open")) { page = "missing" }
             }
-            NoteBox {
+            MenuCard({ page = "pending" }) {
                 val pn = CoverCache.pendingCount()
                 T(s("💾 Đã tìm, chưa cập nhật ảnh bìa ($pn)", "💾 Searched, cover not applied ($pn)"), 16, C.Text, bold = true, lines = 2)
                 T(s("Xem lại kết quả các lần tìm trước và chọn ảnh bổ sung về sau, không cần tìm lại.", "Review the results of earlier searches and pick covers later, without searching again."), 13, lines = 3)
-                Btn(s("Mở", "Open")) { page = "pending" }
             }
         }
     }

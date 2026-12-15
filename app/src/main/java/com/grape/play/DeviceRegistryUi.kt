@@ -100,11 +100,14 @@ internal fun DevField(label: String, value: String, startOpen: Boolean = false, 
  * (3) nút đầu trang là nút nhận tiêu điểm đầu tiên. Cảm ứng vẫn cuộn bằng verticalScroll như cũ.
  */
 @Composable
-internal fun Frame(onDismiss: () -> Unit, content: @Composable () -> Unit) {
+internal fun Frame(onDismiss: () -> Unit, armAfterMs: Long = 0L, content: @Composable () -> Unit) {
+    // Menu mở bằng nhấn-giữ chuột: lúc nhả chuột sự kiện UP rơi vào cửa sổ mới (ngoài khung) → Dialog tự đóng. Bỏ qua yêu cầu đóng trong [armAfterMs] đầu.
+    var armed by remember { mutableStateOf(armAfterMs <= 0L) }
+    if (!armed) LaunchedEffect(Unit) { delay(armAfterMs); armed = true }
     val compact = LocalCompact.current
     val scroll = rememberScrollState()
     val scope = androidx.compose.runtime.rememberCoroutineScope()
-    Dialog(onDismissRequest = onDismiss, properties = DialogProperties(usePlatformDefaultWidth = false)) {
+    Dialog(onDismissRequest = { if (armed) onDismiss() }, properties = DialogProperties(usePlatformDefaultWidth = false)) {
         // QUAN TRỌNG: LocalFocusManager phải đọc BÊN TRONG nội dung Dialog (cửa sổ riêng). Đọc ở ngoài sẽ là FocusManager của cửa sổ chính,
         // khiến phím ▲/▼ di chuyển tiêu điểm của trang bên dưới ("con trỏ nhảy sang menu khác của app").
         val fm = androidx.compose.ui.platform.LocalFocusManager.current

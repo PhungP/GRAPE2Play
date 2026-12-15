@@ -56,7 +56,7 @@ private fun TrackMenuDialog(tg: TrackMenu.Target) {
     val queue by Playback.queue.collectAsState()
     val cur by Playback.index.collectAsState()
     fun close() { TrackMenu.target.value = null }
-    Frame(onDismiss = ::close) {
+    Frame(onDismiss = ::close, armAfterMs = 900L) {
         T(t.title, 20, serif = true, lines = 2)
         T(t.artist, 14, C.Muted, lines = 1)
         MenuItem(if (fav) "♥  Bỏ yêu thích" else "♡  Yêu thích", first) { Favorites.toggle(t); close() }
