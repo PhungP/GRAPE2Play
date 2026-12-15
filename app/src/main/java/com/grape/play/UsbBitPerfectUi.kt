@@ -73,6 +73,14 @@ fun UsbDiagnosticSection() {
         Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
             GhostButton("PHÍM (S0d)") { msg = KeyLogShare.share(ctx) }
         }
+        // S1: có thể tạm mất tiếng USB. Bấm 2 lần để xác nhận.
+        var armed by remember { mutableStateOf(false) }
+        T(s("S1 (thử nghiệm): claim rồi nhả interface của DAC, KHÔNG phát âm thanh. Có thể tạm mất tiếng USB (rút/cắm lại DAC nếu cần). Hãy dừng nhạc trước.", "S1 (experimental): claims then releases the DAC interface, plays NO audio. May briefly drop USB audio (replug the DAC if needed). Stop playback first."), 14, C.Muted, lines = 4)
+        Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+            GhostButton(if (armed) "XÁC NHẬN S1 (bấm lần nữa)" else "CLAIM (S1)") {
+                if (!armed) { armed = true; msg = "" } else { armed = false; msg = UsbClaimProbe.start(ctx) { msg = it } }
+            }
+        }
         if (msg.isNotEmpty()) T(msg, 14, C.Gold, lines = 2)
     }
 }

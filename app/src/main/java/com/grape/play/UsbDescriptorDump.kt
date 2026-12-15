@@ -46,8 +46,8 @@ object UsbDescriptorDump {
     } catch (e: Exception) { "Không đọc được descriptor: ${e.message}" }
 
     /** S0.5: CHỈ ĐỌC. Không claimInterface. Có thể bị từ chối (EBUSY) khi driver hệ thống đang giữ interface: đó cũng là kết quả cần ghi. */
-    private fun clockProbe(c: android.hardware.usb.UsbDeviceConnection, raw: ByteArray, devName: String): String {
-        val sb = StringBuilder("\nS0.5 (chỉ đọc, không claim)\n")
+    internal fun clockProbe(c: android.hardware.usb.UsbDeviceConnection, raw: ByteArray, devName: String, title: String = "S0.5 (chỉ đọc, không claim)"): String {
+        val sb = StringBuilder("\n").append(title).append("\n")
         sb.append("Tốc độ bus (sysfs): ").append(busSpeed(devName)).append("\n")
         val ids = UsbClockProbe.findClocks(raw)
         if (ids.isEmpty()) return sb.append("Không có clock UAC2 để đọc.\n").toString()

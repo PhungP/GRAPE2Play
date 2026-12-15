@@ -1,0 +1,148 @@
+package com.grape.play
+
+import android.app.PendingIntent
+import android.content.Context
+import android.content.Intent
+import android.hardware.usb.UsbConstants
+import android.hardware.usb.UsbDevice
+import android.hardware.usb.UsbDeviceConnection
+import android.hardware.usb.UsbInterface
+import android.hardware.usb.UsbManager
+import android.media.AudioDeviceCallback
+import android.media.AudioDeviceInfo
+import android.media.AudioManager
+import android.os.Handler
+import android.os.Looper
+import android.os.SystemClock
+import androidx.core.content.FileProvider
+import java.io.File
+
+/**
+ * Spike S1 (nhánh thử nghiệm, KHÔNG vào bản phát hành): claim interface của DAC rồi NHẢ, và quan sát Android có khôi phục đầu ra USB không.
+ * KHÔNG gửi dữ liệu âm thanh (không iso, không SET_CUR). KHÔNG claim interface HID. Có thể làm tạm mất tiếng USB; rút/cắm lại DAC là cách dự phòng.
+ * Ghi nhật ký ra file sau MỖI bước (phòng khi tiến trình bị hệ thống dừng giữa chừng).
+ */
+object UsbClaimProbe {
+    private const val ACTION = "com.grape.play.USB_S1_PERMISSION"
+    private const val WATCH_MS = 15_000L
+    @Volatile private var running = false
+
+    /** Trả về thông báo ngay; phần còn lại chạy nền, xong thì mở chia sẻ file. */
+    fun start(ctx: Context, onMsg: (String) -> Unit): String {
+        if (running) return "S1 đang chạy, chờ xong."
+        val um = ctx.getSystemService(Context.USB_SERVICE) as UsbManager
+        val am = ctx.getSystemService(Context.AUDIO_SERVICE) as AudioManager
+        if (am.isMusicActive) return "Đang có nhạc phát. Hãy dừng nhạc rồi bấm lại."
+        val dev = um.deviceList.values.firstOrNull { d -> (0 until d.interfaceCount).any { d.getInterface(it).interfaceClass == UsbConstants.USB_CLASS_AUDIO } }
+            ?: return "Không thấy thiết bị USB Audio nào đang cắm."
+        if (!um.hasPermission(dev)) {
+            val pi = PendingIntent.getBroadcast(ctx, 0, Intent(ACTION).setPackage(ctx.packageName), PendingIntent.FLAG_MUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
+            um.requestPermission(dev, pi)
+            return "Hãy cấp quyền USB trong hộp thoại, rồi bấm lại."
+        }
+        running = true
+        val app = ctx.applicationContext
+        Thread({
+            val result = try { execute(app, um, am, dev) } catch (e: Throwable) { "S1 lỗi ngoài dự kiến: ${e.javaClass.simpleName}: ${e.message}" }
+            running = false
+            Handler(Looper.getMainLooper()).post { onMsg(result) }
+        }, "usb-s1").start()
+        return "S1 đang chạy (khoảng 20 giây). KHÔNG rút DAC, chờ thông báo xong."
+    }
+
+    private class Log(val file: File) {
+        val t0 = SystemClock.elapsedRealtime()
+        val sb = StringBuilder()
+        @Synchronized fun add(s: String) {
+            val dt = (SystemClock.elapsedRealtime() - t0) / 1000.0
+            sb.append(String.format(java.util.Locale.US, "+%.3fs %s\n", dt, s))
+            try { file.writeText(sb.toString()) } catch (_: Exception) {}
+        }
+    }
+
+    private fun usbOut(am: AudioManager): String =
+        am.getDevices(AudioManager.GET_DEVICES_OUTPUTS)
+            .filter { it.type == AudioDeviceInfo.TYPE_USB_DEVICE || it.type == AudioDeviceInfo.TYPE_USB_HEADSET || it.type == AudioDeviceInfo.TYPE_USB_ACCESSORY }
+            .joinToString { "loại ${it.type} id ${it.id}" }.ifEmpty { "(không có đầu ra USB)" }
+
+    private fun execute(ctx: Context, um: UsbManager, am: AudioManager, dev: UsbDevice): String {
+        val file = File(File(ctx.cacheDir, "logs").apply { mkdirs() }, "GRAPE2Play-usb-s1.txt")
+        val log = Log(file)
+        log.add("GRAPE2Play – S1 claim/nhả (không gửi âm thanh)")
+        log.add("Trước khi bắt đầu: đầu ra USB = ${usbOut(am)}; isMusicActive=${am.isMusicActive}")
+        val cb = object : AudioDeviceCallback() {
+            override fun onAudioDevicesAdded(d: Array<out AudioDeviceInfo>) { log.add("AudioDeviceCallback THÊM: " + d.joinToString { "loại ${it.type} id ${it.id} out=${it.isSink}" }) }
+            override fun onAudioDevicesRemoved(d: Array<out AudioDeviceInfo>) { log.add("AudioDeviceCallback RÚT: " + d.joinToString { "loại ${it.type} id ${it.id} out=${it.isSink}" }) }
+        }
+        am.registerAudioDeviceCallback(cb, Handler(Looper.getMainLooper()))
+        val conn: UsbDeviceConnection? = um.openDevice(dev)
+        val claimed = ArrayList<UsbInterface>()
+        var raw: ByteArray? = null
+        try {
+            if (conn == null) { log.add("openDevice thất bại. Dừng."); am.unregisterAudioDeviceCallback(cb); return finish(ctx, file, log, "openDevice thất bại") }
+            raw = conn.rawDescriptors
+            log.add("openDevice OK, descriptor ${raw.size} byte")
+            val ifs = (0 until dev.interfaceCount).map { dev.getInterface(it) }
+            val ac = ifs.firstOrNull { it.id == 0 && it.interfaceClass == UsbConstants.USB_CLASS_AUDIO }
+            val st1 = ifs.firstOrNull { it.interfaceClass == UsbConstants.USB_CLASS_AUDIO && it.interfaceSubclass == 2 && it.id == 1 && it.alternateSetting == 0 }
+            val st1alt1 = ifs.firstOrNull { it.id == 1 && it.alternateSetting == 1 }
+            if (ac == null || st1 == null || st1alt1 == null) { log.add("Không tìm thấy interface 0/1 như mong đợi (ac=$ac st1=$st1 alt1=$st1alt1). Dừng."); am.unregisterAudioDeviceCallback(cb); return finish(ctx, file, log, "layout interface lạ") }
+            log.add("Không đụng interface HID (3).")
+
+            // A. Audio Control: thử không ép, rồi ép.
+            log.add("claimInterface(0, force=false) = ${conn.claimInterface(ac, false).also { if (it) claimed.add(ac) }}")
+            if (!claimed.contains(ac)) log.add("claimInterface(0, force=true) = ${conn.claimInterface(ac, true).also { if (it) claimed.add(ac) }}")
+            log.add("Đầu ra USB sau claim interface 0: ${usbOut(am)}")
+
+            // B. Đọc clock (chỉ đọc) khi đã claim interface 0 — nội dung S0.5 còn thiếu.
+            if (claimed.contains(ac)) {
+                val r = UsbDescriptorDump.clockProbe(conn, raw, dev.deviceName, "Đọc clock SAU claim interface 0 (chỉ đọc)")
+                r.trim().lines().forEach { log.add(it) }
+            } else log.add("Không claim được interface 0 → bỏ đọc clock.")
+
+            // C. Streaming interface 1, chọn alt 1 (16-bit), rồi về alt 0.
+            log.add("claimInterface(1, force=false) = ${conn.claimInterface(st1, false).also { if (it) claimed.add(st1) }}")
+            if (!claimed.contains(st1)) log.add("claimInterface(1, force=true) = ${conn.claimInterface(st1, true).also { if (it) claimed.add(st1) }}")
+            if (claimed.contains(st1)) {
+                log.add("setInterface(1, alt 1 = 16-bit) = ${conn.setInterface(st1alt1)}")
+                SystemClock.sleep(500)
+                log.add("setInterface(1, alt 0) = ${conn.setInterface(st1)}")
+            } else log.add("Không claim được interface 1 → bỏ chọn alt.")
+            log.add("Đầu ra USB sau claim interface 1: ${usbOut(am)}")
+        } finally {
+            // D. Nhả mọi thứ đã claim, đóng kết nối.
+            if (conn != null) {
+                for (i in claimed.reversed()) log.add("releaseInterface(${i.id}) = ${conn.releaseInterface(i)}")
+                conn.close()
+                log.add("Đã close kết nối. Bắt đầu quan sát khôi phục tối đa ${WATCH_MS / 1000}s…")
+            }
+        }
+        // E. Quan sát: Android có đưa đầu ra USB trở lại không.
+        val start = SystemClock.elapsedRealtime()
+        var restoredAt = -1L
+        var lastSeen = ""
+        while (SystemClock.elapsedRealtime() - start < WATCH_MS) {
+            val now = usbOut(am)
+            if (now != lastSeen) { log.add("Đầu ra USB: $now"); lastSeen = now }
+            if (!now.startsWith("(không") && restoredAt < 0) { restoredAt = SystemClock.elapsedRealtime() - start; break }
+            SystemClock.sleep(250)
+        }
+        am.unregisterAudioDeviceCallback(cb)
+        val still = um.deviceList.values.any { it.vendorId == dev.vendorId && it.productId == dev.productId }
+        log.add("UsbManager còn thấy thiết bị: $still")
+        val verdict = if (restoredAt >= 0) "Đầu ra USB còn/được khôi phục (sau ${restoredAt} ms từ lúc nhả)." else "Đầu ra USB KHÔNG trở lại sau ${WATCH_MS / 1000}s: cần rút/cắm DAC."
+        return finish(ctx, file, log, verdict)
+    }
+
+    private fun finish(ctx: Context, file: File, log: Log, verdict: String): String {
+        log.add("KẾT LUẬN S1: $verdict")
+        Handler(Looper.getMainLooper()).post {
+            try {
+                val uri = FileProvider.getUriForFile(ctx, ctx.packageName + ".fileprovider", file)
+                val send = Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_STREAM, uri).addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+                ctx.startActivity(Intent.createChooser(send, "USB S1").addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+            } catch (_: Exception) {}
+        }
+        return "S1 xong: $verdict"
+    }
+}
