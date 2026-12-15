@@ -19,9 +19,18 @@ fun dopActive(t: Track, i: AudioInfo?, remote: Renderer?): Boolean =
  */
 @Suppress("UNUSED_PARAMETER")
 fun signalGrade(t: Track, i: AudioInfo?, pcmFmt: String, remote: Renderer?): Pair<Grade, String> =
-    BitPerfectProbe.evaluate(t, i, remote).let { r -> when (r.status) {
-        BitPerfect.Status.VERIFIED -> Grade.GREEN to (if (r.level == BitPerfect.VerLevel.END_TO_END) "BIT-PERFECT VERIFIED" else if (r.level == BitPerfect.VerLevel.USER_CONFIGURATION) "VERIFIED – USER" else "VERIFIED – CONFIG")
-        BitPerfect.Status.NOT_VERIFIED -> Grade.YELLOW to "NOT VERIFIED"
-        BitPerfect.Status.NOT_BIT_PERFECT -> Grade.RED to "NOT BIT-PERFECT"
-        BitPerfect.Status.UNKNOWN -> Grade.YELLOW to "UNKNOWN"
-    } }
+    signalOf(BitPerfectProbe.evaluate(t, i, remote))
+
+/** Ánh xạ kết quả đánh giá → (màu, nhãn). Thuần, không đọc thiết bị: dùng chung cho mọi màn và cho test. */
+fun signalOf(r: BitPerfect.Result): Pair<Grade, String> = when (r.status) {
+    BitPerfect.Status.VERIFIED -> Grade.GREEN to (if (r.level == BitPerfect.VerLevel.END_TO_END) "BIT-PERFECT VERIFIED" else if (r.level == BitPerfect.VerLevel.USER_CONFIGURATION) "VERIFIED – USER" else "VERIFIED – CONFIG")
+    BitPerfect.Status.NOT_VERIFIED -> Grade.YELLOW to "NOT VERIFIED"
+    BitPerfect.Status.NOT_BIT_PERFECT -> Grade.RED to "NOT BIT-PERFECT"
+    BitPerfect.Status.UNKNOWN -> Grade.YELLOW to "UNKNOWN"
+}
+
+/**
+ * Quy tắc HIỂN THỊ (chỉ là trình bày, không đổi cách xác minh): trên màn điện thoại chỉ hiện nhãn Bit-perfect khi trạng thái là VERIFIED.
+ * NOT_VERIFIED / UNKNOWN / NOT_BIT_PERFECT (và chưa có dữ liệu) → ẩn hoàn toàn, không để chỗ trống.
+ */
+fun bitPerfectShown(st: BitPerfect.Status): Boolean = st == BitPerfect.Status.VERIFIED

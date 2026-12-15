@@ -100,15 +100,19 @@ private fun GlassControls(t: Track, onOut: () -> Unit, onQueue: () -> Unit) {
     val err by Playback.error.collectAsState()
     val pcm by Playback.level.fmt.collectAsState()
     val fav = t.path in Favorites.paths.value
-    val (grade, gl) = signalGrade(t, info, pcm, remote)
+    @Suppress("UNUSED_VARIABLE") val unusedPcm = pcm   // giữ đăng ký theo dõi định dạng PCM như trước (signalGrade cũ nhận pcm nhưng không dùng)
+    val res = BitPerfectProbe.evaluate(t, info, remote)
+    val (grade, gl) = signalOf(res)
+    val showBp = bitPerfectShown(res.status)
     Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(4.dp)) {
         TM(t.title, 24, C.Text, Modifier.fillMaxWidth(), serif = true, bold = true)
         T(listOf(t.artist, t.album).filter { it.isNotBlank() }.joinToString(" · "), 17, C.Muted, lines = 1)
-        // Thông tin file và trạng thái tín hiệu cùng một dòng (tự xuống dòng nếu màn quá hẹp)
+        // Thông tin file và nhãn Bit-perfect cùng một hàng, căn giữa theo chiều dọc (mặc định các phần tử của FlowRow dính mép TRÊN nên nhãn thấp hơn bị lệch xuống; mỗi phần tử tự align(CenterVertically) vì bản Compose này chưa có itemVerticalAlignment).
+        // Nhãn chỉ có khi VERIFIED; khi ẩn, hàng chỉ còn thông tin file và được căn giữa theo chiều ngang.
         FlowRow(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp, Alignment.CenterHorizontally), verticalArrangement = Arrangement.Center) {
-            T(glassMeta(t, info), 14, C.Gold, lines = 1)
-            Row(Modifier.clip(RoundedCornerShape(10.dp)).clickable { BitPerfectUi.open.value = true }.padding(horizontal = 6.dp, vertical = 2.dp), verticalAlignment = Alignment.CenterVertically) {
-                T((if (grade == Grade.GREEN) "✓ " else "") + gl + "  ⓘ", 12, if (grade == Grade.GREEN) grade.color else C.Muted, lines = 1)
+            T(glassMeta(t, info), 14, C.Gold, Modifier.align(Alignment.CenterVertically), lines = 1)
+            if (showBp) Row(Modifier.align(Alignment.CenterVertically).clip(RoundedCornerShape(10.dp)).clickable { BitPerfectUi.open.value = true }.padding(horizontal = 6.dp, vertical = 2.dp), verticalAlignment = Alignment.CenterVertically) {
+                T("✓ " + gl + "  ⓘ", 12, grade.color, lines = 1)
             }
         }
         if (remote != null) T("Đang phát tới: $outName", 13, C.PlumSoft, lines = 2)

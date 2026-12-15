@@ -1,3 +1,22 @@
+# GRAPE2Play 3.8.4 — Ghi chú phát hành (bản thử nghiệm cho cộng đồng)
+
+**Chưa kiểm chứng trên thiết bị thật (chỉ có unit test và build). Mong bạn thử và báo lỗi.**
+
+- **Điện thoại, màn Đang phát (giao diện Glass và kiểu 1–3):** nhãn Bit-perfect chỉ hiện khi trạng thái là VERIFIED; NOT VERIFIED / UNKNOWN / NOT BIT-PERFECT được ẩn hẳn. Khi hiện, nhãn cùng hàng và căn giữa theo chiều dọc với thông tin file; khi ẩn, thông tin file nằm chính giữa. TV và cách xác minh không đổi.
+- **Menu nhanh của bài hát (nhấn giữ chuột):** làm lại cách đóng menu: nền tảng không còn tự đóng menu theo chạm; chỉ đóng khi chọn mục, nhấn ra ngoài (đủ nhấn và nhả) hoặc Back. Chưa thử trên chuột/TV thật. Nếu vẫn lỗi, gửi Nhật ký (các dòng "TrackMenu") kèm cách bạn nhả chuột.
+- Không thay đổi phát nhạc, giải mã, DSP, UPnP, Cast, NAS hay quét thư viện.
+
+<!-- EN -->
+# GRAPE2Play 3.8.4 — Release notes (community test build)
+
+**Not tested on real devices (unit tests and build only). Please test and report issues.**
+
+- **Phone Now Playing (Glass theme and styles 1–3):** the Bit-perfect label shows only when the status is VERIFIED; NOT VERIFIED / UNKNOWN / NOT BIT-PERFECT are fully hidden. When shown it sits on the same row as the file info, vertically centred; when hidden the file info is centred. TV and the verification logic are unchanged.
+- **Track quick menu (mouse long-press):** reworked dismissal: the platform no longer closes the menu on touch; it closes only on choosing an item, an outside press (full press and release) or Back. Not tested on a real mouse/TV. If it still fails, share the Log (the "TrackMenu" lines) and how you released the button.
+- No change to playback, decoding, DSP, UPnP, Cast, NAS or library scanning.
+
+---
+
 # GRAPE2Play 3.8.3 — Ghi chú phát hành
 
 **Chưa kiểm chứng trên thiết bị thật (chỉ có unit test và build).**

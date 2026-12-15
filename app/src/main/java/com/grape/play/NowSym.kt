@@ -157,8 +157,10 @@ private fun SymBody(style: Int, tv: Boolean, onOut: () -> Unit, onQueue: () -> U
             @Composable
             fun Badges() = Column(Modifier.fillMaxWidth(), horizontalAlignment = if (center) Alignment.CenterHorizontally else Alignment.Start, verticalArrangement = Arrangement.spacedBy(6.dp)) {
                 T(glassMeta(t, info), 14, C.Gold)
-                val (grade, gl) = signalGrade(t, info, pcm, remote)
-                Focusable({ BitPerfectUi.open.value = true }) { T((if (grade == Grade.GREEN) "✓ " else "") + gl + "  ⓘ", 14, grade.color, Modifier.padding(4.dp, 2.dp), bold = true, lines = 2) }
+                val res = BitPerfectProbe.evaluate(t, info, remote)
+                val (grade, gl) = signalOf(res)
+                // Điện thoại: chỉ hiện khi VERIFIED (ẩn hẳn, không chừa chỗ). TV giữ nguyên hiển thị đủ các mức.
+                if (tv || bitPerfectShown(res.status)) Focusable({ BitPerfectUi.open.value = true }) { T((if (grade == Grade.GREEN) "✓ " else "") + gl + "  ⓘ", 14, grade.color, Modifier.padding(4.dp, 2.dp), bold = true, lines = 2) }
                 if (remote != null) T("Đang phát tới: $outName", 14, C.PlumSoft, lines = 2)
             }
 

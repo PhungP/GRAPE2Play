@@ -12,7 +12,6 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
@@ -25,6 +24,11 @@ import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.input.key.onKeyEvent
+import androidx.compose.ui.input.pointer.PointerEventType
+import androidx.compose.ui.input.pointer.changedToDown
+import androidx.compose.ui.input.pointer.changedToUp
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.ui.input.key.key
 import androidx.compose.ui.input.key.type
 import androidx.compose.foundation.gestures.animateScrollBy
@@ -96,55 +100,64 @@ internal fun DevField(label: String, value: String, startOpen: Boolean = false, 
 
 /**
  * Khung hộp thoại cuộn dọc dùng chung (danh mục, chi tiết, thiết bị của tôi, quản lý hồ sơ).
- * Lỗi cũ "không cuộn lên được" trên TV/D-pad: tiêu điểm ban đầu rơi vào nút ở CUỐI nội dung (đẩy trang xuống cuối), mà văn bản phía trên không nhận tiêu điểm nên phím ▲ không có đích để lên.
+ * Lỗi cũ "không cuộn lên được" trên TV/D-pad: tiêu điểm ban đầu rơi vào nút ở CUỐI nội dung (đẩy trang xuống cuối), mà văn bản phía trên không nhận tiêu điểm nên phím ▲ không có đích để lên
  * Sửa tận gốc: (1) phím ▲/▼ chưa có phần tử nhận tiêu điểm tiếp theo thì cuộn nội dung; (2) khung có chiều cao tối đa 92% màn hình (không tràn ra ngoài vùng hiển thị);
  * (3) nút đầu trang là nút nhận tiêu điểm đầu tiên. Cảm ứng vẫn cuộn bằng verticalScroll như cũ.
+ *
+ * [ownOutside] = true (menu bài hát mở bằng nhấn-giữ chuột): TẮT cơ chế đóng-theo-chạm của nền tảng (dismissOnClickOutside = false) và tự xử lý "nhấn ra ngoài" bằng [OutsideTap]
+ * (chỉ đóng khi có đủ DOWN → UP trong cửa sổ menu). Nhờ vậy UP/OUTSIDE lạc của lần nhấn giữ ban đầu không thể đóng menu, mà không cần hẹn giờ hay nuốt sự kiện.
+ * Back vẫn đóng (onDismissRequest); chọn một mục do chính mục đó xử lý.
  */
 @Composable
-internal fun Frame(onDismiss: () -> Unit, swallowStrayUp: Boolean = false, content: @Composable () -> Unit) {
+internal fun Frame(onDismiss: () -> Unit, ownOutside: Boolean = false, onOutside: () -> Unit = onDismiss, content: @Composable () -> Unit) {
     val compact = LocalCompact.current
     val scroll = rememberScrollState()
     val scope = androidx.compose.runtime.rememberCoroutineScope()
-    Dialog(onDismissRequest = onDismiss, properties = DialogProperties(usePlatformDefaultWidth = false)) {
-        // Menu mở bằng nhấn-giữ CHUỘT: khi nhả, sự kiện UP rơi vào cửa sổ hộp thoại mới, nằm ngoài khung → Android (Window.shouldCloseOnTouch) đóng hộp thoại ngay.
-        // Dù giữ bao lâu cũng vậy, nên không dùng thời gian chờ: cửa sổ này nuốt MỘT sự kiện UP/CANCEL đến TRƯỚC mọi DOWN (nhả của lần nhấn giữ), rồi chạy như thường.
-        // Chạm tay: sự kiện đầu tiên là DOWN → không nuốt gì.
-        if (swallowStrayUp) {
-            val dv = androidx.compose.ui.platform.LocalView.current
-            DisposableEffect(dv) {
-                val win = ((dv.parent as? androidx.compose.ui.window.DialogWindowProvider) ?: (dv as? androidx.compose.ui.window.DialogWindowProvider))?.window
-                val orig = win?.callback
-                var seenDown = false
-                if (win != null && orig != null) win.callback = object : android.view.Window.Callback by orig {
-                    override fun dispatchTouchEvent(e: android.view.MotionEvent): Boolean {
-                        if (!seenDown) {
-                            if (e.actionMasked == android.view.MotionEvent.ACTION_DOWN) seenDown = true
-                            else if (e.actionMasked == android.view.MotionEvent.ACTION_UP || e.actionMasked == android.view.MotionEvent.ACTION_CANCEL) { seenDown = true; return true }
-                        }
-                        return orig.dispatchTouchEvent(e)
-                    }
-                }
-                onDispose { if (win != null && orig != null) win.callback = orig }
-            }
-        }
+    Dialog(onDismissRequest = onDismiss, properties = DialogProperties(usePlatformDefaultWidth = false, dismissOnClickOutside = !ownOutside)) {
         // QUAN TRỌNG: LocalFocusManager phải đọc BÊN TRONG nội dung Dialog (cửa sổ riêng). Đọc ở ngoài sẽ là FocusManager của cửa sổ chính,
         // khiến phím ▲/▼ di chuyển tiêu điểm của trang bên dưới ("con trỏ nhảy sang menu khác của app").
         val fm = androidx.compose.ui.platform.LocalFocusManager.current
-        Column(
-            (if (compact) Modifier.dlgW(560) else Modifier.dlgFrac(0.5f)).dlgH(1400).clip(RoundedCornerShape(14.dp)).background(C.Dlg)
-                .border(1.dp, C.Line, RoundedCornerShape(14.dp))
-                .onKeyEvent { ev ->
-                    val up = ev.key == androidx.compose.ui.input.key.Key.DirectionUp
-                    val down = ev.key == androidx.compose.ui.input.key.Key.DirectionDown
-                    if ((up || down) && ev.type == androidx.compose.ui.input.key.KeyEventType.KeyDown) {
-                        val moved = fm.moveFocus(if (up) androidx.compose.ui.focus.FocusDirection.Up else androidx.compose.ui.focus.FocusDirection.Down)
-                        if (!moved) scope.launch { scroll.animateScrollBy(if (up) -420f else 420f) }
-                        true
-                    } else false
+        val card: @Composable () -> Unit = {
+            Column(
+                (if (compact) Modifier.dlgW(560) else Modifier.dlgFrac(0.5f)).dlgH(1400).clip(RoundedCornerShape(14.dp)).background(C.Dlg)
+                    .border(1.dp, C.Line, RoundedCornerShape(14.dp))
+                    .then(if (ownOutside) Modifier.pointerInput(Unit) {
+                        // Chạm vào thân menu (kể cả chỗ không phải nút) không bao giờ là "ra ngoài": đánh dấu đã xử lý để lớp nền phía ngoài bỏ qua.
+                        awaitPointerEventScope { while (true) { val e = awaitPointerEvent(); e.changes.forEach { if (it.changedToDown() || it.changedToUp()) it.consume() } } }
+                    } else Modifier)
+                    .onKeyEvent { ev ->
+                        val up = ev.key == androidx.compose.ui.input.key.Key.DirectionUp
+                        val down = ev.key == androidx.compose.ui.input.key.Key.DirectionDown
+                        if ((up || down) && ev.type == androidx.compose.ui.input.key.KeyEventType.KeyDown) {
+                            val moved = fm.moveFocus(if (up) androidx.compose.ui.focus.FocusDirection.Up else androidx.compose.ui.focus.FocusDirection.Down)
+                            if (!moved) scope.launch { scroll.animateScrollBy(if (up) -420f else 420f) }
+                            true
+                        } else false
+                    }
+                    .verticalScroll(scroll).dlgPad(24, 16),
+                verticalArrangement = Arrangement.spacedBy(6.dp),
+            ) { content() }
+        }
+        if (!ownOutside) card()
+        else {
+            val slop = androidx.compose.ui.platform.LocalViewConfiguration.current.touchSlop
+            val tap = remember(slop) { OutsideTap(slop) }
+            Box(Modifier.fillMaxSize().pointerInput(Unit) {
+                awaitPointerEventScope {
+                    while (true) {
+                        val e = awaitPointerEvent()
+                        val c = e.changes.firstOrNull() ?: continue
+                        if (c.isConsumed) { tap.onCancel(); continue }   // đã do thân menu / một mục xử lý
+                        when (e.type) {
+                            PointerEventType.Press -> tap.onDown(c.position.x, c.position.y)
+                            PointerEventType.Move -> tap.onMove(c.position.x, c.position.y)
+                            PointerEventType.Release -> if (tap.onUp()) { AppLog.i("TrackMenu", "nhấn ra ngoài (${c.type})"); onOutside() }
+                            else -> {}
+                        }
+                    }
                 }
-                .verticalScroll(scroll).dlgPad(24, 16),
-            verticalArrangement = Arrangement.spacedBy(6.dp),
-        ) { content() }
+            }, contentAlignment = androidx.compose.ui.Alignment.Center) { card() }
+        }
     }
 }
 
