@@ -139,6 +139,13 @@ Mỗi bước: build bản thử nghiệm trên nhánh spike, đăng pre-release
 - Quan sát: sau khi cắm lại DAC, clock 9 mặc định đọc 384000 Hz (trước đó 48000) [ĐO].
 - **Chưa có:** 24-bit/tần số cao, underrun khi máy bận, phục hồi sau kill, máy/ROM/DAC khác, bit-perfect. Mỗi bước cần duyệt riêng.
 
+### 8.8 Kết quả S3c: phục hồi DAC sau khi app bị kill (bản `v3.9.0-s3c`, một lần chạy, một máy Android 12 + CX31993) [ĐO + người nghe]
+- Kill app lúc S3 đang phát (~50 s, 0 lỗi trước đó): mở lại app, phát nhạc thường → **không có tiếng** (lặp lại kết quả lần C của S3).
+- Nút phục hồi (claim 0/1, GET_INTERFACE, về alt 0, đặt clock 48000 nếu khác, nhả) đọc được trạng thái DAC **trước khi sửa**: `GET_INTERFACE(1)=0` (kernel đã đưa về alt 0 khi tiến trình chết), MUTE=0, CLOCK_VALID=1, nhưng **clock vẫn bị bỏ ở 44100 Hz** (bình thường 48000). Sau khi đặt lại 48000 và nhả: phát nhạc thường **có tiếng**. Id đầu ra USB của Android không đổi suốt quá trình.
+- Kết luận có giới hạn: [SUY LUẬN, phù hợp dữ liệu] nguyên nhân gần nhất của việc câm là clock bị bỏ ở giá trị app đặt (Android/driver không đặt lại clock khi bắt đầu phát). Chưa tách riêng được tác dụng của "đặt clock" so với "chu trình claim/nhả"; phải claim mới đọc/ghi được clock nên khó tách bằng cách khác.
+- Hệ quả thiết kế nếu làm backend exclusive thật: (1) **bắt buộc có bước phục hồi** (cờ "đang chạy dở" + khôi phục clock khi mở lại app; có thể thêm nút/tự động); (2) tránh đổi clock khi không cần; (3) khi thoát bình thường/rút cáp đã dọn được, nhưng kill/crash/hết pin thì không, nên (1) là điều kiện chặn; (4) người dùng cần cách tự cứu rõ ràng (nút phục hồi, hoặc rút/cắm DAC — chưa đo rút/cắm có cứu được không).
+- **Chưa có:** đo rút/cắm DAC sau kill; 24-bit/tần số cao; underrun khi máy bận; máy/ROM/DAC khác; bit-perfect. Mỗi bước cần duyệt riêng.
+
 ## 9. Điều cần bạn quyết định
 1. Duyệt báo cáo này (đóng Giai đoạn 1 về mặt tài liệu)?
 2. S0.5 đã chạy xong: kết quả -1 (8.1). Có duyệt chuyển sang S1 không?
