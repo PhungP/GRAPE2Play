@@ -78,7 +78,7 @@ Hệ quả: DAC này là **ca dễ nhất** của UAC2 (không feedback, PCM thu
 | S0 | Đọc descriptor | **ĐÃ XONG** | Không |
 | S0.5 | Chỉ đọc thêm: `GET_RANGE` clock 9 (tần số), tốc độ bus, `AudioManager`/`/proc` không cần quyền | Có danh sách tần số hợp lệ | **ĐÃ XONG (kết quả: bị từ chối, xem 8.1)** |
 | S1 | Claim interface 1 (force), chọn alt 1 (16-bit), rồi **nhả** và quan sát Android có khôi phục đầu ra USB không; đo xem cần rút/cắm không | Nhả sạch, hoặc biết chắc cách khôi phục | **Trung bình**: tạm mất tiếng USB; dự phòng rút/cắm | **ĐÃ CHẠY 1 LẦN (xem 8.2): claim/alt thành công; khôi phục CHƯA kết luận.**
-| S2 | Cài NDK, gửi iso một âm thử sin vài giây (16-bit/44,1 rồi 24-bit/96) | DAC ra âm, 0 lỗi URB | Trung bình (âm lượng đột ngột: **giảm âm lượng trước khi thử**, nghe bằng tai nghe có thể hại tai) |
+| S2 | Cài NDK, gửi iso một âm thử sin vài giây (16-bit/44,1 rồi 24-bit/96) | DAC ra âm, 0 lỗi URB | Trung bình (âm lượng đột ngột: **giảm âm lượng trước khi thử**, nghe bằng tai nghe có thể hại tai) | **ĐÃ CHẠY 1 LẦN (xem 8.4): tầng USB không lỗi; nghe được hay không CHỜ người test báo.**
 | S3 | 5 phút liên tục + rút/cắm + kill app | Không treo, không rò interface, không vòng khôi phục | Trung bình |
 
 Mỗi bước: build bản thử nghiệm trên nhánh spike, đăng pre-release, **không vào Stable/`main`**, báo cáo theo mẫu (nguyên nhân/giả thuyết, file, diff, build, test JVM, test thiết bị thật, hồi quy, tồn đọng, bước tiếp).
@@ -106,6 +106,14 @@ Mỗi bước: build bản thử nghiệm trên nhánh spike, đăng pre-release
 - Cơ chế gắn lại driver **chưa biết**: `claimInterface(force=true)` chỉ thành công khi driver hệ thống bị gỡ (lần `force=false` bị từ chối), vậy mà Android không báo rút thiết bị. Có thể Android tự gắn lại driver khi `releaseInterface` (nhớ từ mã AOSP, **chưa kiểm lại trong phiên này**). Cần kiểm trên nhiều máy/ROM trước khi coi là bảo đảm.
 - HID: PLAY_PAUSE bị kẹt/lặp hàng trăm lần (rep tới 2170) vẫn bị bộ lọc bỏ; mọi lệnh phát/dừng trong phiên đều là `USER_REQUEST` do chạm màn hình. Hành vi kẹt phím này đã thấy trong log trước S1, nên **không quy cho S1**.
 - Cập nhật kết luận S1: claim, đọc clock, chọn alt, nhả đều chạy; sau đó phát nhạc bình thường (1 máy, 1 DAC, 1 lần). Vẫn chưa có isochronous.
+
+### 8.4 Kết quả S2 (bản `v3.9.0-s2`, một lần chạy, một máy Android 12 + CX31993) [ĐO ở tầng USB]
+- Đặt clock: `SET_CUR` 44100 Hz trả 4 byte, `GET_CUR` đọc lại 44100; sau khi gửi, trả về 48000 và `GET_CUR` = 48000.
+- `USBDEVFS_GET_SPEED` = 3 (**high-speed**): đo được trực tiếp, thay cho suy luận trước đây. Endpoint 0x01, maxPacket 192, interval 1.
+- Isochronous OUT bằng usbfs, không libusb, không NDK lib ngoài: 613 URB, 24520 gói, **0 lỗi URB, 0 lỗi gói, 0 gói ngắn**; byte yêu cầu = byte thực tế = 540664.
+- Thời gian thực 3066 ms so với thời lượng dữ liệu 3065 ms (lệch 1 ms): bộ điều khiển host tiêu thụ gói đúng nhịp 8000 gói/giây. Lưu ý: số này chứng minh lịch truyền đúng, **không tự chứng minh** DAC phát đúng âm.
+- Nhả sạch: `setInterface` alt 0, `releaseInterface` 1 và 0, close đều thành công; đầu ra USB trong danh sách Android không đổi id (dòng "khôi phục sau 1 ms" trong nhật ký vẫn chịu lỗi vòng quan sát của S1, không dùng làm bằng chứng).
+- **Chưa có:** (a) lời người test có nghe tiếng 440 Hz hay không, sạch hay rè (chờ báo); (b) 24-bit và tần số cao; (c) chạy lâu, rút/cắm khi đang phát, kill app (S3); (d) hành vi khi máy bận (underrun); (e) bit-perfect đo được (không đo được bằng app).
 
 ## 9. Điều cần bạn quyết định
 1. Duyệt báo cáo này (đóng Giai đoạn 1 về mặt tài liệu)?
