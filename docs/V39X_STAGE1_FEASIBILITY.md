@@ -1,7 +1,7 @@
 # v3.9.x Giai đoạn 1 — Báo cáo khả thi Exclusive USB Backend (Android 12)
 
-Ngày: 2026-12-14 · Nhánh `feasibility-v39-stage1` (cắt từ `fix-3.8.2-media-key-repeat`) · Chỉ có tài liệu, **không có mã, không có bản build mới**.
-Trạng thái: **ĐỀ XUẤT, chờ duyệt**. Chưa vào Giai đoạn 2. Không backend nào được viết.
+Ngày: 2026-12-14, chốt 2026-12-15 · Nhánh `feasibility-v39-stage1` (cắt từ `fix-3.8.2-media-key-repeat`) · Tài liệu trên nhánh này không có mã. Mã spike S0..S3c nằm ở các nhánh `spike-usb-*` riêng, **không vào `main`, không vào Stable**.
+Trạng thái: **GIAI ĐOẠN 1 ĐÃ CHỐT (xem mục 10)**: đường kỹ thuật đã được chứng minh ở mức spike trên một máy + một DAC; chưa vào Giai đoạn 2, không backend nào được viết. AudioTrack vẫn là mặc định/dự phòng.
 Kế thừa: `USB_EXCLUSIVE_FEASIBILITY_ANDROID12.md` và `USB_AUDIT_FEASIBILITY.md` (nhánh `spike-usb-s0`), cộng dữ liệu thật của spike S0 (đọc descriptor, không claim).
 
 ## 0. Phân loại bằng chứng
@@ -79,7 +79,7 @@ Hệ quả: DAC này là **ca dễ nhất** của UAC2 (không feedback, PCM thu
 | S0.5 | Chỉ đọc thêm: `GET_RANGE` clock 9 (tần số), tốc độ bus, `AudioManager`/`/proc` không cần quyền | Có danh sách tần số hợp lệ | **ĐÃ XONG (kết quả: bị từ chối, xem 8.1)** |
 | S1 | Claim interface 1 (force), chọn alt 1 (16-bit), rồi **nhả** và quan sát Android có khôi phục đầu ra USB không; đo xem cần rút/cắm không | Nhả sạch, hoặc biết chắc cách khôi phục | **Trung bình**: tạm mất tiếng USB; dự phòng rút/cắm | **ĐÃ CHẠY 1 LẦN (xem 8.2): claim/alt thành công; khôi phục CHƯA kết luận.**
 | S2 | Cài NDK, gửi iso một âm thử sin vài giây (16-bit/44,1 rồi 24-bit/96) | DAC ra âm, 0 lỗi URB | Trung bình (âm lượng đột ngột: **giảm âm lượng trước khi thử**, nghe bằng tai nghe có thể hại tai) | **ĐÃ CHẠY 1 LẦN (xem 8.4): tầng USB không lỗi; nghe được hay không CHỜ người test báo.**
-| S3 | 5 phút liên tục + rút/cắm + kill app | Không treo, không rò interface, không vòng khôi phục | Trung bình |
+| S3 | 5 phút liên tục + rút/cắm + kill app | Không treo, không rò interface, không vòng khôi phục | Trung bình | **ĐÃ CHẠY (xem 8.7, 8.8): 5 phút sạch; rút cáp dừng có kiểm soát; kill app để clock sai → câm, nút phục hồi cứu được.**
 
 Mỗi bước: build bản thử nghiệm trên nhánh spike, đăng pre-release, **không vào Stable/`main`**, báo cáo theo mẫu (nguyên nhân/giả thuyết, file, diff, build, test JVM, test thiết bị thật, hồi quy, tồn đọng, bước tiếp).
 
@@ -151,3 +151,25 @@ Mỗi bước: build bản thử nghiệm trên nhánh spike, đăng pre-release
 2. S0.5 đã chạy xong: kết quả -1 (8.1). Có duyệt chuyển sang S1 không?
 3. S1 chỉ làm khi bạn đồng ý riêng, vì có thể làm tạm mất đầu ra USB của máy tester.
 4. Quyết định sản phẩm về âm lượng khi exclusive (5.6) có thể để sau, nhưng phải chốt trước Giai đoạn 2.
+
+## 10. Chốt Giai đoạn 1 (2026-12-15)
+**Phạm vi đã chứng minh (một điện thoại Android 12 + một DAC CX31993, số lần chạy nhỏ) [ĐO + người nghe]:**
+| Hạng mục | Kết quả |
+|---|---|
+| Claim interface 0/1 bằng `force=true`, chọn alt, nhả | Được (force=false thất bại) — 8.2 |
+| Đọc/đặt clock phát (44100), trả lại | Được; đọc clock cần claim interface 0 — 8.1, 8.6 |
+| Gửi isochronous qua usbfs thuần (không libusb), 16-bit/44,1 kHz, 5 phút | 0 lỗi, lệch thời lượng 25 ms; **nghe được, tiếng trong** (mức -20 dBFS) — 8.6, 8.7 |
+| Âm im lặng ở -40/-30 dBFS | Do mức quá nhỏ, không phải mute/clock — 8.5, 8.6 |
+| Rút cáp khi đang phát | Dừng sớm có kiểm soát, không crash, nhạc thường sau đó có tiếng — 8.7 |
+| Nhạc thường sau khi nhả bình thường | Có tiếng ngay — 8.6 |
+| Kill app khi đang phát | **DAC bị bỏ ở clock cũ → nhạc thường câm**; nút phục hồi (đặt lại clock, claim/nhả) cứu được — 8.8 |
+
+**Điều kiện chặn trước khi nghĩ tới Giai đoạn 2 (nếu được duyệt):**
+1. Cơ chế phục hồi sau kill/crash (cờ "chạy dở" + khôi phục clock khi mở lại app, cách tự cứu cho người dùng). Chưa đo rút/cắm có cứu được không.
+2. Quyết định sản phẩm về âm lượng khi exclusive: hệ thống KHÔNG điều khiển được âm lượng đường này, DAC không có volume phần cứng (mục 5.6).
+3. Chứng minh 24-bit và tần số cao (96/192/384 kHz), underrun khi máy bận/màn hình tắt, tiếng tách đầu (8.6), máy/ROM/DAC khác. Chưa làm.
+4. Không có bit-perfect đo được ở đầu ra DAC (chưa có phép đo); không tuyên bố Hardware Verified.
+
+**Chưa làm và chưa được duyệt:** mọi thay đổi lõi âm thanh, tích hợp backend vào PlaybackService, Stable, merge `main`, đổi versionCode nguồn, hồi quy UPnP/Cast/EQ/Android TV.
+
+**Quyết định cần bạn (Giai đoạn 2):** (a) dừng ở đây và giữ AudioTrack; (b) duyệt thêm spike S4 (24-bit/96 kHz + underrun khi máy bận + đo rút/cắm sau kill) trước khi quyết định có làm backend; (c) duyệt thiết kế Giai đoạn 2 ngay với các điều kiện chặn ở trên. Khuyến nghị: (b).
