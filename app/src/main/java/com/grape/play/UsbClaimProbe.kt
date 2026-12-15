@@ -27,24 +27,37 @@ object UsbClaimProbe {
     private const val WATCH_MS = 15_000L
     @Volatile private var running = false
 
+    /** Lịch sử các lần bấm (kể cả bị từ chối), ghi nối tiếp, kèm giờ thật. Chỉ để chẩn đoán. */
+    private fun attempt(ctx: Context, s3: Boolean, what: String): String {
+        if (s3) try {
+            val f = File(File(ctx.cacheDir, "logs").apply { mkdirs() }, "GRAPE2Play-usb-s3-attempts.txt")
+            val t = java.text.SimpleDateFormat("MM-dd HH:mm:ss", java.util.Locale.US).format(java.util.Date())
+            f.appendText("$t $what\n")
+            if (f.length() > 20_000) f.writeText(f.readText().takeLast(10_000))
+        } catch (_: Exception) {}
+        return what
+    }
+
     /** Trả về thông báo ngay; phần còn lại chạy nền, xong thì mở chia sẻ file. */
     fun start(ctx: Context, tone: Boolean = false, s3: Boolean = false, onMsg: (String) -> Unit): String {
-        if (running) return "S1 đang chạy, chờ xong."
+        if (running) return attempt(ctx, s3, "TỪ CHỐI: S1 đang chạy, chờ xong.")
         val um = ctx.getSystemService(Context.USB_SERVICE) as UsbManager
         val am = ctx.getSystemService(Context.AUDIO_SERVICE) as AudioManager
-        if (am.isMusicActive) return "Đang có nhạc phát. Hãy dừng nhạc rồi bấm lại."
+        if (am.isMusicActive) return attempt(ctx, s3, "TỪ CHỐI: Đang có nhạc phát. Hãy dừng nhạc rồi bấm lại.")
         val dev = um.deviceList.values.firstOrNull { d -> (0 until d.interfaceCount).any { d.getInterface(it).interfaceClass == UsbConstants.USB_CLASS_AUDIO } }
-            ?: return "Không thấy thiết bị USB Audio nào đang cắm."
+            ?: return attempt(ctx, s3, "TỪ CHỐI: Không thấy thiết bị USB Audio nào đang cắm.")
         if (!um.hasPermission(dev)) {
             val pi = PendingIntent.getBroadcast(ctx, 0, Intent(ACTION).setPackage(ctx.packageName), PendingIntent.FLAG_MUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
             um.requestPermission(dev, pi)
-            return "Hãy cấp quyền USB trong hộp thoại, rồi bấm lại."
+            return attempt(ctx, s3, "TỪ CHỐI: Hãy cấp quyền USB trong hộp thoại, rồi bấm lại.")
         }
         running = true
+        attempt(ctx, s3, "BẮT ĐẦU chạy S3")
         val app = ctx.applicationContext
         Thread({
             val result = try { execute(app, um, am, dev, tone, s3) } catch (e: Throwable) { "S1 lỗi ngoài dự kiến: ${e.javaClass.simpleName}: ${e.message}" }
             running = false
+            attempt(app, s3, "KẾT THÚC: " + result.take(120))
             Handler(Looper.getMainLooper()).post { onMsg(result) }
         }, "usb-s1").start()
         return if (s3) "S3 đang chạy (khoảng 5 phút, bíp 0,3 s mỗi 3 s). Giữ màn hình sáng và app ở trước. Bấm DỪNG S3 nếu cần." else "S1 đang chạy (khoảng 20 giây). KHÔNG rút DAC, chờ thông báo xong."
@@ -65,14 +78,21 @@ object UsbClaimProbe {
     /** S3: xin dừng sớm (dừng sau bíp hiện tại). */
     fun stop() { if (UsbIsoNative.available) UsbIsoNative.cancel() }
 
-    /** Chia sẻ nhật ký S3 gần nhất (kể cả sau khi app bị kill giữa chừng). */
+    /** Chia sẻ nhật ký S3 gần nhất + lịch sử các lần bấm; đầu file ghi giờ sửa cuối của log để biết có phải log mới không. */
     fun shareLastS3(ctx: Context): String {
-        val f = File(File(ctx.cacheDir, "logs"), logName(true, true))
-        if (!f.exists()) return "Chưa có nhật ký S3."
-        val uri = FileProvider.getUriForFile(ctx, ctx.packageName + ".fileprovider", f)
+        val dir = File(ctx.cacheDir, "logs")
+        val f = File(dir, logName(true, true))
+        val att = File(dir, "GRAPE2Play-usb-s3-attempts.txt")
+        if (!f.exists() && !att.exists()) return "Chưa có nhật ký S3 và chưa có lần bấm nào được ghi."
+        val fmt = java.text.SimpleDateFormat("MM-dd HH:mm:ss", java.util.Locale.US)
+        val now = fmt.format(java.util.Date())
+        val head = if (f.exists()) "Log S3 sửa lần cuối: ${fmt.format(java.util.Date(f.lastModified()))}, ${f.length()} byte (bây giờ: $now)" else "Chưa có file log S3 (bây giờ: $now)"
+        val out = File(dir, "GRAPE2Play-usb-s3-share.txt")
+        out.writeText("== $head ==\n== Lịch sử các lần bấm S3 (giờ thật) ==\n" + (if (att.exists()) att.readText() else "(trống)\n") + "== Nội dung log S3 ==\n" + (if (f.exists()) f.readText() else "(không có)\n"))
+        val uri = FileProvider.getUriForFile(ctx, ctx.packageName + ".fileprovider", out)
         val send = Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_STREAM, uri).addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
         ctx.startActivity(Intent.createChooser(send, "USB S3").addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
-        return "Đã mở chia sẻ nhật ký S3."
+        return head
     }
 
     private fun usbOut(am: AudioManager): String =
