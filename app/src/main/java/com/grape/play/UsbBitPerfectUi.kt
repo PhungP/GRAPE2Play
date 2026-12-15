@@ -65,7 +65,10 @@ fun UsbDiagnosticSection() {
         Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
             GhostButton("TXT") { msg = UsbDiagnosticCollect.share(ctx, false).orEmpty() }
             GhostButton("JSON") { msg = UsbDiagnosticCollect.share(ctx, true).orEmpty() }
-            GhostButton("DESC (S0)") { msg = UsbDescriptorDump.run(ctx) }
+        }
+        // Mỗi nút spike một hàng riêng: màn hình hẹp từng cắt mất nút cuối hàng.
+        Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+            GhostButton("DESC (S0 + S0.5)") { msg = UsbDescriptorDump.run(ctx) }
         }
         Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
             GhostButton("PHÍM (S0d)") { msg = KeyLogShare.share(ctx) }
