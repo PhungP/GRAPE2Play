@@ -130,6 +130,15 @@ Mỗi bước: build bản thử nghiệm trên nhánh spike, đăng pre-release
 - Tiếng tách đầu: chưa rõ nguồn (có thể do DAC khi đổi alt/clock, dù tín hiệu của app có fade-in 0,2 s). Cần xét trước khi dùng thật.
 - **Vẫn chưa có:** 24-bit và tần số cao (96/192/384 kHz), chạy lâu, rút/cắm khi đang phát, kill app (S3), underrun khi máy bận, bit-perfect đo được, thiết bị/ROM khác. Mỗi bước cần duyệt riêng.
 
+### 8.7 Kết quả S3/S3b (bản `v3.9.0-s3`, `v3.9.0-s3b`; chuỗi bíp 0,3 s mỗi 3 s, -20 dBFS, tối đa 300 s; một máy Android 12 + CX31993) [ĐO + người nghe]
+- **A, chạy đủ 5 phút:** 300,09 s, 60013 URB, 2.400.520 gói, **0 lỗi URB, 0 lỗi gói**, lệch thời lượng 25 ms, tiến độ đều 2000 URB mỗi 10 s, clock trả về đúng, Android còn thấy thiết bị (id đầu ra không đổi). Người nghe: **bíp trong**. Đã lặp lại nhiều lần với kết quả tương tự.
+- **B, rút cáp lúc đang phát (~41 s):** SUBMITURB `errno=19`, 16 URB lỗi `-108`, 606 gói lỗi `-18`; vòng phát **dừng sớm có kiểm soát, app không crash**; các bước dọn dẹp thất bại như dự đoán (thiết bị đã mất); Android báo RÚT rồi THÊM khi cắm lại (id đầu ra đổi). Người nghe: phát nhạc thường sau đó **có tiếng**.
+- **C, kill app lúc đang phát (~10 s) [GIỚI HẠN ĐÃ THẤY]:** log dừng đột ngột, không có bước dọn dẹp (không trả clock, không về alt 0, không nhả interface). Người nghe: sau khi mở lại app, phát nhạc thường thì **trạng thái vẫn "play" nhưng KHÔNG có tiếng**. Chưa biết rút/cắm lại DAC có cứu được không (chưa báo). Nguyên nhân chưa xác định: [SUY LUẬN] DAC bị bỏ ở alt 1 + clock 44100 Hz, hoặc driver kernel chưa gắn lại đúng; chưa có đo để phân biệt.
+- Hệ quả: nếu dùng exclusive thật thì phải xử lý khôi phục sau khi tiến trình bị kill (ví dụ bước phục hồi khi mở lại app). Đây là **điều kiện chặn** trước khi nghĩ tới đưa vào sản phẩm.
+- Phát hiện về công cụ thử: lần "không có log" ban đầu có khả năng do lần bấm đầu chỉ mở hộp thoại cấp quyền USB (quyền mất mỗi lần cắm lại; lịch sử bấm của s3b cho thấy mẫu này) [SUY LUẬN, phù hợp dữ liệu].
+- Quan sát: sau khi cắm lại DAC, clock 9 mặc định đọc 384000 Hz (trước đó 48000) [ĐO].
+- **Chưa có:** 24-bit/tần số cao, underrun khi máy bận, phục hồi sau kill, máy/ROM/DAC khác, bit-perfect. Mỗi bước cần duyệt riêng.
+
 ## 9. Điều cần bạn quyết định
 1. Duyệt báo cáo này (đóng Giai đoạn 1 về mặt tài liệu)?
 2. S0.5 đã chạy xong: kết quả -1 (8.1). Có duyệt chuyển sang S1 không?
