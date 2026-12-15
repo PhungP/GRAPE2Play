@@ -76,15 +76,23 @@ Hệ quả: DAC này là **ca dễ nhất** của UAC2 (không feedback, PCM thu
 | Bước | Nội dung | Điều kiện đạt | Rủi ro với DAC/máy |
 |---|---|---|---|
 | S0 | Đọc descriptor | **ĐÃ XONG** | Không |
-| S0.5 | Chỉ đọc thêm: `GET_RANGE` clock 9 (tần số), tốc độ bus, `AudioManager`/`/proc` không cần quyền | Có danh sách tần số hợp lệ | Rất thấp (control transfer đọc, không claim) |
+| S0.5 | Chỉ đọc thêm: `GET_RANGE` clock 9 (tần số), tốc độ bus, `AudioManager`/`/proc` không cần quyền | Có danh sách tần số hợp lệ | **ĐÃ XONG (kết quả: bị từ chối, xem 8.1)** |
 | S1 | Claim interface 1 (force), chọn alt 1 (16-bit), rồi **nhả** và quan sát Android có khôi phục đầu ra USB không; đo xem cần rút/cắm không | Nhả sạch, hoặc biết chắc cách khôi phục | **Trung bình**: tạm mất tiếng USB; dự phòng rút/cắm |
 | S2 | Cài NDK, gửi iso một âm thử sin vài giây (16-bit/44,1 rồi 24-bit/96) | DAC ra âm, 0 lỗi URB | Trung bình (âm lượng đột ngột: **giảm âm lượng trước khi thử**, nghe bằng tai nghe có thể hại tai) |
 | S3 | 5 phút liên tục + rút/cắm + kill app | Không treo, không rò interface, không vòng khôi phục | Trung bình |
 
 Mỗi bước: build bản thử nghiệm trên nhánh spike, đăng pre-release, **không vào Stable/`main`**, báo cáo theo mẫu (nguyên nhân/giả thuyết, file, diff, build, test JVM, test thiết bị thật, hồi quy, tồn đọng, bước tiếp).
 
+### 8.1 Kết quả S0.5 (bản `v3.9.0-s05b`, một máy Android 12 + CX31993) [ĐO]
+- Tốc độ bus: **không đọc được** (sysfs không cho đọc từ app). Tốc độ high-speed vẫn chỉ là **[SUY LUẬN]** từ `bInterval=1`, `maxPacket` và dải 8–384 kHz của S4.
+- Clock 9 và clock 10: `GET_RANGE` và `GET_CUR` đều trả **-1**. `UsbDeviceConnection.controlTransfer` chỉ trả -1 khi lỗi, **không cho mã lỗi** nên không biết lỗi cụ thể.
+- Lý do nghi ngờ (**[SUY LUẬN], chưa chứng minh**): usbfs đòi interface phải được tiến trình này claim trước khi gửi control transfer có người nhận là interface; interface Audio Control đang do driver hệ thống giữ. Hướng khác chưa loại trừ: SELinux/ROM chặn, hoặc tham số yêu cầu chưa đúng với chip này.
+- Ý nghĩa: **không có đường chỉ-đọc** để hỏi clock mà không claim. Muốn đọc dải tần số thật của DAC, cần claim interface 0 (Audio Control) — tức là thuộc **S1**, cần duyệt riêng.
+- Phần chưa ảnh hưởng: danh sách tần số 8–384 kHz đã có từ S4 qua `AudioDeviceInfo` (Android báo), nên thiếu `GET_RANGE` chưa chặn việc đánh giá khả thi; chỉ chặn việc kiểm tra tần số thật mà DAC chấp nhận.
+- Đồng thời, S0c cho thấy HID (`PLAY_PAUSE`, `VOL_UP`, `VOL_DOWN`) là một thiết bị nhập riêng trùng VID/PID với DAC; backend không được claim interface 3.
+
 ## 9. Điều cần bạn quyết định
 1. Duyệt báo cáo này (đóng Giai đoạn 1 về mặt tài liệu)?
-2. Có cho phép S0.5 (chỉ đọc, gần như không rủi ro) ngay không?
+2. S0.5 đã chạy xong: kết quả -1 (8.1). Có duyệt chuyển sang S1 không?
 3. S1 chỉ làm khi bạn đồng ý riêng, vì có thể làm tạm mất đầu ra USB của máy tester.
 4. Quyết định sản phẩm về âm lượng khi exclusive (5.6) có thể để sau, nhưng phải chốt trước Giai đoạn 2.
