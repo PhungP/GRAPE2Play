@@ -101,6 +101,14 @@ fun UsbDiagnosticSection() {
         Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
             GhostButton("GỬI LOG S3") { msg = UsbClaimProbe.shareLastS3(ctx) }
         }
+        // S4: 24-bit/96 kHz 60 s, có đo trễ/underrun. Bấm 2 lần.
+        var armed4 by remember { mutableStateOf(false) }
+        T(s("S4 (thử nghiệm): chuỗi bíp 440 Hz 24-bit/96 kHz (0,3 giây mỗi 3 giây, -20 dBFS) trong 60 giây thẳng tới DAC, có đo trễ/underrun. BỎ TAI NGHE RA KHỎI TAI. Âm lượng hệ thống KHÔNG có tác dụng. Thử ba kịch bản: màn hình sáng; tắt màn hình bằng nút nguồn; mở app nặng (video/camera). Dừng nhạc trước.", "S4 (experimental): 440 Hz beep train, 24-bit/96 kHz (0.3 s every 3 s, -20 dBFS) for 60 s straight to the DAC, with latency/underrun measurement. KEEP headphones OFF your ears. System volume has NO effect. Try three scenarios: screen on; screen off with the power button; a heavy app (video/camera). Stop playback first."), 14, C.Gold, lines = 8)
+        Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+            GhostButton(if (armed4) "XÁC NHẬN S4 (bấm lần nữa)" else "24-BIT/96 kHz (S4)") {
+                if (!armed4) { armed4 = true; msg = "" } else { armed4 = false; msg = UsbClaimProbe.start(ctx, true, true, true) { msg = it } }
+            }
+        }
         // S3c: phục hồi DAC sau khi S3 bị ngắt đột ngột (kill app). Không gửi âm thanh.
         if (UsbClaimProbe.s3Interrupted(ctx)) T(s("Phát hiện lần S3 trước bị ngắt đột ngột. Nếu nhạc thường không có tiếng, bấm PHỤC HỒI DAC (S3c) rồi phát nhạc thường.", "The previous S3 run was cut off. If normal playback is silent, press RECOVER DAC (S3c), then play music."), 14, C.Gold, lines = 3)
         Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {

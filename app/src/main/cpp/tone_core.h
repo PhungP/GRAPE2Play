@@ -63,15 +63,19 @@ struct Pulse {
         if (beep > period) beep = period;
         if (fade * 2 > beep) fade = beep / 2;
     }
-    int16_t next() {
+    // Mẫu kế tiếp dạng số thực theo thang 16-bit (±32767·biên độ đã kẹp).
+    double nextD() {
         uint64_t p = pos % period; bool on = pos < total && p < beep; pos++;
-        if (!on) return 0;
+        if (!on) return 0.0;
         double g = 1.0;
         if (fade > 0) { if (p < fade) g = (double)p / fade; else if (p + fade > beep) g = (double)(beep - p) / fade; }
         double s = std::sin(phase) * amp * g;
         phase += inc; if (phase > 2.0 * M_PI) phase -= 2.0 * M_PI;
-        return (int16_t)std::lrint(s);
+        return s;
     }
+    int16_t next() { return (int16_t)std::lrint(nextD()); }
+    // 24-bit thật (độ phân giải 24-bit, cùng biên độ đã kẹp -20 dBFS): thang 16-bit nhân 256.
+    int32_t next24() { return (int32_t)std::lrint(nextD() * 256.0); }
 };
 
 }  // namespace tone

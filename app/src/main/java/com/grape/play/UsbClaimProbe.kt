@@ -39,7 +39,7 @@ object UsbClaimProbe {
     }
 
     /** Trả về thông báo ngay; phần còn lại chạy nền, xong thì mở chia sẻ file. */
-    fun start(ctx: Context, tone: Boolean = false, s3: Boolean = false, onMsg: (String) -> Unit): String {
+    fun start(ctx: Context, tone: Boolean = false, s3: Boolean = false, s4: Boolean = false, onMsg: (String) -> Unit): String {
         if (running) return attempt(ctx, s3, "TỪ CHỐI: S1 đang chạy, chờ xong.")
         val um = ctx.getSystemService(Context.USB_SERVICE) as UsbManager
         val am = ctx.getSystemService(Context.AUDIO_SERVICE) as AudioManager
@@ -52,17 +52,17 @@ object UsbClaimProbe {
             return attempt(ctx, s3, "TỪ CHỐI: Hãy cấp quyền USB trong hộp thoại, rồi bấm lại.")
         }
         running = true
-        attempt(ctx, s3, "BẮT ĐẦU chạy S3")
+        attempt(ctx, s3, if (s4) "BẮT ĐẦU chạy S4 (24-bit/96 kHz)" else "BẮT ĐẦU chạy S3")
         val app = ctx.applicationContext
         if (s3) try { flagFile(app).writeText("S3 đang chạy; nếu cờ này còn sau khi app mở lại thì S3 đã bị ngắt đột ngột\n") } catch (_: Exception) {}
         Thread({
-            val result = try { execute(app, um, am, dev, tone, s3) } catch (e: Throwable) { "S1 lỗi ngoài dự kiến: ${e.javaClass.simpleName}: ${e.message}" }
+            val result = try { execute(app, um, am, dev, tone, s3, s4) } catch (e: Throwable) { "S1 lỗi ngoài dự kiến: ${e.javaClass.simpleName}: ${e.message}" }
             if (s3) try { flagFile(app).delete() } catch (_: Exception) {}
             running = false
             attempt(app, s3, "KẾT THÚC: " + result.take(120))
             Handler(Looper.getMainLooper()).post { onMsg(result) }
         }, "usb-s1").start()
-        return if (s3) "S3 đang chạy (khoảng 5 phút, bíp 0,3 s mỗi 3 s). Giữ màn hình sáng và app ở trước. Bấm DỪNG S3 nếu cần." else "S1 đang chạy (khoảng 20 giây). KHÔNG rút DAC, chờ thông báo xong."
+        return if (s4) "S4 đang chạy (60 giây, 24-bit/96 kHz, bíp 0,3 s mỗi 3 s). Làm đúng kịch bản bạn định thử (màn hình sáng/tắt/máy bận). Bấm DỪNG S3 nếu cần." else if (s3) "S3 đang chạy (khoảng 5 phút, bíp 0,3 s mỗi 3 s). Giữ màn hình sáng và app ở trước. Bấm DỪNG S3 nếu cần." else "S1 đang chạy (khoảng 20 giây). KHÔNG rút DAC, chờ thông báo xong."
     }
 
     private class Log(val file: File) {
@@ -153,7 +153,7 @@ object UsbClaimProbe {
         return "Phục hồi xong. Hãy phát nhạc thường: có tiếng không? Nếu vẫn câm, rút/cắm DAC rồi thử lại, và GỬI LOG S3."
     }
 
-    private fun logName(tone: Boolean, s3: Boolean) = if (s3) "GRAPE2Play-usb-s3.txt" else if (tone) "GRAPE2Play-usb-s2.txt" else "GRAPE2Play-usb-s1.txt"
+    private fun logName(tone: Boolean, s3: Boolean, s4: Boolean = false) = if (s4) "GRAPE2Play-usb-s4.txt" else if (s3) "GRAPE2Play-usb-s3.txt" else if (tone) "GRAPE2Play-usb-s2.txt" else "GRAPE2Play-usb-s1.txt"
 
     /** S3: xin dừng sớm (dừng sau bíp hiện tại). */
     fun stop() { if (UsbIsoNative.available) UsbIsoNative.cancel() }
@@ -168,7 +168,7 @@ object UsbClaimProbe {
         val now = fmt.format(java.util.Date())
         val head = if (f.exists()) "Log S3 sửa lần cuối: ${fmt.format(java.util.Date(f.lastModified()))}, ${f.length()} byte (bây giờ: $now)" else "Chưa có file log S3 (bây giờ: $now)"
         val out = File(dir, "GRAPE2Play-usb-s3-share.txt")
-        out.writeText("== $head ==\n== Lịch sử các lần bấm S3 (giờ thật) ==\n" + (if (att.exists()) att.readText() else "(trống)\n") + "== Nội dung log S3 ==\n" + (if (f.exists()) f.readText() else "(không có)\n") + File(dir, "GRAPE2Play-usb-s3c.txt").let { c -> if (c.exists()) "== Log phục hồi S3c (sửa lần cuối ${fmt.format(java.util.Date(c.lastModified()))}) ==\n" + c.readText() else "" })
+        out.writeText("== $head ==\n== Lịch sử các lần bấm S3 (giờ thật) ==\n" + (if (att.exists()) att.readText() else "(trống)\n") + "== Nội dung log S3 ==\n" + (if (f.exists()) f.readText() else "(không có)\n") + File(dir, "GRAPE2Play-usb-s4.txt").let { c -> if (c.exists()) "== Log S4 (sửa lần cuối ${fmt.format(java.util.Date(c.lastModified()))}) ==\n" + c.readText() else "" } + File(dir, "GRAPE2Play-usb-s3c.txt").let { c -> if (c.exists()) "== Log phục hồi S3c (sửa lần cuối ${fmt.format(java.util.Date(c.lastModified()))}) ==\n" + c.readText() else "" })
         val uri = FileProvider.getUriForFile(ctx, ctx.packageName + ".fileprovider", out)
         val send = Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_STREAM, uri).addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
         ctx.startActivity(Intent.createChooser(send, "USB S3").addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
@@ -180,10 +180,10 @@ object UsbClaimProbe {
             .filter { it.type == AudioDeviceInfo.TYPE_USB_DEVICE || it.type == AudioDeviceInfo.TYPE_USB_HEADSET || it.type == AudioDeviceInfo.TYPE_USB_ACCESSORY }
             .joinToString { "loại ${it.type} id ${it.id}" }.ifEmpty { "(không có đầu ra USB)" }
 
-    private fun execute(ctx: Context, um: UsbManager, am: AudioManager, dev: UsbDevice, tone: Boolean, s3: Boolean): String {
-        val file = File(File(ctx.cacheDir, "logs").apply { mkdirs() }, logName(tone, s3))
+    private fun execute(ctx: Context, um: UsbManager, am: AudioManager, dev: UsbDevice, tone: Boolean, s3: Boolean, s4: Boolean = false): String {
+        val file = File(File(ctx.cacheDir, "logs").apply { mkdirs() }, logName(tone, s3, s4))
         val log = Log(file)
-        log.add(if (s3) "GRAPE2Play – S3 chạy lâu: chuỗi bíp 440 Hz 0,3 s mỗi 3 s trong tối đa 300 s (16-bit/44,1 kHz, -20 dBFS); thử rút cắm / kill app" else if (tone) "GRAPE2Play – S2c âm thử 440 Hz qua isochronous (16-bit/44,1 kHz, -20 dBFS, 3 s; đọc mute + clock hợp lệ)" else "GRAPE2Play – S1 claim/nhả (không gửi âm thanh)")
+        log.add(if (s4) "GRAPE2Play – S4: chuỗi bíp 440 Hz 0,3 s mỗi 3 s trong 60 s, 24-bit/96 kHz (alt 2), -20 dBFS, ưu tiên luồng âm thanh + wakelock một phần; đo trễ/underrun" else if (s3) "GRAPE2Play – S3 chạy lâu: chuỗi bíp 440 Hz 0,3 s mỗi 3 s trong tối đa 300 s (16-bit/44,1 kHz, -20 dBFS); thử rút cắm / kill app" else if (tone) "GRAPE2Play – S2c âm thử 440 Hz qua isochronous (16-bit/44,1 kHz, -20 dBFS, 3 s; đọc mute + clock hợp lệ)" else "GRAPE2Play – S1 claim/nhả (không gửi âm thanh)")
         log.add("Trước khi bắt đầu: đầu ra USB = ${usbOut(am)}; isMusicActive=${am.isMusicActive}")
         val cb = object : AudioDeviceCallback() {
             override fun onAudioDevicesAdded(d: Array<out AudioDeviceInfo>) { log.add("AudioDeviceCallback THÊM: " + d.joinToString { "loại ${it.type} id ${it.id} out=${it.isSink}" }) }
@@ -201,7 +201,8 @@ object UsbClaimProbe {
             val ac = ifs.firstOrNull { it.id == 0 && it.interfaceClass == UsbConstants.USB_CLASS_AUDIO }
             val st1 = ifs.firstOrNull { it.interfaceClass == UsbConstants.USB_CLASS_AUDIO && it.interfaceSubclass == 2 && it.id == 1 && it.alternateSetting == 0 }
             val st1alt1 = ifs.firstOrNull { it.id == 1 && it.alternateSetting == 1 }
-            if (ac == null || st1 == null || st1alt1 == null) { log.add("Không tìm thấy interface 0/1 như mong đợi (ac=$ac st1=$st1 alt1=$st1alt1). Dừng."); am.unregisterAudioDeviceCallback(cb); return finish(ctx, file, log, "layout interface lạ") }
+            val st1alt2 = ifs.firstOrNull { it.id == 1 && it.alternateSetting == 2 }
+            if (ac == null || st1 == null || st1alt1 == null || (s4 && st1alt2 == null)) { log.add("Không tìm thấy interface 0/1 như mong đợi (ac=$ac st1=$st1 alt1=$st1alt1). Dừng."); am.unregisterAudioDeviceCallback(cb); return finish(ctx, file, log, "layout interface lạ") }
             log.add("Không đụng interface HID (3).")
 
             // A. Audio Control: thử không ép, rồi ép.
@@ -219,8 +220,9 @@ object UsbClaimProbe {
             log.add("claimInterface(1, force=false) = ${conn.claimInterface(st1, false).also { if (it) claimed.add(st1) }}")
             if (!claimed.contains(st1)) log.add("claimInterface(1, force=true) = ${conn.claimInterface(st1, true).also { if (it) claimed.add(st1) }}")
             if (claimed.contains(st1)) {
-                log.add("setInterface(1, alt 1 = 16-bit) = ${conn.setInterface(st1alt1)}")
-                if (tone) toneStep(conn, raw, ac, st1alt1, claimed.contains(ac), log, s3) else SystemClock.sleep(500)
+                val useAlt = if (s4) st1alt2!! else st1alt1
+                log.add("setInterface(1, alt ${useAlt.alternateSetting} = ${if (s4) "24-bit" else "16-bit"}) = ${conn.setInterface(useAlt)}")
+                if (tone) toneStep(ctx, conn, raw, ac, useAlt, claimed.contains(ac), log, s3, s4) else SystemClock.sleep(500)
                 log.add("setInterface(1, alt 0) = ${conn.setInterface(st1)}")
             } else log.add("Không claim được interface 1 → bỏ chọn alt.")
             log.add("Đầu ra USB sau claim interface 1: ${usbOut(am)}")
@@ -250,7 +252,8 @@ object UsbClaimProbe {
     }
 
     /** S2: đặt clock 44100 Hz, gửi âm thử bằng native, rồi trả clock về giá trị cũ. Luôn trả lại clock dù lỗi. */
-    private fun toneStep(conn: UsbDeviceConnection, raw: ByteArray, ac: UsbInterface, alt1: UsbInterface, acClaimed: Boolean, log: Log, s3: Boolean = false) {
+    private fun toneStep(ctx: Context, conn: UsbDeviceConnection, raw: ByteArray, ac: UsbInterface, alt1: UsbInterface, acClaimed: Boolean, log: Log, s3: Boolean = false, s4: Boolean = false) {
+        val rate = if (s4) 96000 else 44100
         log.add("Lưu ý: âm lượng hệ thống KHÔNG ảnh hưởng đường này (đi thẳng tới DAC); mức do biên độ -20 dBFS (mức kẹp cứng) quyết định.")
         if (!UsbIsoNative.available) { log.add("Không nạp được thư viện native (libgrapeusb) → bỏ S2."); return }
         val ids = UsbClockProbe.findClocks(raw)
@@ -281,11 +284,11 @@ object UsbClaimProbe {
         log.add("Clock $clk trước khi đặt: $prev Hz")
         if (prev <= 0) { log.add("Không đọc được clock hiện tại → bỏ S2 (không đặt mù)."); return }
         try {
-            log.add("SET_CUR clock $clk = 44100 → kết quả ${setRate(44100)}")
+            log.add("SET_CUR clock $clk = $rate → kết quả ${setRate(rate)}")
             val now = cur()
             log.add("GET_CUR sau khi đặt: $now Hz")
-            if (now != 44100) { log.add("Clock không về 44100 → KHÔNG gửi âm thử (tránh lệch cao độ/tần số)."); return }
-            log.add("Clock $clk CLOCK_VALID sau khi đặt 44100 = ${getByte(UsbClockProbe.wValueClockValid(), idx)}")
+            if (now != rate) { log.add("Clock không về $rate → KHÔNG gửi âm thử (tránh lệch cao độ/tần số)."); return }
+            log.add("Clock $clk CLOCK_VALID sau khi đặt $rate = ${getByte(UsbClockProbe.wValueClockValid(), idx)}")
             if (prevMute == 1) log.add("Đang tắt tiếng → bỏ tắt tiếng tạm thời (SET_CUR mute=0 → ${setByte(UsbClockProbe.wValueMute(), muteIdx, 0)}; đọc lại=${getByte(UsbClockProbe.wValueMute(), muteIdx)})")
             val fd = conn.fileDescriptor
             log.add("Gửi âm thử (fd hợp lệ=${fd >= 0})…")
@@ -294,8 +297,18 @@ object UsbClaimProbe {
                 val watching = java.util.concurrent.atomic.AtomicBoolean(true)
                 val mon = Thread({ while (watching.get()) { SystemClock.sleep(10_000); if (watching.get()) log.add("Tiến độ: " + UsbIsoNative.progress()) } }, "usb-s3-mon")
                 mon.isDaemon = true; mon.start()
-                try { UsbIsoNative.runTone(fd, ep.address, ep.maxPacketSize, 44100, 2, 2, 300.0f, -20.0f, 3000, 300).trim().lines().forEach { log.add(it) } }
-                finally { watching.set(false); log.add("Tiến độ cuối: " + UsbIsoNative.progress()) }
+                var wl: android.os.PowerManager.WakeLock? = null
+                if (s4) try {
+                    wl = (ctx.getSystemService(Context.POWER_SERVICE) as android.os.PowerManager).newWakeLock(android.os.PowerManager.PARTIAL_WAKE_LOCK, "GRAPE2Play:usb-s4")
+                    wl.acquire(120_000L)
+                    android.os.Process.setThreadPriority(android.os.Process.THREAD_PRIORITY_URGENT_AUDIO)
+                    log.add("S4: đã giữ wakelock một phần (tối đa 120 s) và đặt ưu tiên luồng = ${android.os.Process.getThreadPriority(android.os.Process.myTid())} (URGENT_AUDIO=-19)")
+                } catch (e: Exception) { log.add("S4: không đặt được wakelock/ưu tiên: ${e.javaClass.simpleName}: ${e.message}") }
+                try {
+                    val r = if (s4) UsbIsoNative.runTone(fd, ep.address, ep.maxPacketSize, 96000, 2, 3, 60.0f, -20.0f, 3000, 300)
+                            else UsbIsoNative.runTone(fd, ep.address, ep.maxPacketSize, 44100, 2, 2, 300.0f, -20.0f, 3000, 300)
+                    r.trim().lines().forEach { log.add(it) }
+                } finally { watching.set(false); log.add("Tiến độ cuối: " + UsbIsoNative.progress()); try { if (wl?.isHeld == true) wl.release() } catch (_: Exception) {} }
             } else UsbIsoNative.runTone(fd, ep.address, ep.maxPacketSize, 44100, 2, 2, 3.0f, -20.0f, 0, 0).trim().lines().forEach { log.add(it) }
         } finally {
             if (prevMute == 1) log.add("Trả mute về 1 → ${setByte(UsbClockProbe.wValueMute(), muteIdx, 1)}; đọc lại=${getByte(UsbClockProbe.wValueMute(), muteIdx)}")

@@ -30,6 +30,12 @@ int main() {
       double lim = 32767.0 * std::pow(10.0, -20.0 / 20.0);
       CHECK(silentOk, "pulse im lang ngoai bip"); CHECK(edgeOk, "pulse bien bip ~0"); CHECK(mx <= (int)lim + 1 && mx > (int)(lim * 0.95), "pulse bi kep -20 dBFS");
       CHECK(nz > 3 * 14400 * 0.9 && nz < 4 * 14400, "pulse so mau ~ 3 bip (10 s = 4 chu ky, bip cuoi cat o 10 s)"); CHECK(p.next() == 0, "pulse sau het = 0"); }
+    // 7) 24-bit/96 kHz: 12 khung mỗi gói (72 byte <= 288), biên độ 24-bit kẹp -20 dBFS, im lặng ngoài bíp.
+    { tone::PacketPlan pp(96000); bool ok = true; for (int i = 0; i < 80000; i++) if (pp.next() != 12) ok = false; CHECK(ok, "96 kHz = 12 khung/goi");
+      tone::Pulse p(96000, 440.0, 0.0, 10.0, 3000, 300, 0.05); long mx = 0; bool silentOk = true; long n = 96000L * 10;
+      for (long i = 0; i < n; i++) { long v = p.next24(); long ph = i % 288000; if (ph >= 28800 && v != 0) silentOk = false; if (std::labs(v) > mx) mx = std::labs(v); }
+      double lim = 8388607.0 * std::pow(10.0, -20.0 / 20.0);
+      CHECK(silentOk, "24-bit im lang ngoai bip"); CHECK(mx <= (long)lim + 300 && mx > (long)(lim * 0.95), "24-bit bi kep -20 dBFS"); }
     printf(fails ? "CO LOI: %d\n" : "TAT CA DAT\n", fails);
     return fails ? 1 : 0;
 }
