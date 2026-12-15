@@ -1,3 +1,22 @@
+# GRAPE2Play 3.8.2 — Ghi chú phát hành
+
+**Chưa kiểm chứng trên thiết bị thật (chỉ có unit test và build).**
+
+- **Màn Đang phát, danh sách phát:** nhấn giữ chuột vào một bài hiện menu nhanh, nhả chuột không còn làm menu tự đóng.
+- **Công cụ tìm ảnh bìa:** bỏ chữ "Mở"; bấm hoặc chọn cả ô menu để mở.
+- Không thay đổi phát nhạc, giải mã, DSP, UPnP, Cast, NAS hay quét thư viện.
+
+<!-- EN -->
+# GRAPE2Play 3.8.2 — Release notes
+
+**Not tested on real devices (unit tests and build only).**
+
+- **Now Playing, queue:** long-pressing a track with the mouse opens the quick menu; releasing the button no longer closes it.
+- **Cover-art tools:** the "Open" label is gone; click or select the whole menu card to open it.
+- No change to playback, decoding, DSP, UPnP, Cast, NAS or library scanning.
+
+---
+
 # GRAPE2Play 3.8.1 — Ghi chú phát hành
 
 **Chưa kiểm chứng trên thiết bị thật và chưa thử với tài khoản Google Drive / OneDrive thật (chỉ có unit test và build).**
