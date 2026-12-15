@@ -77,7 +77,7 @@ Hệ quả: DAC này là **ca dễ nhất** của UAC2 (không feedback, PCM thu
 |---|---|---|---|
 | S0 | Đọc descriptor | **ĐÃ XONG** | Không |
 | S0.5 | Chỉ đọc thêm: `GET_RANGE` clock 9 (tần số), tốc độ bus, `AudioManager`/`/proc` không cần quyền | Có danh sách tần số hợp lệ | **ĐÃ XONG (kết quả: bị từ chối, xem 8.1)** |
-| S1 | Claim interface 1 (force), chọn alt 1 (16-bit), rồi **nhả** và quan sát Android có khôi phục đầu ra USB không; đo xem cần rút/cắm không | Nhả sạch, hoặc biết chắc cách khôi phục | **Trung bình**: tạm mất tiếng USB; dự phòng rút/cắm |
+| S1 | Claim interface 1 (force), chọn alt 1 (16-bit), rồi **nhả** và quan sát Android có khôi phục đầu ra USB không; đo xem cần rút/cắm không | Nhả sạch, hoặc biết chắc cách khôi phục | **Trung bình**: tạm mất tiếng USB; dự phòng rút/cắm | **ĐÃ CHẠY 1 LẦN (xem 8.2): claim/alt thành công; khôi phục CHƯA kết luận.**
 | S2 | Cài NDK, gửi iso một âm thử sin vài giây (16-bit/44,1 rồi 24-bit/96) | DAC ra âm, 0 lỗi URB | Trung bình (âm lượng đột ngột: **giảm âm lượng trước khi thử**, nghe bằng tai nghe có thể hại tai) |
 | S3 | 5 phút liên tục + rút/cắm + kill app | Không treo, không rò interface, không vòng khôi phục | Trung bình |
 
@@ -90,6 +90,15 @@ Mỗi bước: build bản thử nghiệm trên nhánh spike, đăng pre-release
 - Ý nghĩa: **không có đường chỉ-đọc** để hỏi clock mà không claim. Muốn đọc dải tần số thật của DAC, cần claim interface 0 (Audio Control) — tức là thuộc **S1**, cần duyệt riêng.
 - Phần chưa ảnh hưởng: danh sách tần số 8–384 kHz đã có từ S4 qua `AudioDeviceInfo` (Android báo), nên thiếu `GET_RANGE` chưa chặn việc đánh giá khả thi; chỉ chặn việc kiểm tra tần số thật mà DAC chấp nhận.
 - Đồng thời, S0c cho thấy HID (`PLAY_PAUSE`, `VOL_UP`, `VOL_DOWN`) là một thiết bị nhập riêng trùng VID/PID với DAC; backend không được claim interface 3.
+
+### 8.2 Kết quả S1 (bản `v3.9.0-s1`, một lần chạy, một máy Android 12 + CX31993) [ĐO]
+- `claimInterface(0, force=false)` = false; `force=true` = **true**. Tương tự interface 1: false rồi true. Interface 3 (HID) không đụng.
+- Sau khi claim interface 0, `GET_RANGE` và `GET_CUR` **đọc được** (trước đó S0.5 không claim thì -1). Điều này **nhất quán** với giả thuyết "phải claim mới gửi được control transfer tới interface", nhưng chưa phải chứng minh cô lập (chỉ so sánh hai bản/lần chạy).
+- **Clock 9 (phát):** rời rạc 8000, 16000, 32000, 44100, 48000, 96000, **192000, 384000 Hz**; hiện tại 48000. **Không có 88200 và 176400 Hz.** Hệ quả: nhạc họ 44,1 kHz chỉ native tới 44,1 kHz; 88,2/176,4 kHz phải chuyển về 96/192 kHz (resample) hoặc không phát native. Cần nêu rõ trong thiết kế.
+- **Clock 10 (thu):** tới 96000 Hz; hiện tại 96000.
+- `setInterface(1, alt 1 = 16-bit)` = true, `setInterface(1, alt 0)` = true: kernel chấp nhận chọn alt streaming. `releaseInterface` 1 và 0 đều true, close OK. Toàn bộ mất khoảng 0,7 giây.
+- **Khôi phục: CHƯA kết luận.** Android vẫn liệt kê đầu ra USB (id không đổi) và `AudioDeviceCallback` không ghi sự kiện rút/thêm nào. Nhưng bản S1 này thoát vòng quan sát ngay lần đầu thấy đầu ra (0 ms), nên **không quan sát 15 giây** như dự định; và việc liệt kê còn thấy thiết bị **không chứng minh** âm thanh còn ra được. Chưa biết kernel có gắn lại `snd-usb-audio` hay không. Cần: (a) người test phát nhạc ngay sau S1 và báo còn ra tiếng không, (b) sửa vòng quan sát để chạy đủ thời gian.
+- Chưa có: isochronous, thông lượng, độ ổn định, bất kỳ phép đo nào ở tầng dữ liệu. S1 mới chứng minh quyền điều khiển, chưa chứng minh truyền âm thanh.
 
 ## 9. Điều cần bạn quyết định
 1. Duyệt báo cáo này (đóng Giai đoạn 1 về mặt tài liệu)?
