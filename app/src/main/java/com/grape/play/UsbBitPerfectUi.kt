@@ -101,6 +101,11 @@ fun UsbDiagnosticSection() {
         Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
             GhostButton("GỬI LOG S3") { msg = UsbClaimProbe.shareLastS3(ctx) }
         }
+        // S3c: phục hồi DAC sau khi S3 bị ngắt đột ngột (kill app). Không gửi âm thanh.
+        if (UsbClaimProbe.s3Interrupted(ctx)) T(s("Phát hiện lần S3 trước bị ngắt đột ngột. Nếu nhạc thường không có tiếng, bấm PHỤC HỒI DAC (S3c) rồi phát nhạc thường.", "The previous S3 run was cut off. If normal playback is silent, press RECOVER DAC (S3c), then play music."), 14, C.Gold, lines = 3)
+        Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+            GhostButton("PHỤC HỒI DAC (S3c)") { msg = UsbClaimProbe.recover(ctx) { msg = it } }
+        }
         if (msg.isNotEmpty()) T(msg, 14, C.Gold, lines = 2)
     }
 }
