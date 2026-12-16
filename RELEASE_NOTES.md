@@ -1,3 +1,24 @@
+# GRAPE2Play 3.8.5 — Ghi chú phát hành
+
+**Chưa kiểm chứng trên TV thật và màn AMOLED thật (chỉ có unit test, build và ảnh chụp emulator điện thoại).**
+
+- **Điện thoại — nhãn HI-RES:** hiện cạnh thông tin file ở màn Đang phát và trong hàng bài (Queue, Playlist, Thư viện) khi độ sâu bit PCM của file nguồn từ 24 trở lên (WAV/FLAC/ALAC/AIFF; 32-bit float chỉ khi header xác nhận). MP3/AAC, DSD, 16-bit hoặc thiếu thông tin: không có nhãn. Không dựa vào sample rate, tên file hay đầu ra DAC/DSP. Nhãn chỉ nêu thông số của file, không chứng minh bản thu gốc chất lượng cao; độc lập với Bit-perfect. TV không có nhãn mới.
+- **Giao diện:** nền đen thuần rộng hơn, vàng champagne sáng và rõ hơn, chữ tương phản hơn, bỏ khối kính sau dãy nút phát (điện thoại); TV chỉ đổi màu, bố cục và điều khiển giữ nguyên.
+- Bao gồm các sửa menu nhanh của bài hát (nhấn giữ chuột) của 3.8.4. Chưa thử lại trên chuột/TV thật.
+- Không thay đổi phát nhạc, giải mã, DSP, UPnP, Cast, NAS hay quét thư viện.
+
+<!-- EN -->
+# GRAPE2Play 3.8.5 — Release notes
+
+**Not tested on a real TV or AMOLED screen (unit tests, build and phone-emulator screenshots only).**
+
+- **Phone — HI-RES label:** shown next to the file info on Now Playing and in track rows (Queue, Playlist, Library) when the source file's PCM bit depth is 24 or more (WAV/FLAC/ALAC/AIFF; 32-bit float only if the header confirms it). MP3/AAC, DSD, 16-bit or missing info: no label. It never relies on sample rate, file name or DAC/DSP output. The label only describes the file's parameters, it does not prove a high-quality original recording; it is independent of Bit-perfect. No new label on TV.
+- **Look:** larger pure-black background, brighter and clearer champagne gold, higher text contrast, no glass block behind the transport buttons (phone); TV only gets the colours, layout and controls are unchanged.
+- Includes the 3.8.4 track quick-menu (mouse long-press) fixes. Not re-tested on a real mouse/TV.
+- No change to playback, decoding, DSP, UPnP, Cast, NAS or library scanning.
+
+---
+
 # GRAPE2Play 3.8.4 — Ghi chú phát hành (bản thử nghiệm cho cộng đồng)
 
 **Chưa kiểm chứng trên thiết bị thật (chỉ có unit test và build). Mong bạn thử và báo lỗi.**
