@@ -20,7 +20,7 @@ object Probe {
             if (t.sr > 0) return AudioInfo(t.sr, 1, t.ch.coerceAtLeast(2), t.kbps)
             runCatching { val rd = Remote.reader(t.path); try { val m = DsdPcm.readMeta(ReaderSource(rd)); return AudioInfo(m.rate, 1, m.channels, 0) } finally { rd.close() } }
         }
-        var sr = t.sr; var ch = t.ch; var bits = t.bits; var size = -1L
+        var sr = t.sr; var ch = t.ch; var bits = t.bits; var size = -1L; var enc = AudioInfo.ENC_UNKNOWN
         // Luôn mở file một lần: lấy dung lượng (tính bitrate thật) và đọc header FLAC/WAV nếu còn thiếu thông số (DLNA thường không báo độ sâu bit).
         runCatching {
             val rd = Remote.reader(t.path)
@@ -32,12 +32,12 @@ object Probe {
                     if (n >= 42 && String(b, 0, 4) == "fLaC") {
                         sr = (u(18) shl 12) or (u(19) shl 4) or (u(20) shr 4)
                         ch = ((u(20) shr 1) and 7) + 1
-                        bits = (((u(20) and 1) shl 4) or (u(21) shr 4)) + 1
+                        bits = (((u(20) and 1) shl 4) or (u(21) shr 4)) + 1; enc = AudioInfo.ENC_INT
                     } else if (n >= 44 && String(b, 0, 4) == "RIFF") {
                         var p = 12
                         while (p + 8 <= n) {
                             val id = String(b, p, 4); val sz = le32(b, p + 4)
-                            if (id == "fmt " && p + 24 <= n) { ch = le16(b, p + 10); sr = le32(b, p + 12); bits = le16(b, p + 22); break }
+                            if (id == "fmt " && p + 24 <= n) { ch = le16(b, p + 10); sr = le32(b, p + 12); bits = le16(b, p + 22); enc = when (le16(b, p + 8)) { 1 -> AudioInfo.ENC_INT; 3 -> AudioInfo.ENC_FLOAT; else -> AudioInfo.ENC_UNKNOWN }; break }
                             if (sz < 0) break
                             p += 8 + sz + (sz and 1)
                         }
@@ -59,7 +59,7 @@ object Probe {
             t.kbps in 1..rawKbps -> t.kbps
             else -> 0
         }
-        return AudioInfo(sr, bits, ch, kbps)
+        return AudioInfo(sr, bits, ch, kbps, enc)
     }
 }
 

@@ -264,7 +264,10 @@ fun TrackRow(i: Int, t: Track, current: Boolean, compact: Boolean = false, menu:
             CoverImage(t, Modifier.size(if (compact) 38.dp else 56.dp), if (GlassTheme.on) 10 else 4)
             Column(Modifier.weight(1f)) {
                 TM(t.title, if (compact) 16 else 19, if (current) C.Gold else C.Text, run = f || hov)
-                T("${t.artist} · ${t.ext.uppercase()}", if (compact) 12 else 14, C.Muted)
+                if (!Device.tv && remember(t.bits, t.ext) { HiRes.forTrack(t) }) Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    T("${t.artist} · ${t.ext.uppercase()}", if (compact) 12 else 14, C.Muted, Modifier.weight(1f, fill = false))
+                    HiResBadge(size = 9)
+                } else T("${t.artist} · ${t.ext.uppercase()}", if (compact) 12 else 14, C.Muted)
             }
             if (t.path in Favorites.paths.value) Icon(Icons.Filled.Favorite, null, tint = C.Gold, modifier = Modifier.size(if (compact) 16.dp else 22.dp))
             T(fmt(t.durationMs), if (compact) 12 else 14, C.Muted)

@@ -66,7 +66,7 @@ internal fun DialogFrame(title: String, back: String?, onBack: () -> Unit, onClo
         val base = if (big) (if (compactUi) Modifier.dlgW(1500).dlgH(1000) else Modifier.dlgFrac(0.8f).dlgHFrac(0.88f))
             else (if (wide && Device.tv) Modifier.dlgFrac(0.84f) else Modifier.dlgW(560)).heightIn(max = maxH)
         val surf = when (Themes.style.value) {
-            GlassTheme.ID -> base.clip(RoundedCornerShape(30.dp)).background(Color(0xFF171717).copy(alpha = 0.95f)).background(androidx.compose.ui.graphics.Brush.linearGradient(listOf(Color(0x14F4DFA8), Color(0x05FFFFFF)))).border(1.dp, androidx.compose.ui.graphics.Brush.linearGradient(listOf(Color(0x80F4DFA8), Color(0x14FFFFFF), Color(0x40D9B96C))), RoundedCornerShape(30.dp))
+            GlassTheme.ID -> base.clip(RoundedCornerShape(30.dp)).background(Color(0xFF171717).copy(alpha = 0.95f)).background(androidx.compose.ui.graphics.Brush.linearGradient(listOf(Color(0x14F4DFA8), Color(0x05FFFFFF)))).border(1.dp, androidx.compose.ui.graphics.Brush.linearGradient(listOf(Color(0x80F4DFA8), Color(0x14FFFFFF), Color(0x59EAC25C))), RoundedCornerShape(30.dp))
             5, 6, 7, 8, 9, 10 -> base.clip(RoundedCornerShape(12.dp)).background(C.Bg.copy(alpha = al)).sfPanel(12.dp)
             4 -> base.clip(RoundedCornerShape(4.dp)).background(androidx.compose.ui.graphics.Brush.verticalGradient(listOf(C.Panel.copy(alpha = al), C.Side.copy(alpha = al)))).border(1.dp, C.Line, RoundedCornerShape(4.dp))
             1 -> base.clip(RoundedCornerShape(22.dp)).background(C.Panel.copy(alpha = al))

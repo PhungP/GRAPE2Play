@@ -70,7 +70,7 @@ fun GlassNowPhone(onOut: () -> Unit, onQueue: () -> Unit) {
 @Composable
 private fun GlassCover(t: Track, modifier: Modifier) {
     val sh = RoundedCornerShape(26.dp)
-    Box(modifier.goldHalo().then(if (GlassTheme.lite.value) Modifier else Modifier.shadow(22.dp, sh, ambientColor = Color.Black, spotColor = Color.Black)).border(1.dp, Brush.linearGradient(listOf(Color(0x99F4DFA8), Color(0x14FFFFFF), Color(0x55D9B96C))), sh)) {
+    Box(modifier.goldHalo().then(if (GlassTheme.lite.value) Modifier else Modifier.shadow(22.dp, sh, ambientColor = Color.Black, spotColor = Color.Black)).border(1.dp, Brush.linearGradient(listOf(Color(0x99F4DFA8), Color(0x14FFFFFF), Color(0x66EAC25C))), sh)) {
         CoverImage(t, Modifier.fillMaxSize(), 26)
     }
 }
@@ -104,6 +104,8 @@ private fun GlassControls(t: Track, onOut: () -> Unit, onQueue: () -> Unit) {
     val res = BitPerfectProbe.evaluate(t, info, remote)
     val (grade, gl) = signalOf(res)
     val showBp = bitPerfectShown(res.status)
+    // HI-RES: tính một lần cho mỗi (bài, info) — hàm thuần trên số liệu có sẵn, không đọc file/metadata lại khi vẽ lại.
+    val showHiRes = remember(t, info) { hiResShown(Device.tv, t, info) }
     Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(4.dp)) {
         TM(t.title, 24, C.Text, Modifier.fillMaxWidth(), serif = true, bold = true)
         T(listOf(t.artist, t.album).filter { it.isNotBlank() }.joinToString(" · "), 17, C.Muted, lines = 1)
@@ -111,6 +113,7 @@ private fun GlassControls(t: Track, onOut: () -> Unit, onQueue: () -> Unit) {
         // Nhãn chỉ có khi VERIFIED; khi ẩn, hàng chỉ còn thông tin file và được căn giữa theo chiều ngang.
         FlowRow(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp, Alignment.CenterHorizontally), verticalArrangement = Arrangement.Center) {
             T(glassMeta(t, info), 14, C.Gold, Modifier.align(Alignment.CenterVertically), lines = 1)
+            if (showHiRes) HiResBadge(Modifier.align(Alignment.CenterVertically))
             if (showBp) Row(Modifier.align(Alignment.CenterVertically).clip(RoundedCornerShape(10.dp)).clickable { BitPerfectUi.open.value = true }.padding(horizontal = 6.dp, vertical = 2.dp), verticalAlignment = Alignment.CenterVertically) {
                 T("✓ " + gl + "  ⓘ", 12, grade.color, lines = 1)
             }
@@ -169,7 +172,7 @@ private fun GlassTransport() {
     val playing by Playback.playing.collectAsState()
     val shuffle by Playback.shuffle.collectAsState()
     val repeat by Playback.repeat.collectAsState()
-    Row(Modifier.fillMaxWidth().glassPanel(32.dp).padding(horizontal = 8.dp, vertical = 6.dp), horizontalArrangement = Arrangement.SpaceEvenly, verticalAlignment = Alignment.CenterVertically) {
+    Row(Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 6.dp), horizontalArrangement = Arrangement.SpaceEvenly, verticalAlignment = Alignment.CenterVertically) {   // không còn khối kính nổi sau dãy nút điều khiển
         GlassIcon(Icons.Filled.Shuffle, "Ngẫu nhiên", 22, if (shuffle) C.Gold else C.Muted) { Playback.toggleShuffle() }
         GlassIcon(Icons.Filled.SkipPrevious, "Bài trước", 36, C.Text) { Playback.prev() }
         val src = remember { MutableInteractionSource() }
@@ -192,7 +195,7 @@ private fun GlassTransport() {
 private fun GlassIcon(icon: ImageVector, desc: String, size: Int, tint: Color, onClick: () -> Unit) {
     val src = remember { MutableInteractionSource() }
     val pressed by src.collectIsPressedAsState()
-    Box(Modifier.size(48.dp).clip(CircleShape).background(if (pressed) Color(0x33EACB82) else Color.Transparent).clickable(src, null, onClick = onClick), contentAlignment = Alignment.Center) {
+    Box(Modifier.size(48.dp).clip(CircleShape).background(if (pressed) Color(0x33F8D97E) else Color.Transparent).clickable(src, null, onClick = onClick), contentAlignment = Alignment.Center) {
         Icon(icon, desc, tint = if (pressed) HiEnd.WarmGold else tint, modifier = Modifier.size(size.dp))
     }
 }

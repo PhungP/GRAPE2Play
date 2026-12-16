@@ -22,7 +22,9 @@ data class Track(
     val sourceName: String get() = if (src == "local") (if (path.startsWith("/storage/emulated") || path.startsWith("/sdcard")) (if (Device.tv) "Bộ nhớ TV" else "Bộ nhớ máy") else "USB") else SourceStore.name(src)
 }
 
-data class AudioInfo(val sampleRate: Int, val bits: Int, val channels: Int, val bitrateKbps: Int)
+data class AudioInfo(val sampleRate: Int, val bits: Int, val channels: Int, val bitrateKbps: Int, val enc: Int = ENC_UNKNOWN) {
+    companion object { const val ENC_UNKNOWN = 0; const val ENC_INT = 1; const val ENC_FLOAT = 2 }
+}
 data class Group(val key: String, val title: String, val subtitle: String, val tracks: List<Track>)
 enum class Tab(val label: String) {
     FOLDER("Thư mục"), ALBUM("Album"), ARTIST("Nghệ sĩ"), ALBUMARTIST("Nghệ sĩ album"), YEAR("Năm"), GENRE("Thể loại"), SONG("Bài hát"),
