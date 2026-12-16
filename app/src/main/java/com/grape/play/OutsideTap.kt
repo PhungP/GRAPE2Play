@@ -39,3 +39,30 @@ object PlatformTouchRule {
     fun closes(action: Int, outsideBounds: Boolean, cancelOnTouchOutside: Boolean) =
         cancelOnTouchOutside && ((action == UP && outsideBounds) || action == OUTSIDE)
 }
+
+/**
+ * Phím OK/Enter nhấn-giữ trên remote (hoặc chuột bay gửi phím): menu mở ra lúc phím còn đang giữ, nên các KeyDown lặp và KeyUp cuối của CÚ GIỮ ĐÓ
+ * được giao cho cửa sổ menu, trong khi KeyDown đầu tiên (repeat = 0) đã thuộc về hàng nguồn. Compose 1.6.8: `clickable` coi KeyUp của Enter/DPAD_CENTER là
+ * một cú click KHÔNG cần KeyDown trước (ClickableNode.onKeyEvent: `event.isClick -> onClick()`), nên KeyUp lạc này kích hoạt mục đang có tiêu điểm
+ * (mục đầu tiên, tiêu điểm được đặt sau khi mở) → làm việc của mục đó rồi đóng menu: đúng triệu chứng "nhả là menu đóng".
+ *
+ * Quy tắc (cùng tinh thần [OutsideTap], không timer, không cờ toàn cục): một phím chỉ được coi là của cửa sổ này nếu cửa sổ đã thấy KeyDown ĐẦU TIÊN (repeat = 0)
+ * của nó. KeyDown lặp và KeyUp của phím chưa từng bắt đầu ở đây là "dư âm của cú giữ mở menu" → bỏ qua. Phím bắt đầu trong menu thì hoạt động bình thường
+ * (D-pad lên/xuống, OK chọn mục, Back…).
+ */
+class KeyGesture {
+    private val started = HashSet<Int>()
+
+    companion object {
+        /** Đúng tập phím mà Compose `clickable` coi là "click khi nhả": DPAD_CENTER (23), ENTER (66), NUMPAD_ENTER (160). Phím khác (Back, ▲▼◀▶…) không bị đụng tới. */
+        fun isClickKey(code: Int) = code == 23 || code == 66 || code == 160
+    }
+
+    /** true = để sự kiện đi tiếp; false = bỏ qua (dư âm của cú giữ đã mở menu). */
+    fun onKeyDown(code: Int, repeatCount: Int): Boolean {
+        if (repeatCount == 0) { started.add(code); return true }
+        return code in started
+    }
+
+    fun onKeyUp(code: Int): Boolean = started.remove(code)
+}

@@ -12,6 +12,7 @@ import androidx.compose.material.icons.filled.MusicNote
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.*
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -160,6 +161,24 @@ fun Focusable(onClick: () -> Unit, modifier: Modifier = Modifier, shape: Shape =
     val bgTarget = if (f || selected) selColor else Color.Transparent
     val bgNow = if (GlassTheme.on && !GlassTheme.lite.value) androidx.compose.animation.animateColorAsState(bgTarget, androidx.compose.animation.core.tween(140), label = "focusBg").value else bgTarget
     if (requester != null) m = m.focusRequester(requester)
+    // Chẩn đoán menu nhấn-giữ (chỉ ghi): hàng có onLong = nguồn của menu bài hát; cài lớp ghi MotionEvent thô lên cửa sổ chứa nó
+    // và quan sát sự kiện con trỏ của Compose ở pha Initial (không tiêu thụ).
+    if (onLong != null) {
+        val hostView = androidx.compose.ui.platform.LocalView.current
+        LaunchedEffect(hostView) {
+            val w = (hostView.parent as? androidx.compose.ui.window.DialogWindowProvider)?.window ?: (hostView.context as? android.app.Activity)?.window
+            TrackMenuDiag.hook(w, if (hostView.parent is androidx.compose.ui.window.DialogWindowProvider) "nguồn:hộp thoại" else "nguồn:chính")
+        }
+        m = m.pointerInput(Unit) {
+            awaitPointerEventScope {
+                while (true) {
+                    val e = awaitPointerEvent(androidx.compose.ui.input.pointer.PointerEventPass.Initial)
+                    val c = e.changes.firstOrNull() ?: continue
+                    if (e.type != androidx.compose.ui.input.pointer.PointerEventType.Move) TrackMenuDiag.log("[hàng] Compose ${e.type} ${c.type} pressed=${c.pressed} consumed=${c.isConsumed}")
+                }
+            }
+        }
+    }
     Box(
         m.onFocusChanged { f = it.isFocused; if (it.isFocused) onFocus?.invoke() }
             .onPreviewKeyEvent { e ->

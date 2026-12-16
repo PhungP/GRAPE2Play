@@ -32,7 +32,7 @@ object TrackMenu {
     val target = mutableStateOf<Target?>(null)
     /** Các bài cần thêm vào playlist (một bài từ menu bài hát, hoặc cả nhóm từ nút "＋ Danh sách"). */
     val pickPlaylist = mutableStateOf<List<Track>?>(null)
-    fun open(t: Track, ctx: Ctx = Ctx.Library) { AppLog.i("TrackMenu", "mở menu bài hát (${ctx::class.java.simpleName})"); target.value = Target(t, ctx) }
+    fun open(t: Track, ctx: Ctx = Ctx.Library) { TrackMenuDiag.begin(ctx::class.java.simpleName); target.value = Target(t, ctx) }
 }
 
 @Composable
@@ -55,8 +55,9 @@ private fun TrackMenuDialog(tg: TrackMenu.Target) {
     val fav = t.path in Favorites.paths.value
     val queue by Playback.queue.collectAsState()
     val cur by Playback.index.collectAsState()
-    fun close() { TrackMenu.target.value = null }
-    Frame(onDismiss = { AppLog.i("TrackMenu", "đóng: Back/yêu cầu hệ thống"); close() }, ownOutside = true, onOutside = { AppLog.i("TrackMenu", "đóng: nhấn ra ngoài"); close() }) {
+    fun close() { TrackMenuDiag.log("TrackMenu.target = null"); TrackMenu.target.value = null }
+    Frame(onDismiss = { TrackMenuDiag.log("onDismissRequest (Back/yêu cầu hệ thống)"); TrackMenuDiag.end("onDismissRequest"); close() }, ownOutside = true,
+        onOutside = { TrackMenuDiag.log("onOutside (nhấn ra ngoài)"); TrackMenuDiag.end("onOutside"); close() }) {
         T(t.title, 20, serif = true, lines = 2)
         T(t.artist, 14, C.Muted, lines = 1)
         MenuItem(if (fav) "♥  Bỏ yêu thích" else "♡  Yêu thích", first) { Favorites.toggle(t); close() }

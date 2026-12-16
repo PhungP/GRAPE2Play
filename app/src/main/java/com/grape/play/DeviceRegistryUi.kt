@@ -24,6 +24,7 @@ import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.input.key.onKeyEvent
+import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.input.pointer.PointerEventType
 import androidx.compose.ui.input.pointer.changedToDown
 import androidx.compose.ui.input.pointer.changedToUp
@@ -117,10 +118,29 @@ internal fun Frame(onDismiss: () -> Unit, ownOutside: Boolean = false, onOutside
         // QUAN TRỌNG: LocalFocusManager phải đọc BÊN TRONG nội dung Dialog (cửa sổ riêng). Đọc ở ngoài sẽ là FocusManager của cửa sổ chính,
         // khiến phím ▲/▼ di chuyển tiêu điểm của trang bên dưới ("con trỏ nhảy sang menu khác của app").
         val fm = androidx.compose.ui.platform.LocalFocusManager.current
+        if (ownOutside) {
+            val v = androidx.compose.ui.platform.LocalView.current
+            androidx.compose.runtime.DisposableEffect(Unit) {
+                TrackMenuDiag.log("[menu] hộp thoại được tạo (composition)")
+                TrackMenuDiag.hook((v.parent as? androidx.compose.ui.window.DialogWindowProvider)?.window, "menu")
+                v.post { TrackMenuDiag.log("[menu] hộp thoại đã gắn vào cửa sổ, attached=${v.isAttachedToWindow}") }
+                onDispose { TrackMenuDiag.log("[menu] hộp thoại bị huỷ") }
+            }
+        }
+        val keys = remember { KeyGesture() }
         val card: @Composable () -> Unit = {
             Column(
                 (if (compact) Modifier.dlgW(560) else Modifier.dlgFrac(0.5f)).dlgH(1400).clip(RoundedCornerShape(14.dp)).background(C.Dlg)
                     .border(1.dp, C.Line, RoundedCornerShape(14.dp))
+                    .then(if (ownOutside) Modifier.onPreviewKeyEvent { ev ->
+                        // Dư âm phím OK/Enter của cú giữ đã mở menu (KeyDown lặp / KeyUp không có KeyDown đầu tiên trong cửa sổ này): không cho kích hoạt mục.
+                        val code = ev.nativeKeyEvent.keyCode
+                        val pass = if (!KeyGesture.isClickKey(code)) true
+                                   else if (ev.type == androidx.compose.ui.input.key.KeyEventType.KeyDown) keys.onKeyDown(code, ev.nativeKeyEvent.repeatCount)
+                                   else if (ev.type == androidx.compose.ui.input.key.KeyEventType.KeyUp) keys.onKeyUp(code) else true
+                        if (!pass) TrackMenuDiag.log("[menu] bỏ qua phím dư âm của cú giữ mở menu: ${ev.type} ${android.view.KeyEvent.keyCodeToString(code)} repeat=${ev.nativeKeyEvent.repeatCount}")
+                        !pass
+                    } else Modifier)
                     .then(if (ownOutside) Modifier.pointerInput(Unit) {
                         // Chạm vào thân menu (kể cả chỗ không phải nút) không bao giờ là "ra ngoài": đánh dấu đã xử lý để lớp nền phía ngoài bỏ qua.
                         awaitPointerEventScope { while (true) { val e = awaitPointerEvent(); e.changes.forEach { if (it.changedToDown() || it.changedToUp()) it.consume() } } }
@@ -143,6 +163,15 @@ internal fun Frame(onDismiss: () -> Unit, ownOutside: Boolean = false, onOutside
             val slop = androidx.compose.ui.platform.LocalViewConfiguration.current.touchSlop
             val tap = remember(slop) { OutsideTap(slop) }
             Box(Modifier.fillMaxSize().pointerInput(Unit) {
+                // chỉ quan sát (Initial, không tiêu thụ): mọi sự kiện Compose tới cửa sổ menu
+                awaitPointerEventScope {
+                    while (true) {
+                        val e = awaitPointerEvent(androidx.compose.ui.input.pointer.PointerEventPass.Initial)
+                        val c = e.changes.firstOrNull() ?: continue
+                        if (e.type != PointerEventType.Move) TrackMenuDiag.log("[menu/nền] Compose ${e.type} ${c.type} pressed=${c.pressed} consumed=${c.isConsumed} xy=${c.position.x.toInt()},${c.position.y.toInt()}")
+                    }
+                }
+            }.pointerInput(Unit) {
                 awaitPointerEventScope {
                     while (true) {
                         val e = awaitPointerEvent()
@@ -151,7 +180,7 @@ internal fun Frame(onDismiss: () -> Unit, ownOutside: Boolean = false, onOutside
                         when (e.type) {
                             PointerEventType.Press -> tap.onDown(c.position.x, c.position.y)
                             PointerEventType.Move -> tap.onMove(c.position.x, c.position.y)
-                            PointerEventType.Release -> if (tap.onUp()) { AppLog.i("TrackMenu", "nhấn ra ngoài (${c.type})"); onOutside() }
+                            PointerEventType.Release -> if (tap.onUp()) { TrackMenuDiag.log("[menu/nền] nhấn ra ngoài hoàn chỉnh (DOWN+UP trong cửa sổ menu, ${c.type})"); onOutside() }
                             else -> {}
                         }
                     }
