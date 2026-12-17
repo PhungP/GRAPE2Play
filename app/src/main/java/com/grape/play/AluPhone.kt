@@ -97,7 +97,7 @@ internal fun AluPhoneNow(onOut: () -> Unit, onQueue: () -> Unit) {
         return
     }
     val dsd = t.ext == "dsf" || t.ext == "dff"
-    val cover: @Composable (Modifier) -> Unit = { m -> CoverImage(t, m, 0) }
+    val cover: @Composable (Modifier) -> Unit = { m -> CoverImage(t, m, 0, hiRes = true) }
     val infoBox: @Composable () -> Unit = {
         Column(Modifier.fillMaxWidth().padding(12.dp, 10.dp)) {
             T(glassMeta(t, info), 14, AluAmberInk, bold = true)

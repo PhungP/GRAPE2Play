@@ -555,7 +555,7 @@ internal fun SciFiPhoneNow(onOut: () -> Unit, onQueue: () -> Unit) {
     val fav = t.path in Favorites.paths.value
     val cover: @Composable (Modifier) -> Unit = { m ->
         Box(m.border(1.dp, C.Gold.copy(alpha = .45f))) {
-            CoverImage(t, Modifier.fillMaxSize(), 0)
+            CoverImage(t, Modifier.fillMaxSize(), 0, hiRes = true)
         }
     }
     val controls: @Composable () -> Unit = {

@@ -121,9 +121,9 @@ private fun MobileTopBar(cur: Screen, onNav: (Screen) -> Unit) {
         Row(Modifier.fillMaxWidth().then(if (GlassTheme.on) Modifier.glassPanel(24.dp) else Modifier.clip(shape).background(C.Panel).border(1.dp, C.Line, shape)).padding(4.dp), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
             NAV.forEach { n ->
                 val sel = n.s == active
-                val seg = if (GlassTheme.on) RoundedCornerShape(20.dp) else RoundedCornerShape(10.dp)
+                val seg = if (GlassTheme.on) RoundedCornerShape(10.dp) else RoundedCornerShape(10.dp)
                 Row(
-                    Modifier.weight(1f).clip(seg).background(if (sel) C.Sel else Color.Transparent).clickable { onNav(n.s) }.padding(vertical = 9.dp),
+                    Modifier.weight(1f).clip(seg).then(if (sel && GlassTheme.on) Modifier.background(HiEnd.SelFill).border(1.dp, HiEnd.SelStroke, seg) else Modifier.background(if (sel) C.Sel else Color.Transparent)).clickable { onNav(n.s) }.padding(vertical = 9.dp),
                     horizontalArrangement = Arrangement.Center, verticalAlignment = Alignment.CenterVertically,
                 ) {
                     Icon(n.icon, null, tint = if (sel) C.Gold else C.Muted, modifier = Modifier.size(20.dp))
@@ -350,13 +350,13 @@ private fun MobileNow(onOut: () -> Unit) {
         return
     }
     if (land) Row(Modifier.fillMaxSize().padding(16.dp), horizontalArrangement = Arrangement.spacedBy(24.dp), verticalAlignment = Alignment.CenterVertically) {
-        CoverImage(t, Modifier.fillMaxHeight(0.92f).aspectRatio(1f), 14)
+        CoverImage(t, Modifier.fillMaxHeight(0.92f).aspectRatio(1f), if (GlassTheme.on) 8 else 14, hiRes = true)
         Column(Modifier.weight(1f).verticalScroll(rememberScrollState())) { NowControls(t, onOut) { showQueue = true } }
     } else Column(
         Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(start = 20.dp, end = 20.dp, top = 14.dp, bottom = 28.dp),
         horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(14.dp),
     ) {
-        CoverImage(t, Modifier.widthIn(max = 420.dp).fillMaxWidth(0.84f).aspectRatio(1f), 14)
+        CoverImage(t, Modifier.widthIn(max = 420.dp).fillMaxWidth(0.84f).aspectRatio(1f), if (GlassTheme.on) 8 else 14, hiRes = true)
         NowControls(t, onOut) { showQueue = true }
     }
     if (showQueue) QueueDialog { showQueue = false }

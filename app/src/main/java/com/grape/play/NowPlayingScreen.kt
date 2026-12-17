@@ -111,7 +111,7 @@ private fun NowPlayingBody(onNav: (Screen) -> Unit, onAdd: () -> Unit, onOut: ()
             // Ảnh bìa và hộp thông số chia đôi bằng nhau, đường giữa trùng với đường giữa của hàng hộp bên dưới và với nút Phát/Dừng
             Column(if (alu) Modifier.fillMaxWidth().height(AluMergedH).aluScreen() else Modifier) {   // Nhôm: ảnh bìa + thông số + VU/thiết bị nhận gộp một màn hình, ngăn bằng vạch mực đen
             Row(horizontalArrangement = Arrangement.spacedBy(if (alu) 0.dp else 14.dp)) {
-                CoverImage(t, Modifier.weight(1f).height(COVER.dp).then(if (GlassTheme.on) Modifier.goldHalo() else Modifier), if (alu) 0 else if (GlassTheme.on) 22 else 10)
+                CoverImage(t, Modifier.weight(1f).height(COVER.dp).then(if (GlassTheme.on) Modifier.goldHalo() else Modifier), if (alu) 0 else if (GlassTheme.on) 10 else 10)
                 if (alu) AluDivV(Modifier.height(COVER.dp))
                 Column(Modifier.weight(1f).height(COVER.dp).then(if (alu) Modifier.padding(12.dp, 10.dp) else Modifier)) {
                     if (t == null) {

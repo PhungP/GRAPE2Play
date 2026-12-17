@@ -195,7 +195,7 @@ fun Focusable(onClick: () -> Unit, modifier: Modifier = Modifier, shape: Shape =
             }
             .clip(sh)
             .background(bgNow)
-            .then(if (f) Modifier.border(3.dp, ring, sh) else Modifier)
+            .then(if (f) Modifier.border(3.dp, ring, sh) else if (selected && GlassTheme.on) Modifier.border(1.dp, HiEnd.SelStroke, sh) else Modifier)
             // Nhấn giữ bằng cảm ứng (điện thoại) = cùng hành động phụ như giữ OK / phím Menu trên remote
             .combinedClickable(onClick = { if (longDone[0]) longDone[0] = false else onClick() }, onLongClick = onLong),
     ) { content(f) }
@@ -205,7 +205,7 @@ fun Focusable(onClick: () -> Unit, modifier: Modifier = Modifier, shape: Shape =
 fun Pill(text: String) = Box(Modifier.clip(CircleShape).background(C.Gold.copy(alpha = 0.10f)).border(0.8.dp, C.Gold.copy(alpha = 0.55f), CircleShape).padding(horizontal = 14.dp, vertical = 5.dp)) { T(text, 12, C.Gold, bold = true) }
 
 @Composable
-fun CoverImage(t: Track?, modifier: Modifier = Modifier, corner: Int = 6) {
+fun CoverImage(t: Track?, modifier: Modifier = Modifier, corner: Int = 6, hiRes: Boolean = false) {
     val bmp by produceState<Bitmap?>(null, t?.src, t?.path, t?.size, t?.mtime, t?.folder, t?.album) {
         value = null   // đổi bài: bỏ ngay ảnh cũ, không giữ ảnh của bài trước trong lúc tải
         value = if (t == null) null else Covers.get(t)
@@ -218,6 +218,11 @@ fun CoverImage(t: Track?, modifier: Modifier = Modifier, corner: Int = 6) {
         if (b != null) Image(b.asImageBitmap(), null, Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
         else if (t == null) Icon(Icons.Filled.MusicNote, null, tint = C.Dim, modifier = Modifier.align(Alignment.Center).fillMaxSize(0.4f))
         else GeneratedCover(t.album.hashCode())
+        // Nhãn Hi-Res vuông ở góc dưới phải ảnh bìa — chỉ bật ở màn hình đang phát trên điện thoại/máy tính bảng
+        if (hiRes && t != null && !Device.tv) {
+            val info by Playback.info.collectAsState()
+            if (remember(t, info) { hiResShown(Device.tv, t, info) }) HiResCornerBadge()
+        }
     }
 }
 
@@ -280,7 +285,7 @@ fun TrackRow(i: Int, t: Track, current: Boolean, compact: Boolean = false, menu:
 fun uiShapeOf(shape: Shape): Shape {
     if (shape === androidx.compose.foundation.shape.CircleShape || shape !is RoundedCornerShape) return shape
     return when (Themes.style.value) {
-        GlassTheme.ID -> RoundedCornerShape(18.dp)
+        GlassTheme.ID -> RoundedCornerShape(10.dp)
         5 -> ChamferShape(7.dp)
         in 6..15 -> RoundedCornerShape((Brands.cur?.radius ?: 8).dp)
         4 -> RoundedCornerShape(3.dp)

@@ -69,9 +69,9 @@ fun GlassNowPhone(onOut: () -> Unit, onQueue: () -> Unit) {
 /** Ảnh bìa lớn, bo mềm, viền vàng mảnh, một bóng đổ duy nhất. */
 @Composable
 private fun GlassCover(t: Track, modifier: Modifier) {
-    val sh = RoundedCornerShape(26.dp)
+    val sh = RoundedCornerShape(12.dp)
     Box(modifier.goldHalo().then(if (GlassTheme.lite.value) Modifier else Modifier.shadow(22.dp, sh, ambientColor = Color.Black, spotColor = Color.Black)).border(1.dp, Brush.linearGradient(listOf(Color(0x99F4DFA8), Color(0x14FFFFFF), Color(0x66EAC25C))), sh)) {
-        CoverImage(t, Modifier.fillMaxSize(), 26)
+        CoverImage(t, Modifier.fillMaxSize(), 12, hiRes = true)
     }
 }
 
@@ -104,8 +104,6 @@ private fun GlassControls(t: Track, onOut: () -> Unit, onQueue: () -> Unit) {
     val res = BitPerfectProbe.evaluate(t, info, remote)
     val (grade, gl) = signalOf(res)
     val showBp = bitPerfectShown(res.status)
-    // HI-RES: tính một lần cho mỗi (bài, info) — hàm thuần trên số liệu có sẵn, không đọc file/metadata lại khi vẽ lại.
-    val showHiRes = remember(t, info) { hiResShown(Device.tv, t, info) }
     Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(4.dp)) {
         TM(t.title, 24, C.Text, Modifier.fillMaxWidth(), serif = true, bold = true)
         T(listOf(t.artist, t.album).filter { it.isNotBlank() }.joinToString(" · "), 17, C.Muted, lines = 1)
@@ -113,8 +111,7 @@ private fun GlassControls(t: Track, onOut: () -> Unit, onQueue: () -> Unit) {
         // Nhãn chỉ có khi VERIFIED; khi ẩn, hàng chỉ còn thông tin file và được căn giữa theo chiều ngang.
         FlowRow(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp, Alignment.CenterHorizontally), verticalArrangement = Arrangement.Center) {
             T(glassMeta(t, info), 14, C.Gold, Modifier.align(Alignment.CenterVertically), lines = 1)
-            if (showHiRes) HiResBadge(Modifier.align(Alignment.CenterVertically))
-            if (showBp) Row(Modifier.align(Alignment.CenterVertically).clip(RoundedCornerShape(10.dp)).clickable { BitPerfectUi.open.value = true }.padding(horizontal = 6.dp, vertical = 2.dp), verticalAlignment = Alignment.CenterVertically) {
+            if (showBp) Row(Modifier.align(Alignment.CenterVertically).clip(RoundedCornerShape(6.dp)).clickable { BitPerfectUi.open.value = true }.padding(horizontal = 6.dp, vertical = 2.dp), verticalAlignment = Alignment.CenterVertically) {
                 T("✓ " + gl + "  ⓘ", 12, grade.color, lines = 1)
             }
         }
@@ -181,7 +178,7 @@ private fun GlassTransport() {
         Box(
             Modifier.graphicsLayer { scaleX = sc; scaleY = sc }.size(72.dp)
                 .then(if (GlassTheme.lite.value) Modifier else Modifier.shadow(if (pressed) 26.dp else 16.dp, CircleShape, ambientColor = HiEnd.Champagne, spotColor = HiEnd.Champagne))
-                .clip(CircleShape).background(Brush.linearGradient(listOf(HiEnd.WarmGold, HiEnd.Champagne, HiEnd.MutedGold)))
+                .clip(CircleShape).background(Brush.linearGradient(listOf(HiEnd.WarmGold, HiEnd.Champagne, Color(0xFFC79A3E))))
                 .border(1.dp, Color(0x66FFFFFF), CircleShape)
                 .clickable(src, null) { Playback.toggle() },
             contentAlignment = Alignment.Center,
@@ -202,7 +199,7 @@ private fun GlassIcon(icon: ImageVector, desc: String, size: Int, tint: Color, o
 
 @Composable
 private fun GlassAction(icon: ImageVector, label: String, tint: Color, onClick: () -> Unit) =
-    Column(Modifier.clip(RoundedCornerShape(14.dp)).clickable(onClick = onClick).padding(horizontal = 12.dp, vertical = 4.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+    Column(Modifier.clip(RoundedCornerShape(8.dp)).clickable(onClick = onClick).padding(horizontal = 12.dp, vertical = 4.dp), horizontalAlignment = Alignment.CenterHorizontally) {
         Icon(icon, label, tint = tint, modifier = Modifier.size(22.dp))
         T(label, 12, C.Muted)
     }

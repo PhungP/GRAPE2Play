@@ -31,13 +31,16 @@ object HiEnd {
     val Silver = Color(0xFFB7B5AF)      // trước: A9A7A2
     val TextMain = Color(0xFFFAF7EF)    // trước: F3F0E8
     /** Vàng chuyển sắc dùng cho thanh tiến trình, nút Phát/Dừng. */
-    val GoldBrush: Brush get() = Brush.horizontalGradient(listOf(MutedGold, Champagne, WarmGold))
+    val GoldBrush: Brush get() = Brush.horizontalGradient(listOf(Color(0xFFC79A3E), Champagne, WarmGold))   // v3.8.7: đầu thanh vàng đậm ấm (không còn nâu xám) như ảnh mẫu
+    /** Viền + nền nút/phân đoạn đang chọn (viên thuốc vàng như ảnh mẫu). */
+    val SelFill: Brush get() = Brush.verticalGradient(listOf(Color(0x66E2B04A), Color(0x33B98425)))
+    val SelStroke: Brush get() = Brush.linearGradient(listOf(Color(0xFFF8D97E), Color(0x99C79A3E), Color(0xFFEAC25C)))
 }
 
 object GlassTheme {
     const val ID = 20
     private val pal = Palette("hiend", "Liquid Glass Hi-End",
-        HiEnd.PureBlack, Color(0x1AFFFFFF), Color(0x12FFFFFF), Color(0x40F8D97E), Color(0x4DFFFFFF), Color(0x2EEAC25C),
+        HiEnd.PureBlack, Color(0x14FFFFFF), Color(0x0FFFFFFF), Color(0x40F8D97E), Color(0x4DFFFFFF), Color(0x3DE2B04A),
         HiEnd.Champagne, HiEnd.TextMain, HiEnd.Silver, HiEnd.MutedGold, HiEnd.WarmGold)
     /** Chế độ giảm hiệu ứng: bỏ các quầng sáng, chỉ còn nền chuyển sắc đơn giản. Tự bật trên máy RAM thấp. */
     val lite = androidx.compose.runtime.mutableStateOf(false)
@@ -61,12 +64,25 @@ object GlassTheme {
  */
 fun Modifier.glassBackdrop(): Modifier = this.drawBehind {
     val w = size.width; val h = size.height; val r = maxOf(w, h)
-    drawRect(Brush.verticalGradient(0f to HiEnd.PureBlack, 0.68f to HiEnd.PureBlack, 0.88f to Color(0xFF060401), 1f to Color(0xFF17110A), startY = 0f, endY = h))
+    // Nền: đen ấm (hơi nâu ở đáy) như ảnh mẫu — vẫn đen thuần ở nửa trên để tiết kiệm OLED.
+    drawRect(Brush.verticalGradient(0f to HiEnd.PureBlack, 0.55f to Color(0xFF050403), 0.82f to Color(0xFF0C0904), 1f to Color(0xFF1A1208), startY = 0f, endY = h))
     if (GlassTheme.lite.value) return@drawBehind
-    fun glow(cx: Float, cy: Float, rad: Float, a: Float) =
-        drawCircle(Brush.radialGradient(listOf(HiEnd.Champagne.copy(alpha = a), Color.Transparent), Offset(cx * w, cy * h), rad * r), rad * r, Offset(cx * w, cy * h))
-    glow(.85f, .02f, .45f, .06f)   // dịu hơn: nền đen AMOLED sâu hơn, không quầng mạnh
-    glow(.10f, 1.0f, .5f, .11f)
+    fun glow(cx: Float, cy: Float, rad: Float, a: Float, c: Color = HiEnd.Champagne) =
+        drawCircle(Brush.radialGradient(listOf(c.copy(alpha = a), Color.Transparent), Offset(cx * w, cy * h), rad * r), rad * r, Offset(cx * w, cy * h))
+    // Quầng vàng ấm: mạnh nhất ở góc dưới trái, nhẹ ở góc trên phải (theo ảnh mẫu)
+    glow(.06f, .94f, .62f, .30f, Color(0xFFE2A93C))
+    glow(.55f, 1.02f, .55f, .14f, Color(0xFFC98A22))
+    glow(.98f, .04f, .50f, .16f, Color(0xFFE8B64A))
+    // Hai dải lụa vàng bóng mờ (chỉ 2 đường, không dày đặc): dải dưới và dải phải-trên.
+    fun silk(x0: Float, y0: Float, x1: Float, y1: Float, c1x: Float, c1y: Float, c2x: Float, c2y: Float, glowA: Float, lineA: Float) {
+        val path = androidx.compose.ui.graphics.Path().apply { moveTo(x0 * w, y0 * h); cubicTo(c1x * w, c1y * h, c2x * w, c2y * h, x1 * w, y1 * h) }
+        val gold = Brush.linearGradient(listOf(Color(0xFFFFE08A), Color(0xFFE2A93C), Color(0x00E2A93C)), Offset(x0 * w, y0 * h), Offset(x1 * w, y1 * h))
+        drawPath(path, gold, alpha = glowA * .5f, style = androidx.compose.ui.graphics.drawscope.Stroke(r * .060f))   // quầng rộng, rất mờ
+        drawPath(path, gold, alpha = glowA, style = androidx.compose.ui.graphics.drawscope.Stroke(r * .020f))
+        drawPath(path, gold, alpha = lineA, style = androidx.compose.ui.graphics.drawscope.Stroke(1.6f))               // một đường sáng mảnh
+    }
+    silk(-.05f, .88f, 1.05f, .97f, .30f, .70f, .62f, 1.02f, .20f, .55f)
+    silk(.70f, -.04f, 1.05f, .34f, .90f, .02f, 1.0f, .16f, .12f, .38f)
 }
 
 /** Quầng sáng vàng nằm sau ảnh bìa (vẽ phía sau nội dung). Giảm hiệu ứng: tắt. */
@@ -77,8 +93,8 @@ fun Modifier.goldHalo(strength: Float = 0.15f): Modifier = if (GlassTheme.lite.v
 
 /** Khối kính: nền trắng mờ chuyển sắc, viền mảnh có vệt phản chiếu sáng ở góc trên trái. */
 fun Modifier.glassPanel(r: Dp = 24.dp): Modifier {
-    val sh = RoundedCornerShape(r)
+    val sh = RoundedCornerShape(r * 0.5f)   // v3.8.8: giảm độ bo một nửa cho mọi khối kính
     return this.clip(sh)
-        .background(Brush.verticalGradient(listOf(Color(0x2BFFFFFF), Color(0x10FFFFFF), Color(0x08FFFFFF))))   // highlight mép trên → chìm nhẹ ở đáy
-        .border(1.dp, Brush.linearGradient(listOf(Color(0x8CF4DFA8), Color(0x14FFFFFF), Color(0x59EAC25C))), sh)
+        .background(Brush.verticalGradient(listOf(Color(0x1FFFFFFF), Color(0x0A000000), Color(0x14000000))))   // highlight mép trên → chìm nhẹ ở đáy
+        .border(1.dp, Brush.linearGradient(listOf(Color(0x66F4DFA8), Color(0x14FFFFFF), Color(0x40EAC25C))), sh)
 }

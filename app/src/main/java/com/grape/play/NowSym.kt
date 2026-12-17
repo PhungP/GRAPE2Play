@@ -222,7 +222,7 @@ private fun SymBody(style: Int, tv: Boolean, onOut: () -> Unit, onQueue: () -> U
             }
 
             @Composable
-            fun Cover(m: Modifier) = CoverImage(t, m, if (style == 3) 28 else 20)
+            fun Cover(m: Modifier) = CoverImage(t, m, if (style == 3) 28 else 20, hiRes = true)
 
             val padH = if (tv) 48.dp else if (wide) 24.dp else 22.dp
             val padV = if (tv) 32.dp else 14.dp

@@ -74,7 +74,7 @@ fun DetailPanel(modifier: Modifier = Modifier, scroll: Boolean = false, content:
 @Composable
 fun PrimaryButton(text: String, modifier: Modifier = Modifier, requester: FocusRequester? = null, onClick: () -> Unit) {
     val gl = GlassTheme.on
-    val shape = RoundedCornerShape(if (gl) 24.dp else 10.dp)
+    val shape = RoundedCornerShape(if (gl) 12.dp else 10.dp)
     // Khi nhận focus nền chuyển sang tối (C.Sel) nên chữ đổi sang màu vàng để vẫn đọc được.
     Focusable(onClick, modifier.clip(shape).then(if (gl) Modifier.background(HiEnd.GoldBrush) else Modifier.background(C.Gold)), shape, requester = requester, ring = C.Text) { f ->
         T(text, 19, if (f) C.Gold else C.Bg, Modifier.padding(26.dp, 12.dp), bold = true)
@@ -84,7 +84,7 @@ fun PrimaryButton(text: String, modifier: Modifier = Modifier, requester: FocusR
 /** Nút phụ: viền mảnh, chữ sáng. */
 @Composable
 fun GhostButton(text: String, modifier: Modifier = Modifier, color: Color = C.Text, requester: FocusRequester? = null, onClick: () -> Unit) {
-    val shape = RoundedCornerShape(if (GlassTheme.on) 24.dp else 10.dp)
+    val shape = RoundedCornerShape(if (GlassTheme.on) 12.dp else 10.dp)
     Box(modifier.clip(shape).then(if (GlassTheme.on) Modifier.background(Color(0x14FFFFFF)) else Modifier).border(1.dp, if (GlassTheme.on) C.Line else C.Dim, shape)) {
         Focusable(onClick, Modifier, shape, requester = requester) { T(text, 19, color, Modifier.padding(24.dp, 12.dp)) }
     }

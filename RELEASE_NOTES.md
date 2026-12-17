@@ -1,3 +1,24 @@
+# GRAPE2Play 3.8.6 — Ghi chú phát hành
+
+**Chưa kiểm chứng trên thiết bị thật (chưa biên dịch và chưa chạy thử).**
+
+- **Điện thoại — nhãn HI-RES:** chuyển sang góc dưới bên phải ảnh bìa của bài đang phát (mọi giao diện Đang phát trên điện thoại) và đổi thành nhãn vuông "Hi-Res AUDIO" màu vàng/đen, rộng khoảng 10% ảnh bìa. Nhãn chữ nhỏ cạnh thông tin file ở màn Glass được bỏ; nhãn chữ trong danh sách bài (Queue, Playlist, Thư viện) giữ nguyên. Điều kiện hiển thị không đổi (độ sâu bit PCM nguồn từ 24 trở lên); TV không có nhãn.
+- **Giao diện Liquid Glass Hi-End (điện thoại và TV Liquid Glass):** chỉnh tông màu theo ảnh mẫu: nền đen ấm có quầng vàng ở góc dưới trái và góc trên phải, thêm hai dải lụa vàng mờ (ít đường vàng); khối kính tối và ấm hơn; mục/phân đoạn đang chọn là viên vàng có viền vàng; nút Phát và thanh tiến trình vàng sáng, đậm ấm hơn.
+- **Độ bo góc:** giảm còn khoảng một nửa ở mọi thành phần của giao diện Liquid Glass (khối kính, thanh điều hướng, viên chọn, nút, ảnh bìa). Bố cục không đổi; TV Classic không đổi.
+- Không thay đổi phát nhạc, giải mã, DSP, UPnP, Cast, NAS hay quét thư viện.
+
+<!-- EN -->
+# GRAPE2Play 3.8.6 — Release notes
+
+**Not tested on real devices (not built or run yet).**
+
+- **Phone — HI-RES label:** moved to the bottom-right corner of the current track's cover art (all phone Now Playing looks) and replaced by a square gold/black "Hi-Res AUDIO" badge, about 10% of the cover width. The small text label next to the file info on the Glass screen is removed; the text label in track rows (Queue, Playlist, Library) is unchanged. Display rule is unchanged (source PCM bit depth of 24 or more); no label on TV.
+- **Liquid Glass Hi-End look (phone and TV Liquid Glass):** colour tone adjusted to the reference image: warm black background with gold glows at the bottom-left and top-right plus two soft gold silk bands (few gold lines); darker, warmer glass panels; the selected item/segment is a gold pill with a gold outline; brighter, warmer gold Play button and progress bar.
+- **Corner rounding:** reduced to about half on every component of the Liquid Glass look (glass panels, navigation bars, selection pills, buttons, cover art). Layout is unchanged; TV Classic is unchanged.
+- No change to playback, decoding, DSP, UPnP, Cast, NAS or library scanning.
+
+---
+
 # GRAPE2Play 3.8.5 — Ghi chú phát hành
 
 **Chưa kiểm chứng trên TV thật và màn AMOLED thật (chỉ có unit test, build và ảnh chụp emulator điện thoại).**
