@@ -199,3 +199,95 @@ Nguồn mới "NAS · FTP / FTPS" (commons-net 3.11.1, Apache 2.0): kết nối,
 
 ## 3.4.1 — Sửa ảnh bìa bị dùng chung giữa các bài (versionCode 130)
 Khoá cache ảnh riêng của file tách khỏi ảnh thư mục/album (`CoverResolver`, `CoverKeys`); `CoverImage` đổi khoá theo bài; thêm 11 test hồi quy. Chưa thử trên thiết bị thật.
+
+<!-- Các mục 3.5.0 → 3.8.5 dưới đây rút gọn từ RELEASE_NOTES.md (phần tiếng Việt, giữ nguyên câu chữ), không thêm nội dung mới. -->
+
+## 3.5.0
+**Quét NAS qua FTP/FTPS nhanh hơn nhiều: chỉ liệt kê cây thư mục khi thêm nguồn, đọc thẻ nhạc khi bạn mở thư mục.** Cùng applicationId `com.grape.play` và cùng khoá ký với 3.4.1.
+**Chưa được thử trên NAS thật (Synology…) hay thiết bị thật (TV/điện thoại); chỉ có unit test (máy chủ FTP giả), mô phỏng và biên dịch. FTPS chưa thử với bất kỳ máy chủ nào. Số đo tốc độ đều từ máy chủ giả, không phải NAS thật.**
+Chi tiết: `RELEASE_NOTES.md`.
+
+## 3.5.1
+**FTP/FTPS: bỏ hẳn việc quét cả cây NAS. Thêm nguồn chỉ liệt kê thư mục gốc; mỗi thư mục chỉ được liệt kê và đọc thẻ nhạc khi bạn mở nó.** Cùng applicationId `com.grape.play` và cùng khoá ký với 3.5.0.
+**Chưa được thử trên NAS thật (Synology…) hay thiết bị thật (TV/điện thoại); chỉ có unit test (máy chủ FTP giả), mô phỏng và biên dịch. FTPS chưa thử với bất kỳ máy chủ nào. Chưa có Compose UI test; cuộn/focus trên Android TV chưa kiểm.**
+Chi tiết: `RELEASE_NOTES.md`.
+
+## 3.5.2
+**Bản bổ sung test và tài liệu cho FTP/FTPS; không đổi hành vi ứng dụng.** Cùng applicationId `com.grape.play` và cùng khoá ký với 3.5.1.
+**Chưa được thử trên NAS thật (Synology…) hay thiết bị thật (TV/điện thoại); chỉ có unit test (máy chủ FTP giả, không có TLS), mô phỏng và biên dịch. FTPS chưa có test tự động.**
+Chi tiết: `RELEASE_NOTES.md`.
+
+## 3.5.3
+**Sửa lỗi: nguồn FTP/FTPS vừa thêm hiện "Không tìm thấy nhạc" và không thấy thư mục con.** Cùng applicationId `com.grape.play` và cùng khoá ký với 3.5.2.
+**Chưa được thử trên NAS thật sau bản sửa này; chỉ có unit test, mô phỏng và biên dịch. Không có test giao diện (Compose); cuộn/focus trên Android TV chưa kiểm.**
+Chi tiết: `RELEASE_NOTES.md`.
+
+## 3.5.4
+**Google Drive/OneDrive nguồn lớn không còn quét hàng giờ; FTP mở thư mục lồng nhau không còn bị bỏ qua.** Cùng applicationId `com.grape.play` và cùng khoá ký với 3.5.3.
+**Chưa được thử với Drive thật (30.000 bài) hay NAS/thiết bị thật sau bản sửa này; chỉ có unit test, mô phỏng và biên dịch. Phần đọc thẻ khi mở thư mục không có test tự động. Ngưỡng 2000 file là số chọn, chưa có số đo.**
+Chi tiết: `RELEASE_NOTES.md`.
+
+## 3.5.5
+**Sửa thư mục FTP có dấu [ ] ( ) * ? trong tên (vd. "Album … [24bit-96kHz]") hiện trống dù có file.** Cùng applicationId `com.grape.play` và cùng khoá ký với 3.5.4.
+**Chưa được thử trên NAS thật sau bản sửa này; chỉ có unit test với máy chủ FTP giả (mô phỏng kiểu glob) và biên dịch. Nguyên nhân là suy luận từ log, chưa xác nhận trên Synology.**
+Chi tiết: `RELEASE_NOTES.md`.
+
+## 3.6.0
+**Bản Music Edition: tập trung nghe nhạc. Đã gỡ WebDAV, tìm lời bài hát qua mạng và trợ lý AI.** Cùng applicationId `com.grape.play` và cùng khoá ký với 3.5.5 — cài đè lên bản cũ, giữ thư viện, playlist, yêu thích.
+**Chưa được kiểm chứng trên NAS, USB, Cast hay thiết bị thật sau thay đổi này; chỉ có unit test (test lõi 10414/0), build và một lần mở app trên emulator. Âm thanh, decoder, quét thư viện không bị sửa.**
+Chi tiết: `RELEASE_NOTES.md`.
+
+## 3.6.1
+- **Ảnh bìa thư mục được chia sẻ:** lỗi tải ảnh tạm thời (mạng, 403, nguồn đang bận) không còn bị nhớ vĩnh viễn là "không có ảnh"; app nghỉ 20 giây rồi thử lại. Nếu Google chặn tải file vì vượt hạn mức thì vẫn chưa có ảnh cho tới khi hạn mức được mở (thường ~24 giờ).
+**Chưa kiểm chứng trên thiết bị thật sau thay đổi này (chỉ có unit test và build). Nguyên nhân crash khi mở nhạc từ mục "Được chia sẻ với tôi" vẫn chưa xác định được; bản này chỉ gia cố, chưa chắc đã hết.**
+Chi tiết: `RELEASE_NOTES.md`.
+
+## 3.6.2
+- **Màn Đang phát (TV và điện thoại, giao diện mặc định):** bỏ nút Phổ tần và Tìm ảnh bìa. Nút Thông tin thành biểu tượng chữ i, nút Đầu ra thành biểu tượng loa, cả hai nằm ở hai đầu hàng nút Phát/Dừng. Phổ tần và Tìm ảnh bìa vẫn mở được từ hộp Thông tin (bấm chữ i). Các giao diện Nhôm, SciFi, Sym giữ nguyên bố cục.
+**Chưa kiểm chứng trên thiết bị thật sau thay đổi này (chỉ có unit test và build); giao diện mới chưa được xem trên TV/điện thoại.**
+Chi tiết: `RELEASE_NOTES.md`.
+
+## 3.6.3
+- **Hộp "Thông tin bài hát":** kích thước bằng cửa sổ Phổ tần. Ô lời bài hát thu nhỏ khi bài có lời và bỏ hẳn khi không có lời.
+**Chưa kiểm chứng trên thiết bị thật sau thay đổi này (chỉ có unit test và build); giao diện mới chưa được xem trên TV/điện thoại.**
+Chi tiết: `RELEASE_NOTES.md`.
+
+## 3.7.0
+- **Giao diện mới "Liquid Glass Hi-End"** (đen sang trọng + vàng champagne, kính bán trong suốt). Báo cáo chi tiết: `docs/LIQUID_GLASS_REPORT.md`.
+**Chưa kiểm chứng trên thiết bị thật sau thay đổi này (chỉ có unit test và build); giao diện mới chưa được xem trên TV/điện thoại.**
+Chi tiết: `RELEASE_NOTES.md`.
+
+## 3.7.1
+- **Điện thoại, màn Đang phát (dọc):** toàn bộ nội dung vừa một màn hình, không còn bị cắt hàng nút Yêu thích / Đầu ra / Thông tin / Danh sách; ảnh bìa tự co theo chiều cao còn lại. Dòng trạng thái tín hiệu ("NOT BIT-PERFECT ⓘ" hoặc tương đương) nay nằm cùng dòng với thông tin file.
+**Chưa kiểm chứng trên thiết bị thật sau thay đổi này (chỉ có unit test và build).**
+Chi tiết: `RELEASE_NOTES.md`.
+
+## 3.8.0
+- **Quét lười cho Google Drive và OneDrive (tuỳ chọn nâng cao):** khi thêm Drive có mục "Chế độ quét thư viện". "Quét đầy đủ" vẫn là mặc định và không đổi; nguồn Drive đã có giữ nguyên chế độ cũ. "Quét lười" chỉ tải cấp thư mục đầu, danh sách bài của từng thư mục được truy vấn khi bạn mở thư mục đó (không quét đệ quy cả Drive). Có cache khôi phục sau khi mở lại app, nút Làm mới / Thử lại, trạng thái đang tải / trống / lỗi. Có thể đổi chế độ ở nút "Sửa" của nguồn mà không mất đăng nhập. Album / Nghệ sĩ / Thể loại của nguồn lười chỉ gồm các thư mục đã mở.
+**Chưa kiểm chứng trên thiết bị thật và chưa thử với tài khoản Google Drive / OneDrive thật (chỉ có unit test trên Drive giả và build).**
+Chi tiết: `RELEASE_NOTES.md`.
+
+## 3.8.1
+- **Quét lười đổi được ngay khi đang đăng nhập:** mỗi nguồn Drive/OneDrive đã thêm có dòng "☐/☑ Quét lười" ở màn Nguồn; bấm là đổi chế độ, không cần đăng xuất/đăng nhập lại (giữ token, thư mục gốc, cache). Tắt Quét lười có hộp xác nhận vì sẽ quét đầy đủ lại.
+**Chưa kiểm chứng trên thiết bị thật và chưa thử với tài khoản Google Drive / OneDrive thật (chỉ có unit test và build).**
+Chi tiết: `RELEASE_NOTES.md`.
+
+## 3.8.2
+- **Màn Đang phát, danh sách phát:** nhấn giữ chuột vào một bài hiện menu nhanh, nhả chuột không còn làm menu tự đóng.
+**Chưa kiểm chứng trên thiết bị thật (chỉ có unit test và build).**
+Chi tiết: `RELEASE_NOTES.md`.
+
+## 3.8.3
+- **Menu nhanh của bài hát (nhấn giữ chuột):** sửa lại để nhả chuột không làm menu tự đóng dù giữ lâu bao nhiêu (3.8.2 chỉ chống được khi nhả trong chưa đầy 1 giây). Cách sửa dựa trên suy luận về sự kiện nhả chuột của Android, chưa thử bằng chuột thật.
+**Chưa kiểm chứng trên thiết bị thật (chỉ có unit test và build).**
+Chi tiết: `RELEASE_NOTES.md`.
+
+## 3.8.4
+- **Điện thoại, màn Đang phát (giao diện Glass và kiểu 1–3):** nhãn Bit-perfect chỉ hiện khi trạng thái là VERIFIED; NOT VERIFIED / UNKNOWN / NOT BIT-PERFECT được ẩn hẳn. Khi hiện, nhãn cùng hàng và căn giữa theo chiều dọc với thông tin file; khi ẩn, thông tin file nằm chính giữa. TV và cách xác minh không đổi.
+**Chưa kiểm chứng trên thiết bị thật (chỉ có unit test và build). Mong bạn thử và báo lỗi.**
+Chi tiết: `RELEASE_NOTES.md`.
+
+## 3.8.5
+- **Điện thoại — nhãn HI-RES:** hiện cạnh thông tin file ở màn Đang phát và trong hàng bài (Queue, Playlist, Thư viện) khi độ sâu bit PCM của file nguồn từ 24 trở lên (WAV/FLAC/ALAC/AIFF; 32-bit float chỉ khi header xác nhận). MP3/AAC, DSD, 16-bit hoặc thiếu thông tin: không có nhãn. Không dựa vào sample rate, tên file hay đầu ra DAC/DSP. Nhãn chỉ nêu thông số của file, không chứng minh bản thu gốc chất lượng cao; độc lập với Bit-perfect. TV không có nhãn mới.
+**Chưa kiểm chứng trên TV thật và màn AMOLED thật (chỉ có unit test, build và ảnh chụp emulator điện thoại).**
+Chi tiết: `RELEASE_NOTES.md`.

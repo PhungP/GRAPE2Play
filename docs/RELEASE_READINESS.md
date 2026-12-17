@@ -1,6 +1,6 @@
 # GRAPE2Play — Tình trạng phát hành
 
-Bản đang phát hành (Latest): **v3.8.0** (versionCode 143, APK SHA-256 `4ac6c379…4a38`, phát hành từ nhánh `post-3.6.0-fixes`). Bản trước: v3.7.1 (142).
+Bản Stable mới nhất (Latest): **v3.8.5** (versionCode 148). Bản thử nghiệm (Pre-release, `Updater` không tự đề xuất): xem [GitHub Releases](https://github.com/PhungP/GRAPE2Play/releases). Các số SHA-256 và nhánh phát hành của từng bản nằm ở trang Release tương ứng; dòng trước đây ghi v3.8.0 (versionCode 143) đã lỗi thời.
 
 `Updater` đọc tag của release "latest" trên GitHub (bỏ tiền tố `v`/`V`), so từng số với `versionName` đang chạy (`Versions.isNewer`) và cần đúng **một** tệp `.apk` đính kèm; không có số phiên bản nào được ghi cứng trong mã. Tag, `versionName` và nội dung `RELEASE_NOTES.md` phải khớp nhau mỗi lần phát hành.
 
@@ -15,7 +15,7 @@ Bản đang phát hành (Latest): **v3.8.0** (versionCode 143, APK SHA-256 `4ac6
 4. Kiểm cài đè giữ dữ liệu: `scripts/verify_ota.sh <apk bản cũ> <apk mới>` phải thoát 0.
 5. Commit → push `main` → `git tag -a vX.Y.Z` + push tag → `gh release create --draft --verify-tag --notes-file` (ghi chú = mục đầu `RELEASE_NOTES.md` tới dòng `---` đầu tiên). Ghi chú song ngữ: mục đầu có phần tiếng Việt, một dòng `<!-- EN -->`, rồi phần English — cửa sổ cập nhật chọn phần theo ngôn ngữ giao diện (`ReleaseNotes.java`); bản chỉ tiếng Việt vẫn hiện được → `gh release upload --clobber` → `gh release edit --draft=false --latest` → tải lại và so SHA-256.
 
-Không dùng `--prerelease`. Không commit `.apk`/keystore. Không đổi applicationId hay khoá ký.
+Bản Stable không dùng `--prerelease`; bản thử nghiệm dùng `--prerelease` (Updater chỉ đọc release "latest" nên không tự đề xuất bản đó). Không commit `.apk`/keystore. Không đổi applicationId hay khoá ký.
 
 ## Kiểm tra tự động đã chạy (tại thời điểm soạn)
 Xem mục "Kết quả" trong `docs/CHECKPOINT_phase1-4_2026-11-27.md`. Release không ký: `app-release-unsigned.apk` (≈17 MB, 3 dex, không có thư viện native; `apksigner verify` báo không ký — đúng mong đợi).
@@ -26,3 +26,11 @@ Xem mục "Kết quả" trong `docs/CHECKPOINT_phase1-4_2026-11-27.md`. Release 
 - `usesCleartextTraffic=true` (NAS WebDAV/UPnP qua HTTP trong LAN); `CoverProvider`/`LibraryProvider` exported (launcher TV đọc; LibraryProvider chỉ trả tên album/nghệ sĩ/ảnh bìa ≤256 px, không đường dẫn).
 - Lint (`lintDebug`): còn 149 lỗi, **đều đã có ở 3.0.5 và không phải lỗi chạy**: ~137 `UnsafeOptInUsageError` (media3 `@UnstableApi`, mã vẫn biên dịch/chạy đúng) và RestrictedApi (tvprovider, `dispatchKeyEvent`) là dương tính giả/đã biết. Không sửa hàng loạt trong đợt này để tránh rủi ro.
 - Hạ cấp về bản cũ không được hỗ trợ (bí mật đã mã hoá bằng Keystore).
+
+## Kiểm tra đồng bộ cuối mỗi lần phát hành
+Trước khi coi một bản là xong, đối chiếu cả năm chỗ cùng một số phiên bản:
+1. `versionName` và `versionCode` trong `app/build.gradle.kts`.
+2. Git tag `vX.Y.Z` (đã push) trỏ đúng commit phát hành.
+3. GitHub Release: tên, Stable/Pre-release (chỉ Stable gắn `--latest`), đúng **một** tệp `.apk`, SHA-256 khớp tệp đã tải lại.
+4. `RELEASE_NOTES.md` (mục mới nhất, song ngữ) và `CHANGELOG.md` (mục tóm tắt cùng phiên bản).
+5. `README.md` (dòng "Bản ổn định mới nhất") và tệp này (dòng "Bản Stable mới nhất").
