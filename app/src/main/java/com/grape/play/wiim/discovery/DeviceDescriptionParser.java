@@ -11,7 +11,13 @@ public final class DeviceDescriptionParser {
     public static final class Description {
         public final String friendlyName, manufacturer, modelName, udn, urlBase;
         public final List<String> serviceTypes;
-        Description(String f, String m, String mo, String u, String b, List<String> s) { friendlyName = f; manufacturer = m; modelName = mo; udn = u; urlBase = b; serviceTypes = s; }
+        /** serviceType -> controlURL (as written in the description; may be relative). */
+        public final java.util.Map<String, String> controlUrls;
+        Description(String f, String m, String mo, String u, String b, List<String> s, java.util.Map<String, String> c) { friendlyName = f; manufacturer = m; modelName = mo; udn = u; urlBase = b; serviceTypes = s; controlUrls = c; }
+        /** Full serviceType string of the first service whose type contains [fragment] (e.g. ":service:AVTransport:"), or "". */
+        public String serviceType(String fragment) { for (String s : serviceTypes) if (s.contains(fragment)) return s; return ""; }
+        /** A generic UPnP AV renderer: it exposes AVTransport (RenderingControl is optional: no volume without it). */
+        public boolean isAvRenderer() { return !serviceType(":service:AVTransport:").isEmpty(); }
         /** LinkPlay-based renderer (WiiM, Arylic, Audio Pro...): has the proprietary PlayQueue service or a LinkPlay manufacturer. */
         public boolean isLinkplay() {
             if (manufacturer.toLowerCase(java.util.Locale.ROOT).contains("linkplay")) return true;
@@ -32,8 +38,11 @@ public final class DeviceDescriptionParser {
         List<String> svc = new ArrayList<>();
         Matcher m = Pattern.compile("<serviceType>(.*?)</serviceType>", F).matcher(xml);
         while (m.find() && svc.size() < 32) svc.add(m.group(1).trim());
+        java.util.Map<String, String> ctl = new java.util.LinkedHashMap<>();
+        Matcher sm = Pattern.compile("<service>(.*?)</service>", F).matcher(xml);
+        while (sm.find() && ctl.size() < 32) { String t = tag(sm.group(1), "serviceType"), c = tag(sm.group(1), "controlURL"); if (!t.isEmpty() && !c.isEmpty()) ctl.putIfAbsent(t, c); }
         String name = tag(xml, "friendlyName"), model = tag(xml, "modelName");
         if (name.isEmpty() && model.isEmpty() && svc.isEmpty()) return null;
-        return new Description(name, tag(xml, "manufacturer"), model, tag(xml, "UDN"), tag(xml, "URLBase"), svc);
+        return new Description(name, tag(xml, "manufacturer"), model, tag(xml, "UDN"), tag(xml, "URLBase"), svc, ctl);
     }
 }

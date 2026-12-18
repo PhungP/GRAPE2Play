@@ -12,7 +12,7 @@ import java.util.function.LongSupplier;
  * One poll cycle and the back-off policy, with no threads. getPlayerStatus every cycle; getMetaInfo only while PLAY/PAUSE/LOADING and when the track changed,
  * metadata is still missing, or every [META_REFRESH] cycles (an idle Ultra answers getMetaInfo with "Failed", so it is skipped). Not thread-safe: use from one thread.
  */
-public final class WiiMPollEngine {
+public final class WiiMPollEngine implements Poller {
     public static final int META_REFRESH = 15, OFFLINE_AFTER = 3, INCOMPLETE_RETRIES = 5;
     public static final long PLAYING_MS = 1000, IDLE_MS = 3000, BACKOFF_BASE_MS = 2000, BACKOFF_MAX_MS = 30000;
     private final WiiMHttpTransport t; private final LongSupplier clock;
@@ -24,7 +24,7 @@ public final class WiiMPollEngine {
     public WiiMSnapshot snapshot() { return snap; }
 
     /** Runs one cycle and returns the new snapshot. Never throws. */
-    public WiiMSnapshot poll() {
+    @Override public WiiMSnapshot poll() {
         long now = clock.getAsLong();
         WiiMPlaybackState p = null;
         try { p = WiiMResponseParser.parsePlayerStatus(t.get(WiiMEndpointResolver.request(WiiMEndpointResolver.GET_PLAYER_STATUS))); } catch (Exception ignored) { }
@@ -60,7 +60,7 @@ public final class WiiMPollEngine {
     }
 
     /** Delay before the next cycle: fast while playing, slower idle, exponential back-off after failures. */
-    public long nextDelayMs() {
+    @Override public long nextDelayMs() {
         if (failures > 0) return Math.min(BACKOFF_MAX_MS, BACKOFF_BASE_MS << Math.min(failures - 1, 5));
         return snap.playback != null && snap.playback.isPlaying() ? PLAYING_MS : IDLE_MS;
     }

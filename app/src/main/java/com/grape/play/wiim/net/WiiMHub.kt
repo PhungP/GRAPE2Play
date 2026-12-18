@@ -15,6 +15,12 @@ import com.grape.play.wiim.model.WiiMQueue
 import com.grape.play.wiim.control.WiiMCommandResult
 import com.grape.play.wiim.events.WiiMEventClient
 import com.grape.play.wiim.control.WiiMPlaybackController
+import com.grape.play.wiim.control.PlaybackControl
+import com.grape.play.wiim.control.UpnpPlaybackController
+import com.grape.play.wiim.api.UpnpAvClient
+import com.grape.play.wiim.api.JdkPlainHttp
+import com.grape.play.wiim.discovery.DeviceDescriptionParser
+import com.grape.play.wiim.monitor.UpnpPollEngine
 import com.grape.play.wiim.device.WiiMDevice
 import com.grape.play.wiim.device.WiiMDeviceRegistry
 import com.grape.play.wiim.discovery.SsdpScanner
@@ -57,7 +63,8 @@ object WiiMHub {
     val ui: StateFlow<WiiMUi> = _ui
 
     private var monitor: WiiMStatusMonitor? = null
-    @Volatile private var controller: WiiMPlaybackController? = null
+    @Volatile private var controller: PlaybackControl? = null
+    @Volatile private var upnpActive = false
     private var events: WiiMEventClient? = null
     private val queueBusy = java.util.concurrent.atomic.AtomicBoolean(false)
     @Volatile private var queueTitle = ""
@@ -123,15 +130,15 @@ object WiiMHub {
     /** Multicast discovery (4 s) with a MulticastLock; adds LinkPlay devices to the registry. */
     fun scan() {
         if (_ui.value.scanning) return
-        _ui.value = _ui.value.copy(scanning = true, message = "Đang tìm thiết bị WiiM…")
+        _ui.value = _ui.value.copy(scanning = true, message = "Đang tìm thiết bị UPnP / WiiM…")
         scope.launch {
             val found = runCatching { discovery().discover(SsdpScanner.localIpv4(), 4000) }.getOrDefault(emptyList())
             found.forEach { registry.upsert(it) }
             persist()
-            AppLog.i(TAG, "quét: ${found.size} thiết bị LinkPlay")
+            AppLog.i(TAG, "quét: ${found.size} thiết bị (LinkPlay + UPnP)")
             val cur = _ui.value
             _ui.value = cur.copy(scanning = false, devices = registry.all(),
-                message = if (found.isEmpty() && registry.size() == 0) "Không thấy thiết bị WiiM. Kiểm tra cùng mạng, hoặc nhập địa chỉ IP." else "")
+                message = if (found.isEmpty() && registry.size() == 0) "Không thấy thiết bị UPnP/WiiM. Kiểm tra cùng mạng, hoặc nhập địa chỉ IP." else "")
             if (found.isNotEmpty() && cur.selected.isEmpty()) select(found[0].uuid)
         }
     }
@@ -143,7 +150,7 @@ object WiiMHub {
         _ui.value = _ui.value.copy(scanning = true, message = "Đang kết nối $host…")
         scope.launch {
             val d = runCatching { discovery().identify(host) }.getOrNull()
-            if (d == null) { _ui.value = _ui.value.copy(scanning = false, message = "Không kết nối được $host (không phải thiết bị WiiM/LinkPlay?)."); return@launch }
+            if (d == null) { _ui.value = _ui.value.copy(scanning = false, message = "Không kết nối được $host (không phải thiết bị UPnP/WiiM?)."); return@launch }
             registry.upsert(d); persist()
             _ui.value = _ui.value.copy(scanning = false, devices = registry.all(), message = "")
             select(d.uuid)
@@ -170,6 +177,8 @@ object WiiMHub {
         _ui.value = _ui.value.copy(selected = uuid, snapshot = WiiMSnapshot.INITIAL, message = "", queue = null, queueLoading = false)
         persist()
         if (!started) return
+        if (d.isUpnp) { selectUpnp(uuid, d); return }
+        upnpActive = false
         val t = runCatching { JdkWiiMTransport(d.host, d.certSha256) }.getOrNull() ?: run { _ui.value = _ui.value.copy(message = "Địa chỉ thiết bị không hợp lệ."); return }
         transport = t; monitorUuid = uuid
         val m = WiiMStatusMonitor(t) { snap -> onSnapshot(uuid, t, snap) }
@@ -179,21 +188,37 @@ object WiiMHub {
         events = WiiMEventClient(d.host) { m.pollNow() }.also { it.start() }
     }
 
-    private fun onSnapshot(uuid: String, t: JdkWiiMTransport, snap: WiiMSnapshot) {
+    /** Generic UPnP AV renderer: read its description (control URLs), then poll AVTransport/RenderingControl. No events, no WiiM queue. */
+    private fun selectUpnp(uuid: String, d: WiiMDevice) {
+        upnpActive = true; monitorUuid = uuid
+        scope.launch {
+            val client = runCatching { UpnpAvClient.create(d.location, DeviceDescriptionParser.parse(JdkPlainHttp.get(d.location, 3000))!!) }.getOrNull()
+            synchronized(this@WiiMHub) {
+                if (!started || monitorUuid != uuid) return@launch
+                if (client == null) { _ui.value = _ui.value.copy(snapshot = WiiMSnapshot(WiiMSnapshot.Connection.OFFLINE, null, com.grape.play.wiim.model.WiiMTrackMetadata.EMPTY, com.grape.play.wiim.model.WiiMAudioInfo.UNKNOWN, 3, System.currentTimeMillis(), 0)); rescanSelected(); return@launch }
+                controller = UpnpPlaybackController(client)
+                val m = WiiMStatusMonitor(UpnpPollEngine(client) { System.currentTimeMillis() }) { snap -> onSnapshot(uuid, null, snap) }
+                monitor = m; m.start()
+            }
+        }
+    }
+
+    private fun onSnapshot(uuid: String, t: JdkWiiMTransport?, snap: WiiMSnapshot) {
         if (uuid != monitorUuid) return
         _ui.value = _ui.value.copy(snapshot = snap)
         // Remember the pinned certificate after the first successful contact.
         val d = registry.get(uuid)
-        val pin = t.pinnedSha256()
+        val pin = t?.pinnedSha256()
         if (d != null && pin != null && d.certSha256 == null && snap.connection == WiiMSnapshot.Connection.ONLINE) { registry.upsert(d.withCert(pin)); persist(); publishDevices() }
         if (snap.connection == WiiMSnapshot.Connection.OFFLINE) rescanSelected()
         // The queue changes rarely: re-read it when the playing title changes (and once after connecting).
-        if (snap.connection == WiiMSnapshot.Connection.ONLINE && snap.track.title != queueTitle) { queueTitle = snap.track.title; refreshQueue() }
+        if (t != null && snap.connection == WiiMSnapshot.Connection.ONLINE && snap.track.title != queueTitle) { queueTitle = snap.track.title; refreshQueue() }
     }
 
     /** Re-reads the device's play queue in the background (read-only). No-op while a read is running. */
     fun refreshQueue() {
         val d = registry.get(monitorUuid) ?: return
+        if (d.isUpnp) return
         if (!queueBusy.compareAndSet(false, true)) return
         _ui.value = _ui.value.copy(queueLoading = true)
         scope.launch {
@@ -222,7 +247,7 @@ object WiiMHub {
         }
     }
 
-    private fun stopMonitor() { events?.stop(); events = null; monitor?.stop(); monitor = null; transport = null; controller = null; monitorUuid = ""; volTarget = -1; queueTitle = "" }
+    private fun stopMonitor() { events?.stop(); events = null; monitor?.stop(); monitor = null; transport = null; controller = null; upnpActive = false; monitorUuid = ""; volTarget = -1; queueTitle = "" }
 
     private fun discovery(): WiiMDiscovery {
         val wifi = app.getSystemService(Context.WIFI_SERVICE) as? WifiManager
@@ -235,7 +260,7 @@ object WiiMHub {
     }
 
     // ---------- control (Phase 4) ----------
-    private fun exec(f: (WiiMPlaybackController) -> WiiMCommandResult) {
+    private fun exec(f: (PlaybackControl) -> WiiMCommandResult) {
         val c = controller
         if (c == null || _ui.value.snapshot.connection != WiiMSnapshot.Connection.ONLINE) { _ui.value = _ui.value.copy(notice = WiiMCommandResult.UNREACHABLE); return }
         ctl.execute {
@@ -248,7 +273,7 @@ object WiiMHub {
     /** Starts the 1-based queue entry [index] on the device (queue list: OK on a row). */
     fun playQueueIndex(index: Int) {
         val d = registry.get(monitorUuid)
-        if (d == null || _ui.value.snapshot.connection != WiiMSnapshot.Connection.ONLINE) { _ui.value = _ui.value.copy(notice = WiiMCommandResult.UNREACHABLE); return }
+        if (d == null || d.isUpnp || _ui.value.snapshot.connection != WiiMSnapshot.Connection.ONLINE) { _ui.value = _ui.value.copy(notice = WiiMCommandResult.UNREACHABLE); return }
         ctl.execute {
             val r = WiiMQueueClient(d.host).play(index)
             _ui.value = _ui.value.copy(notice = if (r == WiiMCommandResult.OK) null else r)
@@ -292,9 +317,10 @@ object WiiMHub {
         if (url.isEmpty()) return@withContext null
         val key = "$url#$maxPx"
         art.get(key)?.let { return@withContext it }
-        val t = transport ?: return@withContext null
+        val t = transport
+        if (t == null && !upnpActive) return@withContext null
         runCatching {
-            val bytes = t.getBytes(url, 4_000_000)
+            val bytes = if (t != null) t.getBytes(url, 4_000_000) else JdkPlainHttp.getBytes(url, 4000, 4_000_000)
             val o = BitmapFactory.Options().apply { inJustDecodeBounds = true }
             BitmapFactory.decodeByteArray(bytes, 0, bytes.size, o)
             var s = 1; while (o.outWidth / (s * 2) >= maxPx && o.outHeight / (s * 2) >= maxPx) s *= 2

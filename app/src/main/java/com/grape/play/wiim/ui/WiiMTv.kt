@@ -43,7 +43,7 @@ import com.grape.play.wiim.net.WiiMHub
 import kotlinx.coroutines.delay
 
 /**
- * WiiM Mode on TV, in the look of the WiiM app: dark violet background, header (logo · "WiiM Mode" · settings · wifi · clock) and four pages:
+ * UPnP Audio (ex "WiiM Mode") on TV, in the look of the WiiM app: dark violet background, header (logo · "WiiM Mode" · settings · wifi · clock) and four pages:
  * HOME (pick a device), NOW (now playing), QUEUE (play queue, OK plays an entry), DEVICE (device / audio / network / about).
  * Independent of the Audio Engine. Back: sub-page -> Now playing -> leaves WiiM Mode.
  */
@@ -86,7 +86,7 @@ private fun Header(ui: WiiMUi2, hasDevice: Boolean, onSettings: () -> Unit) {
     Row(Modifier.fillMaxWidth().padding(start = 40.dp, end = 40.dp, top = 14.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(14.dp)) {
         GrapeLogo(Modifier.size(42.dp))
         WT("GRAPE2Play", 26, bold = true)
-        Box(Modifier.clip(RoundedCornerShape(50)).background(W.VioletDeep).padding(horizontal = 14.dp, vertical = 5.dp)) { WT("WiiM Mode", 16, bold = true) }
+        Box(Modifier.clip(RoundedCornerShape(50)).background(W.VioletDeep).padding(horizontal = 14.dp, vertical = 5.dp)) { WT("UPnP Audio", 16, bold = true) }
         Spacer(Modifier.weight(1f))
         if (hasDevice) Focusable(onSettings, Modifier.size(46.dp), CircleShape, ring = W.Violet, selColor = W.CardHi) { Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { Icon(Icons.Filled.Settings, s("Thiết bị", "Device"), tint = W.Text, modifier = Modifier.size(26.dp)) } }
         Icon(Icons.Filled.Wifi, null, tint = if (ui.snapshot.connection == WiiMSnapshot.Connection.ONLINE) W.Text else W.Muted, modifier = Modifier.size(28.dp))
@@ -104,10 +104,10 @@ private fun HomePage(ui: WiiMUi2, hasDevice: Boolean, onPicked: () -> Unit) {
             Icon(Icons.Filled.Speaker, null, tint = Color.White, modifier = Modifier.size(84.dp))
             Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
                 WT("GRAPE2Play", 32, bold = true)
-                WT(s("Đang điều khiển thiết bị WiiM trong mạng nội bộ", "Now controlling your WiiM device on the local network"), 20, Color(0xFFE6E1FF), lines = 2)
+                WT(s("Điều khiển loa/streamer UPnP và WiiM trong mạng nội bộ", "Control UPnP and WiiM speakers and streamers on your local network"), 20, Color(0xFFE6E1FF), lines = 2)
             }
         }
-        WT(s("Thiết bị WiiM khả dụng", "Available WiiM devices"), 22, bold = true)
+        WT(s("Thiết bị khả dụng", "Available devices"), 22, bold = true)
         LazyRow(horizontalArrangement = Arrangement.spacedBy(16.dp), contentPadding = PaddingValues(vertical = 4.dp)) {
             items(ui.devices, key = { it.uuid }) { d ->
                 val sel = d.uuid == ui.selected
@@ -136,7 +136,7 @@ private fun HomePage(ui: WiiMUi2, hasDevice: Boolean, onPicked: () -> Unit) {
         }
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             Icon(Icons.Filled.Info, null, tint = W.Violet, modifier = Modifier.size(20.dp))
-            WT(if (ui.message.isNotEmpty()) ui.message else s("Chọn một thiết bị WiiM để kết nối", "Select a WiiM device to connect"), 16, if (ui.message.isNotEmpty()) Color(0xFFFFD27A) else W.Muted, lines = 2)
+            WT(if (ui.message.isNotEmpty()) ui.message else s("Chọn một thiết bị để kết nối", "Select a device to connect"), 16, if (ui.message.isNotEmpty()) Color(0xFFFFD27A) else W.Muted, lines = 2)
         }
         var ip by remember { mutableStateOf("") }
         Row(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.Bottom) {
@@ -145,7 +145,7 @@ private fun HomePage(ui: WiiMUi2, hasDevice: Boolean, onPicked: () -> Unit) {
             val sel = ui.devices.firstOrNull { it.uuid == ui.selected }
             if (sel != null) GhostButton(s("Quên thiết bị", "Forget device"), color = W.Muted) { WiiMHub.forget(sel.uuid) }
         }
-        WT(s("GRAPE2Play chỉ điều khiển và theo dõi WiiM; WiiM tự giải mã và phát. Âm thanh không đi qua bộ máy âm thanh của GRAPE2Play.", "GRAPE2Play only controls and monitors WiiM; WiiM decodes and plays by itself. Audio does not go through GRAPE2Play's audio engine."), 13, W.Muted, lines = 2)
+        WT(s("GRAPE2Play chỉ điều khiển và theo dõi thiết bị; thiết bị tự giải mã và phát. Âm thanh không đi qua bộ máy âm thanh của GRAPE2Play.", "GRAPE2Play only controls and monitors the device; the device decodes and plays by itself. Audio does not go through GRAPE2Play's audio engine."), 13, W.Muted, lines = 2)
     }
 }
 
@@ -192,7 +192,8 @@ private fun NowPage(ui: WiiMUi2, go: (WPage) -> Unit) {
         }
         Row(Modifier.align(Alignment.BottomStart).padding(start = 56.dp, bottom = 22.dp), horizontalArrangement = Arrangement.spacedBy(14.dp)) {
             NavPill(Icons.Filled.MusicNote, s("Đang phát", "Now Playing"), true) {}
-            NavPill(Icons.Filled.QueueMusic, s("Danh sách phát", "Play Queue") + (ui.queue?.total?.takeIf { it > 0 }?.let { " ($it)" } ?: ""), false) { go(WPage.QUEUE) }
+            if (ui.devices.firstOrNull { it.uuid == ui.selected }?.isUpnp != true)
+                NavPill(Icons.Filled.QueueMusic, s("Danh sách phát", "Play Queue") + (ui.queue?.total?.takeIf { it > 0 }?.let { " ($it)" } ?: ""), false) { go(WPage.QUEUE) }
             NavPill(Icons.Filled.Speaker, s("Thiết bị", "Device"), false) { go(WPage.DEVICE) }
         }
     }
@@ -289,7 +290,7 @@ private fun QueuePage(ui: WiiMUi2, go: (WPage) -> Unit) {
                 }
                 GhostButton(if (ui.queueLoading) s("Đang tải…", "Loading…") else s("Làm mới", "Refresh"), color = W.Muted) { WiiMHub.refreshQueue() }
             }
-            if (q == null || q.isEmpty()) WT(if (ui.queueLoading) s("Đang đọc danh sách…", "Reading the queue…") else s("WiiM chưa có danh sách bài (nguồn này có thể không cung cấp).", "No queue on the WiiM (this source may not provide one)."), 18, W.Muted, lines = 2)
+            if (q == null || q.isEmpty()) WT(if (ui.queueLoading) s("Đang đọc danh sách…", "Reading the queue…") else s("Thiết bị chưa có danh sách bài (nguồn này có thể không cung cấp, hoặc thiết bị UPnP chung không hỗ trợ).", "No queue on the device (this source may not provide one, or a generic UPnP device does not support it)."), 18, W.Muted, lines = 2)
             else LazyColumn(Modifier.weight(1f).fillMaxWidth(), state = list, verticalArrangement = Arrangement.spacedBy(2.dp)) {
                 items(q.tracks, key = { it.index }) { k -> QueueItem(k, k.index == cur) }
                 if (q.total > q.tracks.size) item(key = "more") { WT(s("… và ${q.total - q.tracks.size} bài nữa", "… and ${q.total - q.tracks.size} more"), 15, W.Muted, modifier = Modifier.padding(10.dp)) }
@@ -329,7 +330,7 @@ private fun DevicePage(ui: WiiMUi2, go: (WPage) -> Unit) {
     val on = snap.connection == WiiMSnapshot.Connection.ONLINE
     val dash = "—"
     val rows: List<Pair<String, String>> = when (tab) {
-        0 -> listOf(s("Kiểu máy", "Model") to d.project, s("Phần mềm", "Firmware") to d.firmware, s("Địa chỉ IP", "IP address") to d.host,
+        0 -> listOf(s("Kiểu máy", "Model") to d.project, (if (d.isUpnp) s("Hãng", "Manufacturer") else s("Phần mềm", "Firmware")) to d.firmware, s("Địa chỉ IP", "IP address") to d.host,
             s("Đầu ra âm thanh", "Audio output") to formatLine(snap.audio).ifEmpty { dash }, s("Trạng thái", "Status") to stateText(p))
         1 -> listOf(s("Tần số lấy mẫu", "Sample rate") to (if (snap.audio.sampleRateHz > 0) khz(snap.audio.sampleRateHz) else dash),
             s("Độ sâu bit", "Bit depth") to (if (snap.audio.bitDepth > 0) "${snap.audio.bitDepth}-bit" else dash),
@@ -338,11 +339,12 @@ private fun DevicePage(ui: WiiMUi2, go: (WPage) -> Unit) {
         2 -> listOf(s("Địa chỉ IP", "IP address") to d.host, s("Kết nối", "Connection") to connText(snap.connection),
             s("Lần lỗi liên tiếp", "Consecutive failures") to snap.consecutiveFailures.toString(),
             s("Phản hồi gần nhất", "Last reply") to (if (snap.lastOkAtMs > 0) "${((System.currentTimeMillis() - snap.lastOkAtMs) / 1000).coerceAtLeast(0)} s ${s("trước", "ago")}" else dash))
-        else -> listOf("UUID" to d.uuid, s("Dòng sản phẩm", "Project") to d.project, s("Phần mềm", "Firmware") to d.firmware)
+        else -> listOf("UUID" to d.uuid, s("Dòng sản phẩm", "Project") to d.project, (if (d.isUpnp) s("Hãng", "Manufacturer") else s("Phần mềm", "Firmware")) to d.firmware,
+            s("Giao thức", "Protocol") to (if (d.isUpnp) "UPnP AV (AVTransport)" else "WiiM / LinkPlay HTTP API"))
     }
     Row(Modifier.fillMaxSize().padding(start = 48.dp, end = 48.dp, top = 84.dp, bottom = 20.dp), horizontalArrangement = Arrangement.spacedBy(28.dp)) {
         Column(Modifier.width(290.dp).fillMaxHeight().clip(RoundedCornerShape(20.dp)).background(W.Card).padding(12.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-            SideItem(Icons.Filled.Speaker, s("Thiết bị WiiM", "WiiM Device"), tab == 0) { tab = 0 }
+            SideItem(Icons.Filled.Speaker, s("Thiết bị", "Device"), tab == 0) { tab = 0 }
             SideItem(Icons.Filled.GraphicEq, s("Thông tin âm thanh", "Audio Info"), tab == 1) { tab = 1 }
             SideItem(Icons.Filled.Language, s("Mạng", "Network"), tab == 2) { tab = 2 }
             SideItem(Icons.Filled.Info, s("Giới thiệu", "About"), tab == 3) { tab = 3 }
@@ -359,7 +361,7 @@ private fun DevicePage(ui: WiiMUi2, go: (WPage) -> Unit) {
                 Box(Modifier.size(220.dp).clip(RoundedCornerShape(20.dp)).background(Color(0x22FFFFFF)), contentAlignment = Alignment.Center) { Icon(Icons.Filled.Speaker, null, tint = W.Text, modifier = Modifier.size(110.dp)) }
                 Column(verticalArrangement = Arrangement.spacedBy(16.dp)) {
                     rows.forEach { (k, v) -> Row { WT(k, 20, W.Muted, modifier = Modifier.width(230.dp)); WT(v, 20, bold = true, lines = 2, modifier = Modifier.widthIn(max = 460.dp)) } }
-                    if (tab == 3) WT(s("GRAPE2Play chỉ điều khiển và theo dõi WiiM; WiiM tự giải mã và phát. Âm thanh không đi qua bộ máy âm thanh của GRAPE2Play.", "GRAPE2Play only controls and monitors WiiM; WiiM decodes and plays by itself. Audio does not go through GRAPE2Play's audio engine."), 15, W.Muted, lines = 4, modifier = Modifier.widthIn(max = 560.dp))
+                    if (tab == 3) WT(s("GRAPE2Play chỉ điều khiển và theo dõi thiết bị; thiết bị tự giải mã và phát. Âm thanh không đi qua bộ máy âm thanh của GRAPE2Play.", "GRAPE2Play only controls and monitors the device; the device decodes and plays by itself. Audio does not go through GRAPE2Play's audio engine."), 15, W.Muted, lines = 4, modifier = Modifier.widthIn(max = 560.dp))
                 }
             }
             Row(horizontalArrangement = Arrangement.spacedBy(14.dp)) {

@@ -108,7 +108,7 @@ internal fun WiiMLifecycle() {
 @Composable
 private fun DevicesPage(ui: WiiMUi2, compact: Boolean, hasDevice: Boolean, onDone: () -> Unit, modifier: Modifier) {
     Column(modifier.verticalScroll(rememberScrollState()).padding(if (compact) PaddingValues(horizontal = 14.dp) else PaddingValues(start = 40.dp, end = 40.dp, top = 84.dp, bottom = 22.dp)), verticalArrangement = Arrangement.spacedBy(14.dp)) {
-        PageHeader("WiiM", s("Theo dõi và điều khiển thiết bị WiiM trên mạng nội bộ", "Monitor and control WiiM devices on your network"))
+        PageHeader("UPnP Audio", s("Theo dõi và điều khiển loa UPnP và thiết bị WiiM trên mạng nội bộ", "Monitor and control UPnP speakers and WiiM devices on your network"))
         if (hasDevice) GhostButton(s("← Quay lại đang phát", "← Back to now playing")) { onDone() }
         DevicesPanel(ui, Modifier.fillMaxWidth(), onDone)
         ScrollTail()

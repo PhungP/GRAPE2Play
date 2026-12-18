@@ -24,6 +24,22 @@ public final class JdkPlainHttp {
         } finally { c.disconnect(); }
     }
 
+    /** Plain-HTTP GET of binary data (cover art). Private-LAN host only, no redirects, [maxBytes] cap. */
+    public static byte[] getBytes(String url, int timeoutMs, int maxBytes) throws IOException {
+        URL u = new URL(url);
+        if (!u.getProtocol().equals("http") || !WiiMEndpointResolver.isPrivateLanHost(u.getHost())) throw new IOException("not allowed");
+        HttpURLConnection c = (HttpURLConnection) u.openConnection();
+        c.setInstanceFollowRedirects(false); c.setConnectTimeout(timeoutMs); c.setReadTimeout(timeoutMs); c.setUseCaches(false);
+        try {
+            if (c.getResponseCode() != 200) throw new IOException("HTTP " + c.getResponseCode());
+            try (InputStream in = c.getInputStream()) {
+                ByteArrayOutputStream o = new ByteArrayOutputStream(); byte[] b = new byte[8192]; int n;
+                while ((n = in.read(b)) > 0) { o.write(b, 0, n); if (o.size() > maxBytes) throw new IOException("too large"); }
+                return o.toByteArray();
+            }
+        } finally { c.disconnect(); }
+    }
+
     /** SOAP POST to a UPnP control URL. Private-LAN host only, no redirects, [maxBytes] response cap. */
     public static String soap(String host, int port, String path, String serviceType, String action, String bodyXml, int timeoutMs, int maxBytes) throws IOException {
         return soap(host, port, path, serviceType, action, bodyXml, timeoutMs, maxBytes, true);
