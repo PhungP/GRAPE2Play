@@ -104,6 +104,7 @@ object ExclusiveUsb {
         private var acNum = 0; private var clk = 0; private var prevRate = -1; private var prevMute = -1; private var muteIdx = -1
         private var wl: PowerManager.WakeLock? = null
         private var nativeOpen = false
+        @Volatile private var statsRun = false
 
         private fun cur(c: UsbDeviceConnection): Int { val b = ByteArray(4); val r = c.controlTransfer(UsbClockProbe.REQ_TYPE_IN, UsbClockProbe.REQ_CUR, UsbClockProbe.wValue(), UsbClockProbe.wIndex(clk, acNum), b, 4, 1000)
             return if (r == 4) (b[0].toInt() and 255) or ((b[1].toInt() and 255) shl 8) or ((b[2].toInt() and 255) shl 16) or ((b[3].toInt() and 255) shl 24) else -1 }
@@ -146,6 +147,15 @@ object ExclusiveUsb {
                 try { wl = (ctx.getSystemService(Context.POWER_SERVICE) as PowerManager).newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "GRAPE2Play:usb-p22").also { it.acquire(6 * 3600_000L) } } catch (e: Exception) { P22Log.add(ctx, "Không giữ được wakelock: ${e.message}") }
                 try { val tid = UsbIsoNative.streamTid(); if (tid > 0) { Process.setThreadPriority(tid, Process.THREAD_PRIORITY_URGENT_AUDIO); P22Log.add(ctx, "Luồng USB tid=$tid ưu tiên=${Process.getThreadPriority(tid)}") } } catch (e: Exception) { P22Log.add(ctx, "Không đặt được ưu tiên luồng: ${e.message}") }
                 P22Log.add(ctx, "Phiên sẵn sàng (đang GIỮ im lặng tới khi bấm phát)")
+                statsRun = true
+                Thread({
+                    var n = 0
+                    while (statsRun) {
+                        try { Thread.sleep(1000) } catch (_: InterruptedException) {}
+                        if (!statsRun) break
+                        if (++n % 30 == 0) try { P22Log.add(ctx, "Số liệu giữa phiên: " + UsbIsoNative.streamStats()) } catch (_: Throwable) {}
+                    }
+                }, "p22-stats").also { it.isDaemon = true }.start()
             } catch (e: Exception) {
                 P22Log.add(ctx, "Mở thất bại: ${e.message} -> dọn dẹp")
                 close(); throw e
@@ -153,6 +163,7 @@ object ExclusiveUsb {
         }
 
         fun close() {
+            statsRun = false
             if (nativeOpen) { P22Log.add(ctx, "Số liệu cuối: " + UsbIsoNative.streamClose()); nativeOpen = false }
             val c = conn
             if (c != null) {
