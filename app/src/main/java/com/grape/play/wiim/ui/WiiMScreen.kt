@@ -192,6 +192,8 @@ private fun Controls(p: WiiMPlaybackState, online: Boolean, notice: com.grape.pl
             CtlBtn(if (p.isPlaying) Icons.Filled.Pause else Icons.Filled.PlayArrow, if (p.isPlaying) s("Tạm dừng", "Pause") else s("Phát", "Play"), online) { WiiMHub.playPause() }
             CtlBtn(Icons.Filled.Forward10, s("Tới 10 giây", "Forward 10 s"), online && p.durationMs > 0) { WiiMHub.seekBy(10_000) }
             CtlBtn(Icons.Filled.SkipNext, s("Bài sau", "Next"), online) { WiiMHub.next() }
+            val one = p.loopRaw == 1 || p.loopRaw == 5
+            CtlBtn(if (one) Icons.Filled.RepeatOneOn else Icons.Filled.RepeatOne, if (one) s("Tắt lặp một bài", "Repeat one: off") else s("Lặp một bài", "Repeat one"), online && p.loopRaw != -99) { WiiMHub.toggleRepeatOne() }
             Spacer(Modifier.width(16.dp))
             CtlBtn(Icons.Filled.VolumeDown, s("Giảm âm lượng", "Volume down"), online && p.volume >= 0) { WiiMHub.volumeBy(-com.grape.play.wiim.control.WiiMPlaybackController.VOLUME_STEP) }
             CtlBtn(if (p.mute == 1) Icons.Filled.VolumeOff else Icons.Filled.VolumeMute, s("Tắt/bật tiếng", "Mute"), online) { WiiMHub.toggleMute() }

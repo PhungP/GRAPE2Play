@@ -24,6 +24,8 @@ public final class WiiMPlaybackController {
     public WiiMCommandResult next() { return send(WiiMEndpointResolver.next()); }
     public WiiMCommandResult previous() { return send(WiiMEndpointResolver.prev()); }
     public WiiMCommandResult setVolume(int percent) { return send(WiiMEndpointResolver.volume(percent)); }
+    /** Sends loopmode N (-1..5). Only 1 (and 5) are hardware-confirmed as repeat-one; see docs. Out of range → FAILED, nothing sent. */
+    public WiiMCommandResult setLoopRaw(int raw) { if (raw < -1 || raw > 5) return WiiMCommandResult.FAILED; return send(WiiMEndpointResolver.loopMode(raw)); }
     public WiiMCommandResult setMute(boolean on) { return send(WiiMEndpointResolver.mute(on)); }
 
     /** Seeks to [positionMs] (rounded down to whole seconds, clamped to [0, durationMs] when the duration is known). */
