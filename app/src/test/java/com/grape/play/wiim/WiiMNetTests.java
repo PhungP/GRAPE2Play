@@ -106,6 +106,17 @@ final class WiiMNetTests {
         // position estimate
         long pos0 = s.playback.positionMs; check(s.estimatedPositionMs(now[0]) > pos0, "position extrapolates while playing");
         eq(s.estimatedPositionMs(s.polledAtMs), pos0, "no extrapolation at poll time");
+        // bitrate still 0 right after a track change: re-asked on the next cycles (bounded), then the normal interval applies
+        Script tb3 = new Script(); tb3.reply.put("getPlayerStatus", WiiMTests.fx("getPlayerStatus.ultra_udisk_play.json"));
+        String full = WiiMTests.fx("getMetaInfo.ultra_udisk_play.json"); String partial = full.replace("\"bitRate\": \"717\"", "\"bitRate\": \"0\"").replace("\"bitRate\":\"717\"", "\"bitRate\":\"0\"");
+        check(!partial.equals(full), "fixture has a bitRate to blank");
+        tb3.reply.put("getMetaInfo", partial); long[] nb3 = {1000}; WiiMPollEngine eb3 = new WiiMPollEngine(tb3, () -> nb3[0]);
+        WiiMSnapshot sb3 = eb3.poll(); eq(sb3.audio.bitRateKbps, 0, "first answer has no bitrate");
+        tb3.reply.put("getMetaInfo", full); nb3[0] += 1000; sb3 = eb3.poll(); eq(sb3.audio.bitRateKbps, 717, "bitrate picked up on the very next cycle"); eq(tb3.count("getMetaInfo"), 2, "two fetches");
+        nb3[0] += 1000; eb3.poll(); eq(tb3.count("getMetaInfo"), 2, "complete → back to the normal interval");
+        Script tb4 = new Script(); tb4.reply.put("getPlayerStatus", WiiMTests.fx("getPlayerStatus.ultra_udisk_play.json")); tb4.reply.put("getMetaInfo", partial);
+        WiiMPollEngine eb4 = new WiiMPollEngine(tb4, () -> 1L); for (int i = 0; i < 12; i++) eb4.poll();
+        eq(tb4.count("getMetaInfo"), 1 + WiiMPollEngine.INCOMPLETE_RETRIES, "retries are bounded when the source never reports a bitrate");
         // metaInfo failing falls back to decoded status text
         Script t2 = new Script(); t2.reply.put("getPlayerStatus", WiiMTests.fx("getPlayerStatus.ultra_udisk_play.json"));
         WiiMSnapshot f = new WiiMPollEngine(t2, () -> 5L).poll();
