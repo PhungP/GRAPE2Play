@@ -29,6 +29,7 @@ final class WiiMEventTests {
             String resp = reject ? "HTTP/1.1 412 Precondition Failed\r\nContent-Length: 0\r\n\r\n" : "HTTP/1.1 200 OK\r\nSID: uuid:fake-" + path.hashCode() + "\r\nTIMEOUT: Second-120\r\nContent-Length: 0\r\n\r\n";
             s.getOutputStream().write(resp.getBytes(StandardCharsets.US_ASCII)); s.getOutputStream().flush();
         }
+        List<String> snapshot() { synchronized (requests) { return new ArrayList<String>(requests); } }
         void close() { run = false; try { ss.close(); } catch (IOException ignored) {} }
     }
 
@@ -55,14 +56,14 @@ final class WiiMEventTests {
         check(post(cb, "NOTIFY", "x", 10_000_000).contains("400"), "oversized body refused");
         eq(ev.get(), 1, "bad requests do not fire onEvent"); eq(c.notifyCount(), 1, "notify count");
         c.stop();
-        waitFor(() -> d.requests.stream().filter(r -> r.startsWith("UNSUBSCRIBE")).count() == 2, 3000);
-        eq(d.requests.stream().filter(r -> r.startsWith("UNSUBSCRIBE") && r.contains("sid=uuid:fake-")).count(), 2L, "unsubscribed with SIDs on stop");
+        waitFor(() -> d.snapshot().stream().filter(r -> r.startsWith("UNSUBSCRIBE")).count() == 2, 3000);
+        eq(d.snapshot().stream().filter(r -> r.startsWith("UNSUBSCRIBE") && r.contains("sid=uuid:fake-")).count(), 2L, "unsubscribed with SIDs on stop");
         boolean refused = false; try { post(cb, "NOTIFY", "<x/>", null); } catch (IOException e) { refused = true; }
         check(refused, "listener closed after stop");
         d.close();
         // device rejects subscriptions → silent, no crash, zero subscriptions
         FakeDevice d2 = new FakeDevice(); d2.reject = true; WiiMEventClient c2 = new WiiMEventClient("127.0.0.1", d2.ss.getLocalPort(), new String[] { "/e/a" }, () -> {});
-        c2.start(); waitFor(() -> d2.requests.size() >= 1, 3000); Thread.sleep(200); eq(c2.subscriptionCount(), 0, "rejected subscription not counted"); c2.stop(); d2.close();
+        c2.start(); waitFor(() -> d2.snapshot().size() >= 1, 3000); Thread.sleep(200); eq(c2.subscriptionCount(), 0, "rejected subscription not counted"); c2.stop(); d2.close();
         // unreachable device → start/stop do not throw or hang
         WiiMEventClient c3 = new WiiMEventClient("127.0.0.1", 1, new String[] { "/e/a" }, () -> {}); c3.start(); Thread.sleep(300); c3.stop(); check(true, "unreachable device is harmless");
     }
