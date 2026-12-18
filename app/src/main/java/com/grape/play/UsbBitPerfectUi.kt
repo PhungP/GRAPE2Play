@@ -110,7 +110,7 @@ fun UsbDiagnosticSection() {
             }
         }
         // S3c: phục hồi DAC sau khi S3 bị ngắt đột ngột (kill app). Không gửi âm thanh.
-        if (UsbClaimProbe.s3Interrupted(ctx)) T(s("Phát hiện lần S3 trước bị ngắt đột ngột. Nếu nhạc thường không có tiếng, bấm PHỤC HỒI DAC (S3c) rồi phát nhạc thường.", "The previous S3 run was cut off. If normal playback is silent, press RECOVER DAC (S3c), then play music."), 14, C.Gold, lines = 3)
+        if (UsbClaimProbe.s3Interrupted(ctx)) T(s("Phát hiện lần chạy USB trước bị ngắt đột ngột. App sẽ tự phục hồi DAC khi thấy DAC (có thể hiện hộp thoại quyền USB, hãy cho phép). Nếu nhạc thường vẫn không có tiếng, bấm PHỤC HỒI DAC (S3c).", "The previous USB run was cut off. The app will recover the DAC automatically when it sees it (a USB permission dialog may appear, allow it). If normal playback is still silent, press RECOVER DAC (S3c)."), 14, C.Gold, lines = 3)
         Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
             GhostButton("PHỤC HỒI DAC (S3c)") { msg = UsbClaimProbe.recover(ctx) { msg = it } }
         }

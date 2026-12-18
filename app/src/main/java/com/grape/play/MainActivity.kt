@@ -116,6 +116,7 @@ class MainActivity : ComponentActivity() {
         Playback.init(applicationContext)
         DeviceProfiles.init(applicationContext)
         DeviceCatalogStore.init(applicationContext)
+        UsbAutoRecover.init(applicationContext)       // P2.1: chỉ hoạt động khi còn cờ lần chạy USB bị ngắt; không có cờ thì không chạm USB
         MediaSessionBridge.init(applicationContext)   // phiên media cho launcher (tên bài, ảnh bìa, hàng đợi, điều khiển)
         watchSystem()
         perm = ContextCompat.checkSelfPermission(this, storagePerm) == PackageManager.PERMISSION_GRANTED
