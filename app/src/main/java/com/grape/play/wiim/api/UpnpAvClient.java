@@ -91,6 +91,19 @@ public final class UpnpAvClient {
     public WiiMCommandResult setVolume(int v) { return !hasVolume() ? WiiMCommandResult.UNSUPPORTED : cmd(rcType, rcPath, "SetVolume", "<InstanceID>0</InstanceID><Channel>Master</Channel><DesiredVolume>" + clampVol(v) + "</DesiredVolume>"); }
     public WiiMCommandResult setMute(boolean on) { return !hasVolume() ? WiiMCommandResult.UNSUPPORTED : cmd(rcType, rcPath, "SetMute", "<InstanceID>0</InstanceID><Channel>Master</Channel><DesiredMute>" + (on ? 1 : 0) + "</DesiredMute>"); }
 
+    /**
+     * Plays a library track: SetAVTransportURI (with DIDL-Lite metadata when [itemXml] is the raw &lt;item&gt; of the media server) then Play.
+     * Only http URLs on the private LAN are accepted. Result of the first failing step.
+     */
+    public WiiMCommandResult playUri(String url, String itemXml) {
+        try { URL u = new URL(url); if (!u.getProtocol().equals("http") || !WiiMEndpointResolver.isPrivateLanHost(u.getHost())) return WiiMCommandResult.FAILED; }
+        catch (IOException e) { return WiiMCommandResult.FAILED; }
+        String didl = itemXml == null || itemXml.isEmpty() ? "" : DIDL_OPEN + itemXml + "</DIDL-Lite>";
+        WiiMCommandResult r = cmd(avtType, avtPath, "SetAVTransportURI", "<InstanceID>0</InstanceID><CurrentURI>" + esc(url) + "</CurrentURI><CurrentURIMetaData>" + esc(didl) + "</CurrentURIMetaData>");
+        return r != WiiMCommandResult.OK ? r : play();
+    }
+    private static final String DIDL_OPEN = "<DIDL-Lite xmlns=\"urn:schemas-upnp-org:metadata-1-0/DIDL-Lite/\" xmlns:dc=\"http://purl.org/dc/elements/1.1/\" xmlns:upnp=\"urn:schemas-upnp-org:metadata-1-0/upnp/\" xmlns:dlna=\"urn:schemas-dlna-org:metadata-1-0/\">";
+
     private WiiMCommandResult cmd(String type, String path, String action, String body) {
         try { soap.call(type, path, action, body); return WiiMCommandResult.OK; }
         catch (IOException e) { String m = String.valueOf(e.getMessage()); return m.startsWith("HTTP ") ? (m.equals("HTTP 401") || m.equals("HTTP 405") || m.equals("HTTP 501") ? WiiMCommandResult.UNSUPPORTED : WiiMCommandResult.FAILED) : m.equals("not allowed") ? WiiMCommandResult.FAILED : WiiMCommandResult.UNREACHABLE; }
@@ -103,6 +116,7 @@ public final class UpnpAvClient {
         Matcher m = Pattern.compile("<(?:[A-Za-z0-9_]+:)?" + name + "(?:\\s[^>]*)?>(.*?)</(?:[A-Za-z0-9_]+:)?" + name + ">", F).matcher(xml == null ? "" : xml);
         return m.find() ? m.group(1).trim() : "";
     }
+    static String esc(String s) { return s.replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;").replace("\"", "&quot;").replace("'", "&apos;"); }
     static String unescape(String s) { return s.replace("&lt;", "<").replace("&gt;", ">").replace("&quot;", "\"").replace("&apos;", "'").replace("&amp;", "&"); }
     private static String clean(String s) { String t = s.trim(); return t.equalsIgnoreCase("NOT_IMPLEMENTED") || t.equalsIgnoreCase("unknown") ? "" : (t.length() > 300 ? t.substring(0, 300) : t); }
     /** "H:MM:SS" or "H:MM:SS.fff" -> ms; "NOT_IMPLEMENTED"/garbage -> -1. */

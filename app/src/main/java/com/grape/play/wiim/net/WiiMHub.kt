@@ -19,6 +19,9 @@ import com.grape.play.wiim.control.PlaybackControl
 import com.grape.play.wiim.control.UpnpPlaybackController
 import com.grape.play.wiim.api.UpnpAvClient
 import com.grape.play.wiim.api.JdkPlainHttp
+import com.grape.play.wiim.api.UpnpContentClient
+import com.grape.play.wiim.api.WiiMPresetClient
+import com.grape.play.wiim.model.WiiMPreset
 import com.grape.play.wiim.discovery.DeviceDescriptionParser
 import com.grape.play.wiim.monitor.UpnpPollEngine
 import com.grape.play.wiim.device.WiiMDevice
@@ -32,6 +35,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
@@ -48,6 +52,24 @@ data class WiiMUi(
     /** The device's play queue (read-only), null until fetched or when the device has none. */
     val queue: WiiMQueue? = null,
     val queueLoading: Boolean = false,
+    /** Music library (UPnP media servers) browsing state. */
+    val lib: LibraryUi = LibraryUi(),
+)
+
+/** Library page state: the library is the one the SELECTED DEVICE publishes itself (its UPnP ContentDirectory). [path] = (id, title) below its root. */
+data class LibraryUi(
+    /** null = not asked yet, true = the device publishes a library, false = it does not. */
+    val available: Boolean? = null,
+    val path: List<Pair<String, String>> = emptyList(),
+    val entries: List<UpnpContentClient.Entry> = emptyList(),
+    val total: Int = 0,
+    val loading: Boolean = false,
+    /** Short status/error line (empty = none). */
+    val message: String = "",
+    /** URL of the library track last started on the device (highlight). */
+    val playingUrl: String = "",
+    /** WiiM/LinkPlay presets (saved radio / playlists / streams); empty for generic UPnP devices. */
+    val presets: List<WiiMPreset> = emptyList(),
 )
 
 /**
@@ -165,14 +187,14 @@ object WiiMHub {
 
     /** Leaves the current device (it stays saved) so the device list is shown again. */
     @Synchronized fun deselect() {
-        stopMonitor()
+        stopMonitor(); libraryReset()
         _ui.value = _ui.value.copy(selected = "", snapshot = WiiMSnapshot.INITIAL, queue = null, queueLoading = false)
         persist()
     }
 
     @Synchronized fun select(uuid: String) {
         val d = registry.get(uuid) ?: return
-        stopMonitor()
+        stopMonitor(); libraryReset()
         queueTitle = ""
         _ui.value = _ui.value.copy(selected = uuid, snapshot = WiiMSnapshot.INITIAL, message = "", queue = null, queueLoading = false)
         persist()
@@ -249,14 +271,16 @@ object WiiMHub {
 
     private fun stopMonitor() { events?.stop(); events = null; monitor?.stop(); monitor = null; transport = null; controller = null; upnpActive = false; monitorUuid = ""; volTarget = -1; queueTitle = "" }
 
-    private fun discovery(): WiiMDiscovery {
+    private fun discovery(): WiiMDiscovery = WiiMDiscovery(scanner())
+
+    private fun scanner(): SsdpScanner {
         val wifi = app.getSystemService(Context.WIFI_SERVICE) as? WifiManager
         val guard = object : SsdpScanner.MulticastGuard {
             private var lock: WifiManager.MulticastLock? = null
             override fun acquire() { lock = runCatching { wifi?.createMulticastLock("grapeplay-wiim")?.also { it.setReferenceCounted(false); it.acquire() } }.getOrNull() }
             override fun release() { runCatching { lock?.release() }; lock = null }
         }
-        return WiiMDiscovery(SsdpScanner(guard))
+        return SsdpScanner(guard)
     }
 
     // ---------- control (Phase 4) ----------
@@ -279,6 +303,8 @@ object WiiMHub {
             _ui.value = _ui.value.copy(notice = if (r == WiiMCommandResult.OK) null else r)
             if (r != WiiMCommandResult.OK) AppLog.w(TAG, "phát bài $index: $r")
             monitor?.pollNow()
+            // the highlighted row follows LastPlayIndex: re-read the queue shortly after the device switched track
+            if (r == WiiMCommandResult.OK) scope.launch { kotlinx.coroutines.delay(1500); refreshQueue() }
         }
     }
     fun playPause() { val playing = _ui.value.snapshot.playback?.isPlaying == true; exec { if (playing) it.pause() else it.resume() } }
@@ -326,5 +352,105 @@ object WiiMHub {
             var s = 1; while (o.outWidth / (s * 2) >= maxPx && o.outHeight / (s * 2) >= maxPx) s *= 2
             BitmapFactory.decodeByteArray(bytes, 0, bytes.size, BitmapFactory.Options().apply { inSampleSize = s })?.also { art.put(key, it) }
         }.getOrNull()
+    }
+
+    // ---------- music library (UPnP media servers) ----------
+    private var libClient: UpnpContentClient? = null
+    private val libGen = java.util.concurrent.atomic.AtomicInteger()
+    private val playClients = java.util.concurrent.ConcurrentHashMap<String, UpnpAvClient>()
+    private fun lib(f: (LibraryUi) -> LibraryUi) { _ui.update { it.copy(lib = f(it.lib)) } }
+
+    /** Opens the library the selected device publishes (its own ContentDirectory). Called when the Library page opens; no network scan. */
+    fun libraryLoad() {
+        val d = registry.get(_ui.value.selected) ?: return
+        val l = _ui.value.lib
+        if (l.loading || l.available == true && l.entries.isNotEmpty()) return
+        val gen = libGen.incrementAndGet()
+        lib { LibraryUi(loading = true) }
+        scope.launch {
+            // WiiM/LinkPlay presets first (one quick HTTPS call); generic UPnP devices have none
+            val presets = if (d.isUpnp) emptyList() else transport?.let { WiiMPresetClient(it).fetch() } ?: emptyList()
+            if (gen != libGen.get()) return@launch
+            lib { it.copy(presets = presets) }
+            val loc = if (d.isUpnp) d.location else "http://${d.host}:49152/description.xml"
+            val c = runCatching { UpnpContentClient.create(loc, DeviceDescriptionParser.parse(JdkPlainHttp.get(loc, 3000))!!) }.getOrNull()
+            if (gen != libGen.get()) return@launch
+            libClient = c
+            if (c == null) { lib { it.copy(available = false, loading = false, message = if (it.presets.isEmpty()) "Thiết bị này không công bố thư viện nhạc qua UPnP (không có ContentDirectory)." else "") }; return@launch }
+            lib { it.copy(available = true) }
+            loadFolder(gen, "0", 0, append = false)
+        }
+    }
+
+    /** Starts WiiM preset [p] on the selected device (OK on a preset row). */
+    fun libraryPlayPreset(p: WiiMPreset) {
+        val t = transport
+        if (t == null || _ui.value.snapshot.connection != WiiMSnapshot.Connection.ONLINE) { _ui.value = _ui.value.copy(notice = WiiMCommandResult.UNREACHABLE); return }
+        ctl.execute {
+            val r = WiiMPresetClient(t).play(p.number)
+            _ui.value = _ui.value.copy(notice = if (r == WiiMCommandResult.OK) null else r)
+            if (r != WiiMCommandResult.OK) AppLog.w(TAG, "preset ${p.number}: $r")
+            monitor?.pollNow()
+            if (r == WiiMCommandResult.OK) scope.launch { kotlinx.coroutines.delay(1500); refreshQueue() }
+        }
+    }
+
+    private fun libraryReset() { libGen.incrementAndGet(); libClient = null; lib { LibraryUi() } }
+
+    private fun loadFolder(gen: Int, id: String, start: Int, append: Boolean) {
+        val c = libClient ?: return
+        lib { it.copy(loading = true, message = "") }
+        val page = c.browse(id, start, 100)
+        if (gen != libGen.get()) return
+        if (page == null) { lib { it.copy(loading = false, message = "Không đọc được thư mục (máy chủ không phản hồi).") }; return }
+        lib { it.copy(loading = false, entries = if (append) it.entries + page.entries else page.entries, total = page.total, message = if (page.entries.isEmpty() && !append) "Thư mục trống." else "") }
+    }
+
+    /** Opens the sub-folder [e] (OK on a folder row). */
+    fun libraryOpen(e: UpnpContentClient.Entry) {
+        if (!e.container) return
+        val gen = libGen.incrementAndGet()
+        lib { it.copy(path = it.path + (e.id to e.title), entries = emptyList(), total = 0) }
+        scope.launch { loadFolder(gen, e.id, 0, append = false) }
+    }
+
+    /** One level up inside the device's library. False at its root (nothing to go back to: the caller leaves the page). */
+    fun libraryUp(): Boolean {
+        val l = _ui.value.lib
+        if (l.path.isEmpty()) return false
+        val gen = libGen.incrementAndGet()
+        val np = l.path.dropLast(1)
+        lib { it.copy(path = np, entries = emptyList(), total = 0) }
+        scope.launch { loadFolder(gen, np.lastOrNull()?.first ?: "0", 0, append = false) }
+        return true
+    }
+
+    fun libraryMore() {
+        val l = _ui.value.lib
+        if (l.loading || l.available != true || l.entries.size >= l.total) return
+        val gen = libGen.get()
+        scope.launch { loadFolder(gen, l.path.lastOrNull()?.first ?: "0", l.entries.size, append = true) }
+    }
+
+    /** Plays the library track [e] on the selected device (OK on a track row): SetAVTransportURI + Play with the server's DIDL metadata. */
+    fun libraryPlay(e: UpnpContentClient.Entry) {
+        val d = registry.get(monitorUuid)
+        if (!e.playable() || d == null || _ui.value.snapshot.connection != WiiMSnapshot.Connection.ONLINE) { _ui.value = _ui.value.copy(notice = WiiMCommandResult.UNREACHABLE); return }
+        ctl.execute {
+            val r = avClient(d)?.playUri(e.url, e.itemXml) ?: WiiMCommandResult.FAILED
+            _ui.value = _ui.value.copy(notice = if (r == WiiMCommandResult.OK) null else r)
+            if (r == WiiMCommandResult.OK) lib { it.copy(playingUrl = e.url) } else AppLog.w(TAG, "phát từ thư viện: $r")
+            monitor?.pollNow()
+        }
+    }
+
+    /** AVTransport client of a device: its description URL for generic UPnP, the standard :49152 description for LinkPlay/WiiM. Cached per uuid@host. */
+    private fun avClient(d: WiiMDevice): UpnpAvClient? {
+        val key = d.uuid + "@" + d.host
+        playClients[key]?.let { return it }
+        val loc = if (d.isUpnp) d.location else "http://${d.host}:49152/description.xml"
+        val c = runCatching { UpnpAvClient.create(loc, DeviceDescriptionParser.parse(JdkPlainHttp.get(loc, 3000))!!) }.getOrNull() ?: return null
+        playClients[key] = c
+        return c
     }
 }
