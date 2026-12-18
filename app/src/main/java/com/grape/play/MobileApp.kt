@@ -79,6 +79,7 @@ fun MobileApp(hasPerm: Boolean, askPerm: () -> Unit, screen: Screen, onNav: (Scr
             Screen.SOUND -> MobileSettings(onOut)
             Screen.SOURCES -> SourcesPage(onNav)
             Screen.OUTPUT -> OutputPage(onNav)
+            Screen.WIIM -> com.grape.play.wiim.ui.WiiMScreen(onNav)
         }
         }
     }
@@ -109,6 +110,7 @@ private class NavItem(val s: Screen, val icon: ImageVector, val label: String)
 private val NAV = listOf(
     NavItem(Screen.LIB, Icons.Filled.LibraryMusic, "Thư viện"),
     NavItem(Screen.NOW, Icons.Filled.PlayCircle, "Đang phát"),
+    NavItem(Screen.WIIM, Icons.Filled.Speaker, "WiiM"),
     NavItem(Screen.SOUND, Icons.Filled.Settings, "Cài đặt"),
 )
 

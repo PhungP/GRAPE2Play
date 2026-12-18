@@ -158,6 +158,7 @@ class MainActivity : ComponentActivity() {
                             Screen.SOUND -> SoundScreen({ screen = it }, { screen = Screen.SOURCES }, { screen = Screen.OUTPUT })
                             Screen.SOURCES -> SourcesPage { screen = it }
                             Screen.OUTPUT -> OutputPage { screen = it }
+            Screen.WIIM -> com.grape.play.wiim.ui.WiiMScreen { screen = it }
                         } }
                         if (Themes.style.value == 4 && screen != Screen.NOW)
                             Box(Modifier.fillMaxSize().brushedAluminum().padding(horizontal = 28.dp, vertical = 24.dp)) {

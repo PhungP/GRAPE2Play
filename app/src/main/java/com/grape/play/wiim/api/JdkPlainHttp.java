@@ -1,0 +1,26 @@
+package com.grape.play.wiim.api;
+
+import java.io.ByteArrayOutputStream;
+import java.io.IOException;
+import java.io.InputStream;
+import java.net.HttpURLConnection;
+import java.net.URL;
+
+/** Plain-HTTP GET for UPnP device descriptions (port 49152). Private-LAN hosts only, no redirects, 256 KB cap. */
+public final class JdkPlainHttp {
+    private JdkPlainHttp() {}
+    public static String get(String url, int timeoutMs) throws IOException {
+        URL u = new URL(url);
+        if (!u.getProtocol().equals("http") || !WiiMEndpointResolver.isPrivateLanHost(u.getHost())) throw new IOException("not allowed: " + url);
+        HttpURLConnection c = (HttpURLConnection) u.openConnection();
+        c.setInstanceFollowRedirects(false); c.setConnectTimeout(timeoutMs); c.setReadTimeout(timeoutMs); c.setUseCaches(false);
+        try {
+            if (c.getResponseCode() != 200) throw new IOException("HTTP " + c.getResponseCode());
+            try (InputStream in = c.getInputStream()) {
+                ByteArrayOutputStream o = new ByteArrayOutputStream(); byte[] b = new byte[4096]; int n;
+                while ((n = in.read(b)) > 0) { o.write(b, 0, n); if (o.size() > 256 * 1024) throw new IOException("too large"); }
+                return o.toString("UTF-8");
+            }
+        } finally { c.disconnect(); }
+    }
+}

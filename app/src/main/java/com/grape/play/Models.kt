@@ -40,7 +40,7 @@ enum class Tab(val label: String) {
 }
 /** Thiết bị đang chạy: TV hay điện thoại/máy tính bảng (đặt ở MainActivity). */
 object Device { @Volatile var tv = true }
-enum class Screen { NOW, LIB, PLAYLISTS, SOUND, SOURCES, OUTPUT }
+enum class Screen { NOW, LIB, PLAYLISTS, SOUND, SOURCES, OUTPUT, WIIM }
 
 fun fmt(ms: Long): String { val s = (ms / 1000).coerceAtLeast(0); return "%02d:%02d".format(s / 60, s % 60) }
 fun khz(sr: Int) = if (sr <= 0) "—" else if (sr % 1000 == 0) "${sr / 1000} kHz" else "%.1f kHz".format(sr / 1000.0)
