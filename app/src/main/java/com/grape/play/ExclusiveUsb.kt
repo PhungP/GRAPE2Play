@@ -62,6 +62,18 @@ object ExclusiveUsb {
         return null
     }
 
+    /** Hỏi quyền USB cho DAC cho phép nếu chưa có (không phát âm thanh). true = đã hỏi. */
+    fun askPermissionIfNeeded(ctx: Context): Boolean {
+        val app = ctx.applicationContext
+        val um = app.getSystemService(Context.USB_SERVICE) as UsbManager
+        val dev = um.deviceList.values.firstOrNull { it.vendorId == VID && it.productId == PID } ?: return false
+        if (um.hasPermission(dev)) return false
+        val pi = android.app.PendingIntent.getBroadcast(app, 0, android.content.Intent(UsbClaimProbe.ACTION).setPackage(app.packageName), android.app.PendingIntent.FLAG_MUTABLE or android.app.PendingIntent.FLAG_UPDATE_CURRENT)
+        um.requestPermission(dev, pi)
+        note(app, "Đã hỏi quyền USB cho DAC")
+        return true
+    }
+
     /** Mở phiên cho [rate] (44100/48000). Trả null nếu không mở được (đã ghi lý do) -> người gọi dùng AudioTrack. */
     fun open(ctx: Context, rate: Int): IsoWriter? {
         synchronized(lock) {
