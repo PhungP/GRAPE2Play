@@ -424,6 +424,7 @@ internal fun SciFiNow(onNav: (Screen) -> Unit, onOut: () -> Unit) {
                     SfMenuItem("Danh sách phát", false) { onNav(Screen.PLAYLISTS) }
                     SfMenuItem("Nguồn nhạc", false) { onNav(Screen.SOURCES) }
                     SfMenuItem("Đầu ra", false, remote != null) { onNav(Screen.OUTPUT) }
+                    SfMenuItem("WiiM", false) { onNav(Screen.WIIM) }
                     SfMenuItem("Phổ tần", false) { Overlay.spectrum.value = true }
                     SfMenuItem("Thông tin", false) { Overlay.info.value = true }
                     SfMenuItem("Cài đặt", false, mod = lastMenu) { onNav(Screen.SOUND) }   // luôn gắn lastReq: nút Power trỏ "lên" tới đây, nếu chưa gắn thì Compose báo lỗi và app thoát
@@ -515,7 +516,7 @@ private fun SfQueueRow(i: Int, t: Track, cur: Boolean, onClick: () -> Unit) =
 private class SfNav(val s: Screen, val icon: ImageVector, val label: String)
 private val SF_NAV = listOf(
     SfNav(Screen.NOW, Icons.Filled.PlayCircle, "Đang phát"), SfNav(Screen.LIB, Icons.Filled.LibraryMusic, "Thư viện"),
-    SfNav(Screen.SOURCES, Icons.Filled.Cloud, "Nguồn"), SfNav(Screen.OUTPUT, Icons.Filled.Speaker, "Đầu ra"), SfNav(Screen.SOUND, Icons.Filled.Settings, "Cài đặt"),
+    SfNav(Screen.SOURCES, Icons.Filled.Cloud, "Nguồn"), SfNav(Screen.OUTPUT, Icons.Filled.Speaker, "Đầu ra"), SfNav(Screen.WIIM, Icons.Filled.SpeakerGroup, "WiiM"), SfNav(Screen.SOUND, Icons.Filled.Settings, "Cài đặt"),
 )
 
 /** Khung điện thoại: nền HUD + thanh điều hướng trên cùng (Đang phát, Thư viện, Nguồn, Đầu ra, Cài đặt). */
