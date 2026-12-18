@@ -146,6 +146,17 @@ Mỗi bước: build bản thử nghiệm trên nhánh spike, đăng pre-release
 - Hệ quả thiết kế nếu làm backend exclusive thật: (1) **bắt buộc có bước phục hồi** (cờ "đang chạy dở" + khôi phục clock khi mở lại app; có thể thêm nút/tự động); (2) tránh đổi clock khi không cần; (3) khi thoát bình thường/rút cáp đã dọn được, nhưng kill/crash/hết pin thì không, nên (1) là điều kiện chặn; (4) người dùng cần cách tự cứu rõ ràng (nút phục hồi, hoặc rút/cắm DAC — chưa đo rút/cắm có cứu được không).
 - **Chưa có:** đo rút/cắm DAC sau kill; 24-bit/tần số cao; underrun khi máy bận; máy/ROM/DAC khác; bit-perfect. Mỗi bước cần duyệt riêng.
 
+### 8.9 Kết quả S4 (bản `v3.9.0-s4`/`v3.9.0-s4b`; 24-bit/96 kHz, 60 s, -20 dBFS; một máy Android 12 + CX31993) [ĐO + người nghe]
+
+- **Chạy:** bốn lần 60 s liên tiếp (bao gồm một lượt "máy bận: mở app nặng", theo lời người test). Log không ghi trạng thái màn hình, nên kịch bản tắt màn hình **chưa được log chứng minh**. Ngoài ra có bốn lần bấm khi chưa cắm DAC (bị từ chối, đúng thiết kế).
+- **Tầng USB [ĐO], cả bốn lần giống nhau:** alt 2 (24-bit, maxPacket 288) nhận; clock 9 đặt 96000 Hz đọc lại đúng 96000; URB 12013, lỗi URB 0, gói 480520, lỗi gói 0, byte thực tế = byte yêu cầu (34 597 440), thời lượng lệch 5-6 ms trên 60 s.
+- **Độ trễ [ĐO]:** khoảng cách lớn nhất giữa hai lần thu URB 8,2 / 8,4 / 11,2 / 10,9 ms (bình thường ~5 ms, đệm 80 ms); số lần >20 ms = 0; số URB còn treo thấp nhất 15/16 (không lần nào gần underrun). Lần nặng nhất là 11,2 ms.
+- **Nghe [người test]:** mọi tiếng bíp đầy đủ, rõ, trong, không rè.
+- **Rút/cắm sau kill:** kill app khi đang chạy, chỉ rút/cắm DAC, không bấm PHỤC HỒI, rồi phát nhạc thường -> **không có tiếng**. Cắm lại **không** thay thế bước PHỤC HỒI DAC (khớp 8.8). Log của lần kill không nằm trong bốn file đã nhận.
+- **Quan sát phụ [ĐO]:** sau khi DAC cắm lại, clock 9 đọc 384000 Hz (sau lần chạy đầu: 48000). Đây là giá trị mặc định sau cắm lại, không phải do app.
+- **Giới hạn:** chỉ một máy, một DAC, 60 s, chỉ âm thử (chưa phải nhạc), chưa đo bit-perfect ở đầu ra DAC; wakelock và ưu tiên luồng đều bật nên chưa biết thiếu chúng có underrun không; tải "app nặng" chưa được định lượng; chưa thử 192/384 kHz.
+- **Kết luận S4:** ở điều kiện trên, đường usbfs 24-bit/96 kHz ổn định và nghe sạch; rủi ro underrun khi máy bận **chưa thấy**. Điều kiện chặn còn lại: khôi phục sau kill, chính sách âm lượng, quyền USB mất khi cắm lại, đo bit-perfect.
+
 ## 9. Điều cần bạn quyết định
 1. Duyệt báo cáo này (đóng Giai đoạn 1 về mặt tài liệu)?
 2. S0.5 đã chạy xong: kết quả -1 (8.1). Có duyệt chuyển sang S1 không?
