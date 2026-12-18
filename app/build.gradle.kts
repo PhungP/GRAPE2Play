@@ -21,7 +21,7 @@ android {
         targetSdk = 34
         versionCode = 149
         versionName = "3.8.6"
-        ndk { abiFilters += listOf("arm64-v8a") }   // spike S2: chỉ arm64 (thư viện native isochronous)
+        ndk { abiFilters += listOf("arm64-v8a", "armeabi-v7a") }   // arm64 (USB isochronous đầy đủ) + armeabi-v7a để cài được trên TV 32-bit (vd. Sony BRAVIA 2015); đã thử bản wiim2
         buildConfigField("String", "GOOGLE_CLIENT_ID", "\"${secret("GOOGLE_CLIENT_ID")}\"")
         buildConfigField("String", "GOOGLE_CLIENT_SECRET", "\"${secret("GOOGLE_CLIENT_SECRET")}\"")
         // Client ID của Microsoft là public client, không có secret.
