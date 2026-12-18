@@ -151,7 +151,7 @@ private fun NowPlayingBody(onNav: (Screen) -> Unit, onAdd: () -> Unit, onOut: ()
                         Box(Modifier.fillMaxWidth().weight(1f).clip(RoundedCornerShape(8.dp)).then(if (alu) Modifier.background(AluTheme.g.fill) else Modifier).border(1.dp, sk.line, RoundedCornerShape(8.dp)).padding(12.dp, 6.dp)) {
                             val src = if (isDsd) "${dsdLabel(i?.sampleRate ?: t.sr)} ${mhz(i?.sampleRate ?: t.sr)}"
                                 else if (i != null && i.sampleRate > 0) "${t.ext.uppercase()} ${i.bits.takeIf { it > 0 } ?: ""}/${khz(i.sampleRate)}" else t.ext.uppercase()
-                            val dspOn = !DspParams.isFlat() && remote == null   // EQ chỉ áp dụng khi phát trên TV, không áp dụng khi gửi file tới thiết bị khác
+                            val dspOn = !DspParams.passThrough() && remote == null   // EQ chỉ áp dụng khi phát trên TV, không áp dụng khi gửi file tới thiết bị khác
                             val (grade, gl) = signalGrade(t, i, pcm, remote)
                             Column {
                                 T("ĐƯỜNG TÍN HIỆU", 11, sk.muted)

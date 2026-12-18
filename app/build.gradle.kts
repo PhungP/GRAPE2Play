@@ -21,6 +21,7 @@ android {
         targetSdk = 34
         versionCode = 149
         versionName = "3.8.6"
+        ndk { abiFilters += listOf("arm64-v8a") }   // spike S2: chỉ arm64 (thư viện native isochronous)
         buildConfigField("String", "GOOGLE_CLIENT_ID", "\"${secret("GOOGLE_CLIENT_ID")}\"")
         buildConfigField("String", "GOOGLE_CLIENT_SECRET", "\"${secret("GOOGLE_CLIENT_SECRET")}\"")
         // Client ID của Microsoft là public client, không có secret.
@@ -39,6 +40,8 @@ android {
         }
     }
     buildTypes { release { isMinifyEnabled = false; if (releaseKeystore.isNotEmpty()) signingConfig = signingConfigs.getByName("grapeRelease") } }
+    ndkVersion = "26.3.11579264"
+    externalNativeBuild { cmake { path = file("src/main/cpp/CMakeLists.txt"); version = "3.22.1" } }
     compileOptions { sourceCompatibility = JavaVersion.VERSION_17; targetCompatibility = JavaVersion.VERSION_17 }
     kotlinOptions { jvmTarget = "17" }
     buildFeatures { compose = true; buildConfig = true }
