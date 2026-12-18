@@ -20,8 +20,6 @@ import com.grape.play.wiim.control.UpnpPlaybackController
 import com.grape.play.wiim.api.UpnpAvClient
 import com.grape.play.wiim.api.JdkPlainHttp
 import com.grape.play.wiim.api.UpnpContentClient
-import com.grape.play.wiim.api.WiiMPresetClient
-import com.grape.play.wiim.model.WiiMPreset
 import com.grape.play.wiim.discovery.DeviceDescriptionParser
 import com.grape.play.wiim.monitor.UpnpPollEngine
 import com.grape.play.wiim.device.WiiMDevice
@@ -68,8 +66,6 @@ data class LibraryUi(
     val message: String = "",
     /** URL of the library track last started on the device (highlight). */
     val playingUrl: String = "",
-    /** WiiM/LinkPlay presets (saved radio / playlists / streams); empty for generic UPnP devices. */
-    val presets: List<WiiMPreset> = emptyList(),
 )
 
 /**
@@ -344,9 +340,13 @@ object WiiMHub {
         val key = "$url#$maxPx"
         art.get(key)?.let { return@withContext it }
         val t = transport
-        if (t == null && !upnpActive) return@withContext null
+        val host = runCatching { java.net.URL(url).host }.getOrDefault("")
+        val onDevice = t != null && host == t.host()
+        // Art hosted by the device itself goes through its pinned https transport. Queue/library art often lives on ANOTHER LAN host (NAS / media server):
+        // plain http on the private LAN only (JdkPlainHttp refuses anything else), no redirects, size-capped.
+        if (!onDevice && !url.startsWith("http://")) return@withContext null
         runCatching {
-            val bytes = if (t != null) t.getBytes(url, 4_000_000) else JdkPlainHttp.getBytes(url, 4000, 4_000_000)
+            val bytes = if (onDevice) t!!.getBytes(url, 4_000_000) else JdkPlainHttp.getBytes(url, 4000, 4_000_000)
             val o = BitmapFactory.Options().apply { inJustDecodeBounds = true }
             BitmapFactory.decodeByteArray(bytes, 0, bytes.size, o)
             var s = 1; while (o.outWidth / (s * 2) >= maxPx && o.outHeight / (s * 2) >= maxPx) s *= 2
@@ -368,30 +368,13 @@ object WiiMHub {
         val gen = libGen.incrementAndGet()
         lib { LibraryUi(loading = true) }
         scope.launch {
-            // WiiM/LinkPlay presets first (one quick HTTPS call); generic UPnP devices have none
-            val presets = if (d.isUpnp) emptyList() else transport?.let { WiiMPresetClient(it).fetch() } ?: emptyList()
-            if (gen != libGen.get()) return@launch
-            lib { it.copy(presets = presets) }
             val loc = if (d.isUpnp) d.location else "http://${d.host}:49152/description.xml"
             val c = runCatching { UpnpContentClient.create(loc, DeviceDescriptionParser.parse(JdkPlainHttp.get(loc, 3000))!!) }.getOrNull()
             if (gen != libGen.get()) return@launch
             libClient = c
-            if (c == null) { lib { it.copy(available = false, loading = false, message = if (it.presets.isEmpty()) "Thiết bị này không công bố thư viện nhạc qua UPnP (không có ContentDirectory)." else "") }; return@launch }
+            if (c == null) { lib { it.copy(available = false, loading = false, message = "Thiết bị này không công bố thư viện nhạc qua UPnP (không có ContentDirectory).") }; return@launch }
             lib { it.copy(available = true) }
             loadFolder(gen, "0", 0, append = false)
-        }
-    }
-
-    /** Starts WiiM preset [p] on the selected device (OK on a preset row). */
-    fun libraryPlayPreset(p: WiiMPreset) {
-        val t = transport
-        if (t == null || _ui.value.snapshot.connection != WiiMSnapshot.Connection.ONLINE) { _ui.value = _ui.value.copy(notice = WiiMCommandResult.UNREACHABLE); return }
-        ctl.execute {
-            val r = WiiMPresetClient(t).play(p.number)
-            _ui.value = _ui.value.copy(notice = if (r == WiiMCommandResult.OK) null else r)
-            if (r != WiiMCommandResult.OK) AppLog.w(TAG, "preset ${p.number}: $r")
-            monitor?.pollNow()
-            if (r == WiiMCommandResult.OK) scope.launch { kotlinx.coroutines.delay(1500); refreshQueue() }
         }
     }
 

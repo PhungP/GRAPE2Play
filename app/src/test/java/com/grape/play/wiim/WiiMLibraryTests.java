@@ -2,8 +2,6 @@ package com.grape.play.wiim;
 
 import com.grape.play.wiim.api.UpnpAvClient;
 import com.grape.play.wiim.api.UpnpContentClient;
-import com.grape.play.wiim.api.WiiMPresetClient;
-import com.grape.play.wiim.model.WiiMPreset;
 import com.grape.play.wiim.control.WiiMCommandResult;
 import java.io.IOException;
 import java.util.*;
@@ -59,26 +57,5 @@ final class WiiMLibraryTests {
         UpnpAvClient bad = UpnpAvClient.forTest((t2, p, a, b) -> { throw new IOException("HTTP 500"); }, "t", "/AVT", "", "");
         eq(bad.playUri("http://10.0.0.5/x.mp3", ""), WiiMCommandResult.FAILED, "play: SetAVTransportURI fault -> FAILED");
     
-        presets();
-    }
-
-    static void presets() {
-        final List<String> req = new ArrayList<>();
-        String json = "{\"preset_num\":12,\"preset_list\":[{\"number\":1,\"name\":\"Radio Paradise\",\"url\":\"http://x\",\"source\":\"RadioNet\",\"picurl\":\"http://img/1.jpg\"},{\"number\":2,\"name\":\"\",\"url\":\"\"},{\"number\":3,\"name\":\"Jazz\",\"source\":\"Spotify\",\"picurl\":\"javascript:x\"},{\"number\":99,\"name\":\"Bad\"}]}";
-        WiiMPresetClient pc = new WiiMPresetClient(p -> { req.add(p); return json; });
-        List<WiiMPreset> l = pc.fetch();
-        eq(l.size(), 2, "preset: empty and out-of-range slots skipped");
-        if (l.size() == 2) { check(l.get(0).number == 1 && l.get(0).name.equals("Radio Paradise") && l.get(0).source.equals("RadioNet") && l.get(0).picUrl.equals("http://img/1.jpg"), "preset: fields"); eq(l.get(1).picUrl, "", "preset: non-http art dropped"); eq(l.get(1).number, 3, "preset: number kept"); }
-        eq(req.get(0), "/httpapi.asp?command=getPresetInfo", "preset: request");
-        check(new WiiMPresetClient(p -> "unknown command").fetch().isEmpty(), "preset: unsupported -> empty");
-        check(new WiiMPresetClient(p -> { throw new IOException("x"); }).fetch().isEmpty(), "preset: network error -> empty");
-        check(new WiiMPresetClient(p -> "{\"preset_list\":\"x\"}").fetch().isEmpty(), "preset: bad shape -> empty");
-        req.clear();
-        eq(new WiiMPresetClient(p -> { req.add(p); return "OK"; }).play(3), WiiMCommandResult.OK, "preset: play OK");
-        eq(req.get(0), "/httpapi.asp?command=MCUKeyShortClick:3", "preset: play request");
-        eq(new WiiMPresetClient(p -> "unknown command").play(1), WiiMCommandResult.UNSUPPORTED, "preset: play unsupported");
-        eq(new WiiMPresetClient(p -> "failed").play(1), WiiMCommandResult.FAILED, "preset: play failed");
-        eq(new WiiMPresetClient(p -> { throw new IOException("x"); }).play(1), WiiMCommandResult.UNREACHABLE, "preset: play unreachable");
-        req.clear(); eq(new WiiMPresetClient(p -> { req.add(p); return "OK"; }).play(0), WiiMCommandResult.FAILED, "preset: 0 refused"); eq(new WiiMPresetClient(p -> "OK").play(21), WiiMCommandResult.FAILED, "preset: 21 refused"); eq(req.size(), 0, "preset: nothing sent");
     }
 }

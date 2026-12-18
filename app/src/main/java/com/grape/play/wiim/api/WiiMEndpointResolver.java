@@ -10,12 +10,6 @@ public final class WiiMEndpointResolver {
     public static final String GET_STATUS_EX = "getStatusEx";
     public static final String GET_PLAYER_STATUS = "getPlayerStatus";
     public static final String GET_META_INFO = "getMetaInfo";
-    public static final String GET_PRESET_INFO = "getPresetInfo";
-    /** Presses preset key [n] (1-based, 1..20). */
-    public static String presetKey(int n) {
-        if (n < 1 || n > 20) throw new IllegalArgumentException("preset out of range");
-        return "MCUKeyShortClick:" + n;
-    }
 
     /** Percent-encodes everything except unreserved characters and ':' (the API uses raw colons as separators). */
     public static String request(String command) {
