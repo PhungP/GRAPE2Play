@@ -348,7 +348,12 @@ private fun LibraryPage(ui: WiiMUi2, go: (WPage) -> Unit) {
             }
             if (l.message.isNotEmpty()) WT(l.message, 17, W.Muted, lines = 2)
             else if (l.loading && l.entries.isEmpty()) WT(s("Đang đọc thư viện của thiết bị…", "Reading the device library…"), 17, W.Muted)
-            if (l.available == true) LazyColumn(Modifier.weight(1f).fillMaxWidth(), state = list, verticalArrangement = Arrangement.spacedBy(2.dp)) {
+            if (l.available == true || l.presets.isNotEmpty()) LazyColumn(Modifier.weight(1f).fillMaxWidth(), state = list, verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                if (l.path.isEmpty() && l.presets.isNotEmpty()) {
+                    item(key = "preset-h") { WT(s("Preset", "Presets"), 18, W.Muted, bold = true, modifier = Modifier.padding(start = 6.dp, top = 4.dp)) }
+                    items(l.presets, key = { "p" + it.number }) { p -> PresetRow(p) }
+                    if (l.entries.isNotEmpty()) item(key = "lib-h") { WT(s("Thư viện thiết bị", "Device library"), 18, W.Muted, bold = true, modifier = Modifier.padding(start = 6.dp, top = 12.dp)) }
+                }
                 items(l.entries, key = { it.id }) { e -> LibraryRow(e, e.url.isNotEmpty() && e.url == l.playingUrl) }
                 if (l.entries.size < l.total) item(key = "more") {
                     GhostButton(if (l.loading) s("Đang tải…", "Loading…") else s("Tải thêm (${l.total - l.entries.size})", "Load more (${l.total - l.entries.size})"), color = W.Violet) { WiiMHub.libraryMore() }
@@ -359,6 +364,17 @@ private fun LibraryPage(ui: WiiMUi2, go: (WPage) -> Unit) {
         }
     }
 }
+
+@Composable
+private fun PresetRow(p: com.grape.play.wiim.model.WiiMPreset) =
+    Focusable({ WiiMHub.libraryPlayPreset(p) }, Modifier.fillMaxWidth(), RoundedCornerShape(12.dp), ring = W.Violet, selColor = W.CardHi) {
+        Row(Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 7.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(14.dp)) {
+            WT(p.number.toString(), 18, W.Violet, bold = true, modifier = Modifier.width(34.dp))
+            Thumb(p.picUrl, 52.dp)
+            Column(Modifier.weight(1f)) { WT(p.name, 19); if (p.source.isNotEmpty()) WT(p.source, 14, W.Muted) }
+            Icon(Icons.Filled.PlayArrow, null, tint = W.Violet, modifier = Modifier.size(26.dp))
+        }
+    }
 
 @Composable
 private fun LibraryRow(e: com.grape.play.wiim.api.UpnpContentClient.Entry, current: Boolean) =
