@@ -149,6 +149,8 @@ fun OutputPage(onNav: (Screen) -> Unit) {
             SectionLabel("CHẾ ĐỘ PCM")
             OptionCard(Icons.Outlined.GraphicEq, "Tương thích (PCM 16-bit)", "Chế độ tương thích, ổn định nhất — mọi thiết bị đều ra tiếng. Dữ liệu 24-bit bị hạ xuống 16-bit.", !hires) { hires = false; commit() }
             OptionCard(Icons.Outlined.HighQuality, "Hi-res (PCM float 32-bit)", "Yêu cầu ExoPlayer dùng đầu ra float 32-bit, không hạ xuống 16-bit trong app. Android/thiết bị vẫn có thể đổi định dạng và KHÔNG bảo đảm độ sâu bit thật tại DAC. Nếu file hi-res im lặng thì quay lại Tương thích.", hires) { hires = true; commit() }
+            UsbBitPerfectSection(listOf(devices.map { it.id }, dev))
+            UsbDiagnosticSection()
             // Mặc định khi mở app
             SectionLabel("KHI MỞ APP")
             OptionCard(Icons.Outlined.History, "Giữ lựa chọn lần dùng trước", "", startup.isEmpty()) { startup = ""; AudioSettings.startupKey = startup }

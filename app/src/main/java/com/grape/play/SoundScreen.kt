@@ -310,6 +310,13 @@ private fun EqPanel(modifier: Modifier) {
 /** Cảnh báo méo tiếng: đỏ = nguy cơ cắt đỉnh (tăng ròng > 0 dB), vàng = EQ làm đổi tín hiệu gốc, xám = EQ đang phẳng. */
 @Composable
 fun EqWarning(on: Boolean, bands: List<Float>, pre: Float) {
+    val bp by UsbBitPerfect.info.collectAsState()
+    if (DspParams.bypass && bp.headline != MixerPlan.Headline.OFF) {
+        Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(8.dp)).border(1.dp, C.Gold, RoundedCornerShape(8.dp)).background(C.Gold.copy(alpha = 0.10f)).padding(14.dp, 10.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+            T("Android USB Bit-perfect đang bật: EQ bị bỏ qua", 17, C.Gold, bold = true)
+            T("Để dùng EQ, tắt chế độ ở Đầu ra ▸ Android USB Bit-perfect. Khi dùng EQ thì không còn bảo đảm bit-perfect.", 15, C.Gold, lines = 3)
+        }
+    }
     val flat = DspParams.isFlat()
     val peak = (bands.maxOrNull() ?: 0f) + pre            // mức tăng lớn nhất so với tín hiệu gốc (dB)
     val risk = on && !flat && peak > 0.05f

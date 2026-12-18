@@ -1,0 +1,250 @@
+package com.grape.play.wiim.net
+
+import android.content.Context
+import android.graphics.Bitmap
+import android.graphics.BitmapFactory
+import android.net.ConnectivityManager
+import android.net.Network
+import android.net.wifi.WifiManager
+import android.util.LruCache
+import com.grape.play.AppLog
+import com.grape.play.wiim.api.JdkWiiMTransport
+import com.grape.play.wiim.api.WiiMEndpointResolver
+import com.grape.play.wiim.control.WiiMCommandResult
+import com.grape.play.wiim.control.WiiMPlaybackController
+import com.grape.play.wiim.device.WiiMDevice
+import com.grape.play.wiim.device.WiiMDeviceRegistry
+import com.grape.play.wiim.discovery.SsdpScanner
+import com.grape.play.wiim.discovery.WiiMDiscovery
+import com.grape.play.wiim.monitor.WiiMSnapshot
+import com.grape.play.wiim.monitor.WiiMStatusMonitor
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+
+/** What the WiiM screen shows. Immutable. */
+data class WiiMUi(
+    val devices: List<WiiMDevice> = emptyList(),
+    val selected: String = "",
+    val snapshot: WiiMSnapshot = WiiMSnapshot.INITIAL,
+    val scanning: Boolean = false,
+    /** Short Vietnamese status line (empty = none). */
+    val message: String = "",
+    /** Result of the last control command (null = none yet / last one succeeded). */
+    val notice: WiiMCommandResult? = null,
+)
+
+/**
+ * Android glue for WiiM Mode. Independent of the Audio Engine: owns its own prefs file `wiim_mode`, never touches `Playback`, `Renderers` or their prefs.
+ * Lifecycle: the screen calls [start] on resume and [stop] on pause; polling only runs in between. Read-only in this phase (no control commands are sent).
+ */
+object WiiMHub {
+    private const val TAG = "WiiM"
+    private lateinit var app: Context
+    private val registry = WiiMDeviceRegistry()
+    private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+    private val _ui = MutableStateFlow(WiiMUi())
+    val ui: StateFlow<WiiMUi> = _ui
+
+    private var monitor: WiiMStatusMonitor? = null
+    @Volatile private var controller: WiiMPlaybackController? = null
+    private val ctl = java.util.concurrent.ScheduledThreadPoolExecutor(1) { r -> Thread(r, "wiim-ctl").also { it.isDaemon = true } }
+    @Volatile private var volTarget = -1
+    private val volQueued = java.util.concurrent.atomic.AtomicBoolean(false)
+    private var transport: JdkWiiMTransport? = null
+    private var monitorUuid = ""
+    private var started = false
+    private var lastRescanAt = 0L
+    private var netCb: ConnectivityManager.NetworkCallback? = null
+    @Volatile private var loaded = false
+
+    private fun prefs() = app.getSharedPreferences("wiim_mode", Context.MODE_PRIVATE)
+
+    @Synchronized fun init(ctx: Context) {
+        if (loaded) return
+        app = ctx.applicationContext
+        val r = WiiMDeviceRegistry.fromJson(prefs().getString("registry", "") ?: "")
+        for (d in r.all()) registry.upsert(d)
+        _ui.value = _ui.value.copy(devices = registry.all(), selected = prefs().getString("selected", "") ?: "")
+        loaded = true
+    }
+
+    private fun persist() { runCatching { prefs().edit().putString("registry", registry.toJson()).putString("selected", _ui.value.selected).apply() } }
+    private fun publishDevices(msg: String? = null) { _ui.value = _ui.value.copy(devices = registry.all(), message = msg ?: _ui.value.message) }
+
+    // ---------- lifecycle ----------
+    @Synchronized fun start(ctx: Context) {
+        init(ctx)
+        if (started) return
+        started = true
+        registerNetwork()
+        val sel = _ui.value.selected.ifEmpty { registry.all().firstOrNull()?.uuid ?: "" }
+        if (sel.isNotEmpty()) select(sel) else scan()
+    }
+
+    @Synchronized fun stop() {
+        if (!started) return
+        started = false
+        stopMonitor()
+        netCb?.let { cb -> runCatching { (app.getSystemService(Context.CONNECTIVITY_SERVICE) as ConnectivityManager).unregisterNetworkCallback(cb) } }
+        netCb = null
+    }
+
+    private fun registerNetwork() {
+        val cm = app.getSystemService(Context.CONNECTIVITY_SERVICE) as? ConnectivityManager ?: return
+        val cb = object : ConnectivityManager.NetworkCallback() {
+            override fun onAvailable(network: Network) { onNetworkBack() }
+        }
+        netCb = cb
+        runCatching { cm.registerDefaultNetworkCallback(cb) }
+    }
+
+    /** Network (re)appeared: if the selected device is not online, re-resolve it (IP may have changed). */
+    private fun onNetworkBack() {
+        if (!started) return
+        val c = _ui.value.snapshot.connection
+        if (c == WiiMSnapshot.Connection.OFFLINE || c == WiiMSnapshot.Connection.DEGRADED) rescanSelected()
+    }
+
+    // ---------- actions ----------
+    /** Multicast discovery (4 s) with a MulticastLock; adds LinkPlay devices to the registry. */
+    fun scan() {
+        if (_ui.value.scanning) return
+        _ui.value = _ui.value.copy(scanning = true, message = "Đang tìm thiết bị WiiM…")
+        scope.launch {
+            val found = runCatching { discovery().discover(SsdpScanner.localIpv4(), 4000) }.getOrDefault(emptyList())
+            found.forEach { registry.upsert(it) }
+            persist()
+            AppLog.i(TAG, "quét: ${found.size} thiết bị LinkPlay")
+            val cur = _ui.value
+            _ui.value = cur.copy(scanning = false, devices = registry.all(),
+                message = if (found.isEmpty() && registry.size() == 0) "Không thấy thiết bị WiiM. Kiểm tra cùng mạng, hoặc nhập địa chỉ IP." else "")
+            if (found.isNotEmpty() && cur.selected.isEmpty()) select(found[0].uuid)
+        }
+    }
+
+    /** Typed or cached IP: identify through HTTPS getStatusEx (no multicast needed). Private LAN addresses only. */
+    fun addByIp(ip: String) {
+        val host = ip.trim()
+        if (!WiiMEndpointResolver.isPrivateLanHost(host)) { _ui.value = _ui.value.copy(message = "Địa chỉ IP không hợp lệ (cần IP mạng nội bộ, ví dụ 192.168.x.x)."); return }
+        _ui.value = _ui.value.copy(scanning = true, message = "Đang kết nối $host…")
+        scope.launch {
+            val d = runCatching { discovery().identify(host) }.getOrNull()
+            if (d == null) { _ui.value = _ui.value.copy(scanning = false, message = "Không kết nối được $host (không phải thiết bị WiiM/LinkPlay?)."); return@launch }
+            registry.upsert(d); persist()
+            _ui.value = _ui.value.copy(scanning = false, devices = registry.all(), message = "")
+            select(d.uuid)
+        }
+    }
+
+    fun forget(uuid: String) {
+        registry.remove(uuid)
+        if (_ui.value.selected == uuid) { stopMonitor(); _ui.value = _ui.value.copy(selected = "", snapshot = WiiMSnapshot.INITIAL) }
+        publishDevices(); persist()
+    }
+
+    @Synchronized fun select(uuid: String) {
+        val d = registry.get(uuid) ?: return
+        stopMonitor()
+        _ui.value = _ui.value.copy(selected = uuid, snapshot = WiiMSnapshot.INITIAL, message = "")
+        persist()
+        if (!started) return
+        val t = runCatching { JdkWiiMTransport(d.host, d.certSha256) }.getOrNull() ?: run { _ui.value = _ui.value.copy(message = "Địa chỉ thiết bị không hợp lệ."); return }
+        transport = t; monitorUuid = uuid
+        val m = WiiMStatusMonitor(t) { snap -> onSnapshot(uuid, t, snap) }
+        controller = WiiMPlaybackController(t)
+        monitor = m; m.start()
+    }
+
+    private fun onSnapshot(uuid: String, t: JdkWiiMTransport, snap: WiiMSnapshot) {
+        if (uuid != monitorUuid) return
+        _ui.value = _ui.value.copy(snapshot = snap)
+        // Remember the pinned certificate after the first successful contact.
+        val d = registry.get(uuid)
+        val pin = t.pinnedSha256()
+        if (d != null && pin != null && d.certSha256 == null && snap.connection == WiiMSnapshot.Connection.ONLINE) { registry.upsert(d.withCert(pin)); persist(); publishDevices() }
+        if (snap.connection == WiiMSnapshot.Connection.OFFLINE) rescanSelected()
+    }
+
+    /** Re-resolve the selected device by uuid (DHCP change). Rate-limited to once per 60 s. */
+    private fun rescanSelected() {
+        val now = System.currentTimeMillis()
+        if (now - lastRescanAt < 60_000L || !started) return
+        lastRescanAt = now
+        val uuid = _ui.value.selected
+        scope.launch {
+            val found = runCatching { discovery().discover(SsdpScanner.localIpv4(), 4000) }.getOrDefault(emptyList())
+            val me = found.firstOrNull { it.uuid == uuid } ?: return@launch
+            val old = registry.get(uuid)
+            if (old != null && old.host != me.host) {
+                AppLog.i(TAG, "thiết bị đổi địa chỉ")
+                registry.upsert(me.withCert(old.certSha256)); persist()
+                withContext(Dispatchers.Main) { if (started && _ui.value.selected == uuid) select(uuid) }
+            }
+        }
+    }
+
+    private fun stopMonitor() { monitor?.stop(); monitor = null; transport = null; controller = null; monitorUuid = ""; volTarget = -1 }
+
+    private fun discovery(): WiiMDiscovery {
+        val wifi = app.getSystemService(Context.WIFI_SERVICE) as? WifiManager
+        val guard = object : SsdpScanner.MulticastGuard {
+            private var lock: WifiManager.MulticastLock? = null
+            override fun acquire() { lock = runCatching { wifi?.createMulticastLock("grapeplay-wiim")?.also { it.setReferenceCounted(false); it.acquire() } }.getOrNull() }
+            override fun release() { runCatching { lock?.release() }; lock = null }
+        }
+        return WiiMDiscovery(SsdpScanner(guard))
+    }
+
+    // ---------- control (Phase 4) ----------
+    private fun exec(f: (WiiMPlaybackController) -> WiiMCommandResult) {
+        val c = controller
+        if (c == null || _ui.value.snapshot.connection != WiiMSnapshot.Connection.ONLINE) { _ui.value = _ui.value.copy(notice = WiiMCommandResult.UNREACHABLE); return }
+        ctl.execute {
+            val r = f(c)
+            _ui.value = _ui.value.copy(notice = if (r == WiiMCommandResult.OK) null else r)
+            if (r != WiiMCommandResult.OK) AppLog.w(TAG, "lệnh điều khiển: $r")
+            monitor?.pollNow()
+        }
+    }
+    fun playPause() { val playing = _ui.value.snapshot.playback?.isPlaying == true; exec { if (playing) it.pause() else it.resume() } }
+    fun next() = exec { it.next() }
+    fun previous() = exec { it.previous() }
+    fun seekBy(deltaMs: Long) {
+        val s = _ui.value.snapshot; val p = s.playback ?: return
+        val pos = s.estimatedPositionMs(System.currentTimeMillis()).coerceAtLeast(0)
+        exec { it.seekToMs(pos + deltaMs, p.durationMs) }
+    }
+    fun toggleMute() { val muted = _ui.value.snapshot.playback?.mute == 1; exec { it.setMute(!muted) } }
+    /** +/- [delta] percent from the latest known (or already queued) volume; presses within 150 ms are coalesced into one command. */
+    fun volumeBy(delta: Int) {
+        val base = if (volTarget >= 0) volTarget else (_ui.value.snapshot.playback?.volume ?: -1)
+        if (base < 0) return
+        volTarget = (base + delta).coerceIn(0, 100)
+        if (volQueued.compareAndSet(false, true)) ctl.schedule({
+            val v = volTarget; volQueued.set(false); volTarget = -1
+            if (v >= 0) exec { it.setVolume(v) }
+        }, 150, java.util.concurrent.TimeUnit.MILLISECONDS)
+    }
+
+    // ---------- artwork ----------
+    private val art = object : LruCache<String, Bitmap>(24 * 1024 * 1024) { override fun sizeOf(k: String, v: Bitmap) = v.byteCount }
+
+    /** Cover from the selected device (https on the device itself, same pinned certificate). Cached by URL; downsampled to ~[maxPx]. Null on any failure. */
+    suspend fun cover(url: String, maxPx: Int = 1024): Bitmap? = withContext(Dispatchers.IO) {
+        if (url.isEmpty()) return@withContext null
+        art.get(url)?.let { return@withContext it }
+        val t = transport ?: return@withContext null
+        runCatching {
+            val bytes = t.getBytes(url, 4_000_000)
+            val o = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+            BitmapFactory.decodeByteArray(bytes, 0, bytes.size, o)
+            var s = 1; while (o.outWidth / (s * 2) >= maxPx && o.outHeight / (s * 2) >= maxPx) s *= 2
+            BitmapFactory.decodeByteArray(bytes, 0, bytes.size, BitmapFactory.Options().apply { inSampleSize = s })?.also { art.put(url, it) }
+        }.getOrNull()
+    }
+}

@@ -74,6 +74,7 @@ fun Rail(cur: Screen, onNav: (Screen) -> Unit, onSources: () -> Unit = {}, onOut
         RailItem(Icons.Outlined.PlaylistPlay, "DS phát", cur == Screen.PLAYLISTS) { onNav(Screen.PLAYLISTS) }
         RailItem(Icons.Outlined.CloudQueue, "Nguồn nhạc", cur == Screen.SOURCES) { onNav(Screen.SOURCES) }
         RailItem(Icons.Outlined.Cast, "Đầu ra", cur == Screen.OUTPUT, highlight = remote != null) { onNav(Screen.OUTPUT) }
+        RailItem(Icons.Outlined.Speaker, "WiiM", cur == Screen.WIIM) { onNav(Screen.WIIM) }
         RailItem(Icons.Outlined.Equalizer, "Phổ tần", false) { Overlay.spectrum.value = true }
         RailItem(Icons.Outlined.Settings, "Cài đặt", cur == Screen.SOUND) { onNav(Screen.SOUND) }
         Spacer(Modifier.weight(1f))
@@ -122,6 +123,7 @@ fun GlassTopNav(cur: Screen, onNav: (Screen) -> Unit) {
         TopItem(Icons.Outlined.PlaylistPlay, "DS phát", cur == Screen.PLAYLISTS) { onNav(Screen.PLAYLISTS) }
         TopItem(Icons.Outlined.CloudQueue, "Nguồn nhạc", cur == Screen.SOURCES) { onNav(Screen.SOURCES) }
         TopItem(Icons.Outlined.Cast, "Đầu ra", cur == Screen.OUTPUT, highlight = remote != null) { onNav(Screen.OUTPUT) }
+        TopItem(Icons.Outlined.Speaker, "WiiM", cur == Screen.WIIM) { onNav(Screen.WIIM) }
         TopItem(Icons.Outlined.Equalizer, "Phổ tần", false) { Overlay.spectrum.value = true }
         TopItem(Icons.Outlined.Settings, "Cài đặt", cur == Screen.SOUND) { onNav(Screen.SOUND) }
         Spacer(Modifier.weight(1f))

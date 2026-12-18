@@ -158,6 +158,7 @@ class MainActivity : ComponentActivity() {
                             Screen.SOUND -> SoundScreen({ screen = it }, { screen = Screen.SOURCES }, { screen = Screen.OUTPUT })
                             Screen.SOURCES -> SourcesPage { screen = it }
                             Screen.OUTPUT -> OutputPage { screen = it }
+            Screen.WIIM -> com.grape.play.wiim.ui.WiiMScreen { screen = it }
                         } }
                         if (Themes.style.value == 4 && screen != Screen.NOW)
                             Box(Modifier.fillMaxSize().brushedAluminum().padding(horizontal = 28.dp, vertical = 24.dp)) {
@@ -242,13 +243,25 @@ class MainActivity : ComponentActivity() {
 
     // Ghi nhận lần thao tác cuối (cho chế độ tự giảm sáng chống lưu ảnh OLED)
     override fun dispatchKeyEvent(event: KeyEvent): Boolean {
-        BurnIn.touch(); return super.dispatchKeyEvent(event)
+        BurnIn.touch(); KeyEventLogHook.log("Activity", event); return super.dispatchKeyEvent(event)
     }
     override fun dispatchTouchEvent(ev: MotionEvent): Boolean {
         BurnIn.touch(); return super.dispatchTouchEvent(ev)
     }
 
-    override fun onKeyDown(keyCode: Int, event: KeyEvent): Boolean = when (keyCode) {
+    override fun onKeyUp(keyCode: Int, event: KeyEvent): Boolean {
+        if (HidMediaKeys.handle(this, event)) return true   // HID của USB DAC: nhận cú bấm ngắn khi nhả phím
+        return super.onKeyUp(keyCode, event)
+    }
+    override fun onKeyDown(keyCode: Int, event: KeyEvent): Boolean {
+        if (HidMediaKeys.handle(this, event)) return true   // HID của USB DAC: chưa làm gì khi nhấn (phím kẹt không được thành lệnh)
+        // Phím media tự lặp (phím kẹt/giữ, HID của DAC): chỉ nhận lần nhấn đầu; nuốt các lần lặp để không đảo Phát/Dừng liên tục.
+        val media = keyCode == KeyEvent.KEYCODE_MEDIA_PLAY_PAUSE || keyCode == KeyEvent.KEYCODE_MEDIA_PLAY || keyCode == KeyEvent.KEYCODE_MEDIA_PAUSE ||
+            keyCode == KeyEvent.KEYCODE_MEDIA_NEXT || keyCode == KeyEvent.KEYCODE_MEDIA_PREVIOUS
+        if (media && !MediaKeyPolicy.accept(event.repeatCount)) return true
+        return handleMediaKey(keyCode, event)
+    }
+    private fun handleMediaKey(keyCode: Int, event: KeyEvent): Boolean = when (keyCode) {
         KeyEvent.KEYCODE_MEDIA_PLAY_PAUSE -> { Playback.userPauseAt = android.os.SystemClock.elapsedRealtime(); Playback.toggle(); true }
         KeyEvent.KEYCODE_MEDIA_PLAY -> { if (!Playback.playing.value) Playback.toggle(); true }
         KeyEvent.KEYCODE_MEDIA_PAUSE -> { Playback.userPauseAt = android.os.SystemClock.elapsedRealtime(); if (Playback.playing.value) Playback.toggle(); true }
