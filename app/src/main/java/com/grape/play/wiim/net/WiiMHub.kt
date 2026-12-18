@@ -238,6 +238,17 @@ object WiiMHub {
             monitor?.pollNow()
         }
     }
+    /** Starts the 1-based queue entry [index] on the device (queue list: OK on a row). */
+    fun playQueueIndex(index: Int) {
+        val d = registry.get(monitorUuid)
+        if (d == null || _ui.value.snapshot.connection != WiiMSnapshot.Connection.ONLINE) { _ui.value = _ui.value.copy(notice = WiiMCommandResult.UNREACHABLE); return }
+        ctl.execute {
+            val r = WiiMQueueClient(d.host).play(index)
+            _ui.value = _ui.value.copy(notice = if (r == WiiMCommandResult.OK) null else r)
+            if (r != WiiMCommandResult.OK) AppLog.w(TAG, "phát bài $index: $r")
+            monitor?.pollNow()
+        }
+    }
     fun playPause() { val playing = _ui.value.snapshot.playback?.isPlaying == true; exec { if (playing) it.pause() else it.resume() } }
     fun next() = exec { it.next() }
     fun previous() = exec { it.previous() }

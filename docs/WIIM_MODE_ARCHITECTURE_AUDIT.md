@@ -225,3 +225,14 @@ Phase 9 implementation: `events/WiiMEventClient` (pure JDK) subscribes to AVTran
 - Danh sách bài đọc bằng UPnP `PlayQueue1#BrowseQueue` (HTTP thường, cổng 49152, `QueueName=CurrentQueue`), chỉ đọc. Đã kiểm chứng trên WiiM Ultra (nguồn UPnPServer, 12 bài). Phản hồi bị escape 3 lớp.
 - Chưa kiểm chứng: nguồn khác (Spotify, AirPlay, Tidal...) có trả hàng đợi hay không; hàng đợi rất lớn có phân trang hay không (app giới hạn 1000 bài); không có lệnh "phát bài này" (chỉ hiển thị).
 - Không đổi file thuộc Audio Engine.
+
+## Phase 16 — Chọn bài trong danh sách để phát
+
+- Bấm OK (điều khiển TV) hoặc chạm vào một dòng trong danh sách → gửi UPnP `PlayQueue1#PlayQueueWithIndex` (`QueueName=CurrentQueue`, `Index` bắt đầu từ 1, theo `LastPlayIndex` của BrowseQueue).
+- **CHƯA kiểm chứng trên thiết bị thật** (lúc làm không cùng mạng với WiiM): tên tham số và cơ sở chỉ số 0/1 lấy theo mô tả công khai của WiiM/LinkPlay. Test chỉ kiểm tra dạng request bằng thiết bị giả. Khi lỗi, giao diện báo qua `notice` như các lệnh khác (HTTP lỗi → FAILED, mất mạng → UNREACHABLE).
+- Việc cần làm khi có mạng: thử đúng 1 lệnh phát bài số 2, xem WiiM nhảy đúng bài (nếu lệch 1 thì đổi cơ sở chỉ số).
+
+## Giao diện TV "đang phát" (kiểu WiiM)
+
+- Nền mờ lấy màu từ ảnh bìa (bitmap 10×10 phóng mịn, chạy trên mọi API) phủ lớp tối; ảnh bìa lớn bên trái có bóng; bên phải: thiết bị, tên bài/nghệ sĩ/album, thông số, thanh tiến độ, hàng điều khiển với nút phát/tạm dừng tròn lớn ở giữa (trước/sau, ±10 s, lặp một bài hai bên; âm lượng bên phải), danh sách bài trong thẻ kính mờ.
+- Kiểm tra bằng thiết bị WiiM giả (dữ liệu chụp thật) trên emulator Android TV; chưa xem trên Bravia thật.
