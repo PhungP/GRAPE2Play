@@ -77,3 +77,6 @@ Bit-perfect **không thể tự chứng minh bằng app**: app chỉ biết byte
 
 ## 11. Quyết định đã/chưa có
 Đã duyệt: thiết kế này. **Chưa duyệt, cần bạn chốt trước P2.4:** (1) chính sách âm lượng A hay B; (2) mức gain khởi đầu lần đầu; (3) EQ bật -> chạy trong sink hay tự về AudioTrack. **Chưa duyệt:** mọi bước P2.x, 192/384 kHz, Stable/merge `main`.
+
+## 12. Tiến độ triển khai
+- **P2.0 (2026-12-18): xong ở mức test host.** Nhánh `p2-0-stream-core` (từ `main`), file `app/src/main/cpp/stream_core.h` + `test/stream_core_test.cpp`. Gồm: ring SPSC theo khung, `Feeder` điền URB (thiếu dữ liệu -> khung 0, đếm đợt/khung underrun, bỏ qua khi chủ ý im lặng), flush có xác nhận và thế hệ (URB cũ hoàn thành muộn không làm vị trí nhảy), đồng hồ vị trí chỉ tính khung thật của URB đã hoàn thành. Kiểm tra: 3 triệu khung hai luồng thật không mất/trùng/đảo; mô phỏng 10 phút 24-bit/96 kHz có jitter producer: bảo toàn khung, 0 underrun; ASAN+UBSAN, TSAN và bản thường 8 lần mỗi loại, 0 lỗi. **Chưa nối vào `usb_iso.cpp`/app, chưa chạy trên máy thật, chưa phát hành.** Lần chạy đầu lộ một lỗi trong chính test (đệm đọc quá nhỏ) và đã sửa.
