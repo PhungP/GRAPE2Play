@@ -22,7 +22,7 @@ import java.util.Map;
  */
 public final class SsdpScanner {
     public interface MulticastGuard { void acquire(); void release(); MulticastGuard NONE = new MulticastGuard() { public void acquire() {} public void release() {} }; }
-    public static final String ST_RENDERER = "urn:schemas-upnp-org:device:MediaRenderer:1", ST_SERVER = "urn:schemas-upnp-org:device:MediaServer:1";
+    public static final String ST_RENDERER = "urn:schemas-upnp-org:device:MediaRenderer:1";
     private final MulticastGuard guard;
     public SsdpScanner(MulticastGuard guard) { this.guard = guard == null ? MulticastGuard.NONE : guard; }
 
@@ -37,16 +37,13 @@ public final class SsdpScanner {
     }
 
     /** Multicast scan; returns LOCATION → source IP (first seen). Blocks for about [listenMs]. */
-    public Map<String, String> scan(List<InetAddress> nics, int listenMs) { return scan(nics, listenMs, ST_RENDERER); }
-
-    /** As above for another search target (e.g. [ST_SERVER] for the music library). */
-    public Map<String, String> scan(List<InetAddress> nics, int listenMs, String st) {
+    public Map<String, String> scan(List<InetAddress> nics, int listenMs) {
         final Map<String, String> found = Collections.synchronizedMap(new LinkedHashMap<String, String>());
         guard.acquire();
         try {
             List<Thread> ts = new ArrayList<>();
             for (final InetAddress nic : nics) {
-                Thread t = new Thread(() -> { try { searchOn(nic, listenMs, found, st); } catch (Exception ignored) { } }, "wiim-ssdp");
+                Thread t = new Thread(() -> { try { searchOn(nic, listenMs, found); } catch (Exception ignored) { } }, "wiim-ssdp");
                 t.setDaemon(true); t.start(); ts.add(t);
             }
             for (Thread t : ts) try { t.join(listenMs + 1500L); } catch (InterruptedException e) { Thread.currentThread().interrupt(); break; }
@@ -54,12 +51,12 @@ public final class SsdpScanner {
         return found;
     }
 
-    private void searchOn(InetAddress nic, int listenMs, Map<String, String> found, String st) throws Exception {
+    private void searchOn(InetAddress nic, int listenMs, Map<String, String> found) throws Exception {
         try (MulticastSocket s = new MulticastSocket(new InetSocketAddress(nic, 0))) {
             try { s.setNetworkInterface(NetworkInterface.getByInetAddress(nic)); } catch (Exception ignored) { }
             s.setTimeToLive(2); s.setSoTimeout(300);
             InetAddress grp = InetAddress.getByName("239.255.255.250");
-            byte[] m = SsdpParser.msearch(st, 2).getBytes(StandardCharsets.US_ASCII);
+            byte[] m = SsdpParser.msearch(ST_RENDERER, 2).getBytes(StandardCharsets.US_ASCII);
             long end = System.currentTimeMillis() + listenMs, next = 0; int round = 0; byte[] buf = new byte[4096];
             while (System.currentTimeMillis() < end) {
                 if (round < 3 && System.currentTimeMillis() >= next) { try { s.send(new DatagramPacket(m, m.length, grp, 1900)); } catch (Exception ignored) { } round++; next = System.currentTimeMillis() + 1000; }

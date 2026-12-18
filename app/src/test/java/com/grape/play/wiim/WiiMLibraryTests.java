@@ -3,7 +3,6 @@ package com.grape.play.wiim;
 import com.grape.play.wiim.api.UpnpAvClient;
 import com.grape.play.wiim.api.UpnpContentClient;
 import com.grape.play.wiim.control.WiiMCommandResult;
-import com.grape.play.wiim.discovery.MediaServerDiscovery;
 import java.io.IOException;
 import java.util.*;
 
@@ -22,7 +21,6 @@ final class WiiMLibraryTests {
     static String browseReply(String didl, int returned, int total) {
         return "<s:Envelope><s:Body><u:BrowseResponse><Result>" + esc(didl) + "</Result><NumberReturned>" + returned + "</NumberReturned><TotalMatches>" + total + "</TotalMatches><UpdateID>1</UpdateID></u:BrowseResponse></s:Body></s:Envelope>";
     }
-    static final String SERVER_DESC = "<root><device><friendlyName>NAS Music</friendlyName><UDN>uuid:srv-1</UDN><serviceList><service><serviceType>urn:schemas-upnp-org:service:ContentDirectory:1</serviceType><controlURL>/cd/ctl</controlURL></service></serviceList></device></root>";
 
     static void run() {
         final List<String> log = new ArrayList<>();
@@ -44,14 +42,6 @@ final class WiiMLibraryTests {
         UpnpContentClient.Page empty = UpnpContentClient.forTest((t2, p, a, b) -> "<u:BrowseResponse><Result></Result><NumberReturned>0</NumberReturned><TotalMatches>0</TotalMatches></u:BrowseResponse>", "x", "/c").browse("0", 0, 10);
         check(empty != null && empty.entries.isEmpty(), "library: empty folder is a page, not an error");
         check(UpnpContentClient.forTest((t2, p, a, b) -> { log.add(b); return browseReply(DIDL, 0, 0); }, "x", "/c").browse("a<b&c", 0, 10) != null && log.get(log.size() - 1).contains("a&lt;b&amp;c"), "library: object id escaped");
-
-        // media server discovery
-        Map<String, String> locs = new LinkedHashMap<>();
-        locs.put("http://10.0.0.5:9000/d.xml", "10.0.0.5"); locs.put("http://10.0.0.5:9001/d.xml", "10.0.0.5"); locs.put("http://8.8.8.8/d.xml", "8.8.8.8"); locs.put("http://10.0.0.6/r.xml", "10.0.0.6");
-        MediaServerDiscovery md = new MediaServerDiscovery(null, url -> url.endsWith("r.xml") ? "<root><device><friendlyName>Speaker</friendlyName><UDN>uuid:r</UDN><serviceList><service><serviceType>urn:schemas-upnp-org:service:AVTransport:1</serviceType><controlURL>/a</controlURL></service></serviceList></device></root>" : SERVER_DESC);
-        List<MediaServerDiscovery.Server> sv = md.fromLocations(locs);
-        eq(sv.size(), 1, "library: one server (dup UDN, public IP and renderer dropped)");
-        if (!sv.isEmpty()) check(sv.get(0).name.equals("NAS Music") && sv.get(0).udn.equals("srv-1") && sv.get(0).host.equals("10.0.0.5"), "library: server identity");
 
         // play a library track on a renderer
         final List<String> av = new ArrayList<>();

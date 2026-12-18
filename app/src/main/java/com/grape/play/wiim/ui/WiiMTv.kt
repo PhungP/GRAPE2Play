@@ -328,7 +328,7 @@ private fun QueueItem(k: WiiMQueueTrack, current: Boolean) =
 @Composable
 private fun LibraryPage(ui: WiiMUi2, go: (WPage) -> Unit) {
     val l = ui.lib
-    LaunchedEffect(Unit) { if (l.servers.isEmpty() && !l.scanning && l.server == null) WiiMHub.libraryScan() }
+    LaunchedEffect(ui.selected) { WiiMHub.libraryLoad() }
     val list = rememberLazyListState()
     Row(Modifier.fillMaxSize().padding(start = 48.dp, end = 48.dp, top = 84.dp, bottom = 20.dp), horizontalArrangement = Arrangement.spacedBy(28.dp)) {
         Column(Modifier.width(290.dp).fillMaxHeight().clip(RoundedCornerShape(20.dp)).background(W.Card).padding(12.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
@@ -338,29 +338,17 @@ private fun LibraryPage(ui: WiiMUi2, go: (WPage) -> Unit) {
             SideItem(Icons.Filled.Speaker, s("Thiết bị", "Device"), false) { go(WPage.DEVICE) }
         }
         Column(Modifier.weight(1f).fillMaxHeight(), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            val dev = ui.devices.firstOrNull { it.uuid == ui.selected }
             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 Column(Modifier.weight(1f)) {
-                    WT(l.server?.name ?: s("Thư viện nhạc", "Music Library"), 26, bold = true)
-                    val crumb = if (l.server == null) s("Chọn máy chủ nhạc (NAS, Plex, MinimServer…)", "Pick a music server (NAS, Plex, MinimServer…)")
-                        else (listOf(s("Gốc", "Root")) + l.path.map { it.second }).joinToString("  ›  ")
-                    WT(crumb, 14, W.Muted)
+                    WT(s("Thư viện", "Library") + (dev?.let { " · ${it.name}" } ?: ""), 26, bold = true)
+                    WT((listOf(s("Gốc", "Root")) + l.path.map { it.second }).joinToString("  ›  "), 14, W.Muted)
                 }
-                if (l.server != null) GhostButton(s("Lên", "Up"), color = W.Muted) { WiiMHub.libraryUp() }
-                GhostButton(if (l.scanning) s("Đang quét…", "Scanning…") else s("Quét lại", "Rescan"), color = W.Muted) { WiiMHub.libraryScan() }
+                if (l.path.isNotEmpty()) GhostButton(s("Lên", "Up"), color = W.Muted) { WiiMHub.libraryUp() }
             }
             if (l.message.isNotEmpty()) WT(l.message, 17, W.Muted, lines = 2)
-            else if (l.server != null && l.loading && l.entries.isEmpty()) WT(s("Đang đọc thư mục…", "Reading folder…"), 17, W.Muted)
-            else if (l.server == null && l.scanning && l.servers.isEmpty()) WT(s("Đang tìm máy chủ nhạc…", "Looking for music servers…"), 17, W.Muted)
-            if (l.server == null) LazyColumn(Modifier.weight(1f).fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                items(l.servers, key = { it.udn }) { sv ->
-                    Focusable({ WiiMHub.libraryOpenServer(sv) }, Modifier.fillMaxWidth(), RoundedCornerShape(12.dp), ring = W.Violet, selColor = W.CardHi) {
-                        Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 12.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(14.dp)) {
-                            Icon(Icons.Filled.Storage, null, tint = W.Text, modifier = Modifier.size(34.dp))
-                            Column(Modifier.weight(1f)) { WT(sv.name, 20, bold = true); WT(sv.host, 14, W.Muted) }
-                        }
-                    }
-                }
-            } else LazyColumn(Modifier.weight(1f).fillMaxWidth(), state = list, verticalArrangement = Arrangement.spacedBy(2.dp)) {
+            else if (l.loading && l.entries.isEmpty()) WT(s("Đang đọc thư viện của thiết bị…", "Reading the device library…"), 17, W.Muted)
+            if (l.available == true) LazyColumn(Modifier.weight(1f).fillMaxWidth(), state = list, verticalArrangement = Arrangement.spacedBy(2.dp)) {
                 items(l.entries, key = { it.id }) { e -> LibraryRow(e, e.url.isNotEmpty() && e.url == l.playingUrl) }
                 if (l.entries.size < l.total) item(key = "more") {
                     GhostButton(if (l.loading) s("Đang tải…", "Loading…") else s("Tải thêm (${l.total - l.entries.size})", "Load more (${l.total - l.entries.size})"), color = W.Violet) { WiiMHub.libraryMore() }

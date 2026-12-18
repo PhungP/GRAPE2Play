@@ -20,7 +20,6 @@ import com.grape.play.wiim.control.UpnpPlaybackController
 import com.grape.play.wiim.api.UpnpAvClient
 import com.grape.play.wiim.api.JdkPlainHttp
 import com.grape.play.wiim.api.UpnpContentClient
-import com.grape.play.wiim.discovery.MediaServerDiscovery
 import com.grape.play.wiim.discovery.DeviceDescriptionParser
 import com.grape.play.wiim.monitor.UpnpPollEngine
 import com.grape.play.wiim.device.WiiMDevice
@@ -55,15 +54,14 @@ data class WiiMUi(
     val lib: LibraryUi = LibraryUi(),
 )
 
-/** Library page state: [servers] found on the LAN, the opened [server], the folder [path] (id, title) below its root, and the rows of the current folder. */
+/** Library page state: the library is the one the SELECTED DEVICE publishes itself (its UPnP ContentDirectory). [path] = (id, title) below its root. */
 data class LibraryUi(
-    val servers: List<MediaServerDiscovery.Server> = emptyList(),
-    val server: MediaServerDiscovery.Server? = null,
+    /** null = not asked yet, true = the device publishes a library, false = it does not. */
+    val available: Boolean? = null,
     val path: List<Pair<String, String>> = emptyList(),
     val entries: List<UpnpContentClient.Entry> = emptyList(),
     val total: Int = 0,
     val loading: Boolean = false,
-    val scanning: Boolean = false,
     /** Short status/error line (empty = none). */
     val message: String = "",
     /** URL of the library track last started on the device (highlight). */
@@ -185,14 +183,14 @@ object WiiMHub {
 
     /** Leaves the current device (it stays saved) so the device list is shown again. */
     @Synchronized fun deselect() {
-        stopMonitor()
+        stopMonitor(); libraryReset()
         _ui.value = _ui.value.copy(selected = "", snapshot = WiiMSnapshot.INITIAL, queue = null, queueLoading = false)
         persist()
     }
 
     @Synchronized fun select(uuid: String) {
         val d = registry.get(uuid) ?: return
-        stopMonitor()
+        stopMonitor(); libraryReset()
         queueTitle = ""
         _ui.value = _ui.value.copy(selected = uuid, snapshot = WiiMSnapshot.INITIAL, message = "", queue = null, queueLoading = false)
         persist()
@@ -358,29 +356,25 @@ object WiiMHub {
     private val playClients = java.util.concurrent.ConcurrentHashMap<String, UpnpAvClient>()
     private fun lib(f: (LibraryUi) -> LibraryUi) { _ui.update { it.copy(lib = f(it.lib)) } }
 
-    /** Finds media servers on the LAN (multicast, 4 s). Opens the only one found. */
-    fun libraryScan() {
-        if (_ui.value.lib.scanning) return
-        lib { it.copy(scanning = true, message = "") }
-        scope.launch {
-            val found = runCatching { MediaServerDiscovery(scanner()).discover(SsdpScanner.localIpv4(), 4000) }.getOrDefault(emptyList())
-            AppLog.i(TAG, "thư viện: ${found.size} máy chủ")
-            lib { it.copy(scanning = false, servers = found, message = if (found.isEmpty()) "Không thấy máy chủ nhạc UPnP/DLNA (NAS, Plex, MinimServer...) trong mạng." else "") }
-            if (found.size == 1 && _ui.value.lib.server == null) libraryOpenServer(found[0])
-        }
-    }
-
-    fun libraryOpenServer(sv: MediaServerDiscovery.Server) {
+    /** Opens the library the selected device publishes (its own ContentDirectory). Called when the Library page opens; no network scan. */
+    fun libraryLoad() {
+        val d = registry.get(_ui.value.selected) ?: return
+        val l = _ui.value.lib
+        if (l.loading || l.available == true && l.entries.isNotEmpty()) return
         val gen = libGen.incrementAndGet()
-        lib { it.copy(server = sv, path = emptyList(), entries = emptyList(), total = 0, loading = true, message = "") }
+        lib { LibraryUi(loading = true) }
         scope.launch {
-            val c = runCatching { UpnpContentClient.create(sv.location, DeviceDescriptionParser.parse(JdkPlainHttp.get(sv.location, 3000))!!) }.getOrNull()
+            val loc = if (d.isUpnp) d.location else "http://${d.host}:49152/description.xml"
+            val c = runCatching { UpnpContentClient.create(loc, DeviceDescriptionParser.parse(JdkPlainHttp.get(loc, 3000))!!) }.getOrNull()
             if (gen != libGen.get()) return@launch
             libClient = c
-            if (c == null) { lib { it.copy(loading = false, message = "Không đọc được thư viện của ${sv.name}.") }; return@launch }
+            if (c == null) { lib { LibraryUi(available = false, message = "Thiết bị này không công bố thư viện nhạc qua UPnP (không có ContentDirectory).") }; return@launch }
+            lib { it.copy(available = true) }
             loadFolder(gen, "0", 0, append = false)
         }
     }
+
+    private fun libraryReset() { libGen.incrementAndGet(); libClient = null; lib { LibraryUi() } }
 
     private fun loadFolder(gen: Int, id: String, start: Int, append: Boolean) {
         val c = libClient ?: return
@@ -399,12 +393,11 @@ object WiiMHub {
         scope.launch { loadFolder(gen, e.id, 0, append = false) }
     }
 
-    /** One level up; at the server root it returns to the server list. False when there was nothing to go back to. */
+    /** One level up inside the device's library. False at its root (nothing to go back to: the caller leaves the page). */
     fun libraryUp(): Boolean {
         val l = _ui.value.lib
-        if (l.server == null) return false
+        if (l.path.isEmpty()) return false
         val gen = libGen.incrementAndGet()
-        if (l.path.isEmpty()) { libClient = null; lib { it.copy(server = null, entries = emptyList(), total = 0, loading = false, message = "") }; return true }
         val np = l.path.dropLast(1)
         lib { it.copy(path = np, entries = emptyList(), total = 0) }
         scope.launch { loadFolder(gen, np.lastOrNull()?.first ?: "0", 0, append = false) }
@@ -413,7 +406,7 @@ object WiiMHub {
 
     fun libraryMore() {
         val l = _ui.value.lib
-        if (l.loading || l.server == null || l.entries.size >= l.total) return
+        if (l.loading || l.available != true || l.entries.size >= l.total) return
         val gen = libGen.get()
         scope.launch { loadFolder(gen, l.path.lastOrNull()?.first ?: "0", l.entries.size, append = true) }
     }
