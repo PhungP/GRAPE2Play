@@ -23,7 +23,7 @@ public final class WiiMTests {
 
     public static List<String> runAll() {
         pass = 0; fail = 0; failures.clear();
-        hexText(); json(); realFixtures(); realPlaying(); playerStatus(); metaInfo(); statusEx(); replies(); loop(); endpoints(); transportFake(); fuzz(); WiiMNetTests.run(); WiiMControlTests.run();
+        hexText(); json(); realFixtures(); realPlaying(); playerStatus(); metaInfo(); statusEx(); replies(); loop(); endpoints(); transportFake(); fuzz(); WiiMNetTests.run(); WiiMControlTests.run(); try { WiiMEventTests.run(); } catch (Exception e) { check(false, "event tests threw " + e); }
         return failures;
     }
 
