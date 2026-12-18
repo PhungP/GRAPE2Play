@@ -35,10 +35,11 @@ private val P_NAV = listOf(
     PNav(Screen.LIB, Icons.Filled.LibraryMusic, "Thư viện"),
     PNav(Screen.SOURCES, Icons.Filled.Cloud, "Nguồn"),
     PNav(Screen.OUTPUT, Icons.Filled.Speaker, "Đầu ra"),
+    PNav(Screen.WIIM, Icons.Filled.SpeakerGroup, "WiiM"),
     PNav(Screen.SOUND, Icons.Filled.Settings, "Cài đặt"),
 )
 
-/** Thanh điều hướng trên cùng: màn hình kính hổ phách có 5 mục, mục đang mở là thanh tối chữ vàng sáng. */
+/** Thanh điều hướng trên cùng: màn hình kính hổ phách có 6 mục, mục đang mở là thanh tối chữ vàng sáng. */
 @Composable
 internal fun AluTopNav(cur: Screen, onNav: (Screen) -> Unit) {
     Row(Modifier.fillMaxWidth().padding(3.dp).aluScreen().padding(4.dp), horizontalArrangement = Arrangement.spacedBy(2.dp), verticalAlignment = Alignment.CenterVertically) {
