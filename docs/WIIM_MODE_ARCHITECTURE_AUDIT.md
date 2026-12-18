@@ -218,3 +218,10 @@ Phase 9 implementation: `events/WiiMEventClient` (pure JDK) subscribes to AVTran
 ### Phase 14 format-line fix (2026-12-18)
 - Symptom: on the Bravia the format line once showed only "44,1 kHz · 16-bit" (no kbps). Likely cause (not reproduced on demand): right after a track change getMetaInfo can report bitRate 0 for a moment, and the poll engine then kept that answer for META_REFRESH (15) cycles.
 - Fix: `WiiMPollEngine` re-asks getMetaInfo on the next cycles while sample rate, bit depth or bitrate is still 0, at most `INCOMPLETE_RETRIES` (5) times per track, then falls back to the normal interval (sources that never report a bitrate cost 5 extra requests per track). Covered by 2 scripted tests (suite: 301 checks). Not confirmed on hardware.
+
+## Phase 15 — Màn WiiM phóng to + danh sách bài (UPnP PlayQueue)
+
+- Sau khi chọn thiết bị, màn WiiM hiển thị chế độ "đang phát" cỡ lớn (TV: ảnh bìa bên trái, thông tin + điều khiển + danh sách bài bên phải; điện thoại: ảnh bìa tràn ngang, danh sách bên dưới). Quản lý thiết bị nằm sau nút "Đổi thiết bị".
+- Danh sách bài đọc bằng UPnP `PlayQueue1#BrowseQueue` (HTTP thường, cổng 49152, `QueueName=CurrentQueue`), chỉ đọc. Đã kiểm chứng trên WiiM Ultra (nguồn UPnPServer, 12 bài). Phản hồi bị escape 3 lớp.
+- Chưa kiểm chứng: nguồn khác (Spotify, AirPlay, Tidal...) có trả hàng đợi hay không; hàng đợi rất lớn có phân trang hay không (app giới hạn 1000 bài); không có lệnh "phát bài này" (chỉ hiển thị).
+- Không đổi file thuộc Audio Engine.

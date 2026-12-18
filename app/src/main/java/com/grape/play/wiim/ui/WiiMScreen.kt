@@ -6,10 +6,14 @@ import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.*
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -69,7 +73,11 @@ fun WiiMScreen(onNav: (Screen) -> Unit) {
     val owner = LocalLifecycleOwner.current
     val compact = LocalCompact.current
     val ui by WiiMHub.ui.collectAsState()
-    BackHandler { onNav(if (compact) Screen.LIB else Screen.NOW) }
+    val hasDevice = ui.devices.any { it.uuid == ui.selected }
+    // Once a device is chosen the screen shows its now-playing view full size; "devices" is a side trip.
+    var picking by rememberSaveable { mutableStateOf(false) }
+    val showDevices = picking || !hasDevice
+    BackHandler { if (picking && hasDevice) picking = false else onNav(if (compact) Screen.LIB else Screen.NOW) }
 
     // Poll only while this screen is visible and the app is resumed.
     DisposableEffect(owner) {
@@ -81,33 +89,34 @@ fun WiiMScreen(onNav: (Screen) -> Unit) {
         onDispose { owner.lifecycle.removeObserver(obs); WiiMHub.stop() }
     }
 
-    val left: @Composable (Modifier) -> Unit = { m -> DevicesPanel(ui, m) }
-    val right: @Composable (Modifier) -> Unit = { m -> NowPanel(ui, compact, m) }
-
-    if (compact) Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(14.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
-        PageHeader("WiiM", s("Theo dõi thiết bị WiiM trên mạng nội bộ", "Monitor WiiM devices on your network"))
-        right(Modifier.fillMaxWidth())
-        left(Modifier.fillMaxWidth())
-    } else Row(Modifier.fillMaxSize().pageBg()) {
+    val body: @Composable (Modifier) -> Unit = { m ->
+        if (showDevices) DevicesPage(ui, compact, hasDevice, { picking = false }, m)
+        else NowFull(ui, compact, { picking = true }, m)
+    }
+    if (compact) Box(Modifier.fillMaxSize()) { body(Modifier.fillMaxSize().padding(horizontal = 14.dp)) }
+    else Row(Modifier.fillMaxSize().pageBg()) {
         Rail(Screen.WIIM, onNav)
-        Row(Modifier.weight(1f).fillMaxHeight().padding(horizontal = 36.dp, vertical = 28.dp), horizontalArrangement = Arrangement.spacedBy(32.dp)) {
-            Column(Modifier.weight(0.8f).fillMaxHeight().verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(14.dp)) {
-                PageHeader("WiiM", s("Theo dõi thiết bị WiiM trên mạng nội bộ", "Monitor WiiM devices on your network"))
-                left(Modifier.fillMaxWidth())
-                ScrollTail()
-            }
-            right(Modifier.weight(1.2f).fillMaxHeight())
-        }
+        body(Modifier.weight(1f).fillMaxHeight().padding(horizontal = 32.dp, vertical = 22.dp))
     }
 }
 
 @Composable
-private fun DevicesPanel(ui: WiiMUi2, modifier: Modifier) = Column(modifier, verticalArrangement = Arrangement.spacedBy(10.dp)) {
+private fun DevicesPage(ui: WiiMUi2, compact: Boolean, hasDevice: Boolean, onDone: () -> Unit, modifier: Modifier) {
+    Column(modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(14.dp)) {
+        PageHeader("WiiM", s("Theo dõi và điều khiển thiết bị WiiM trên mạng nội bộ", "Monitor and control WiiM devices on your network"))
+        if (hasDevice) GhostButton(s("← Quay lại đang phát", "← Back to now playing")) { onDone() }
+        DevicesPanel(ui, Modifier.fillMaxWidth(), onDone)
+        ScrollTail()
+    }
+}
+
+@Composable
+private fun DevicesPanel(ui: WiiMUi2, modifier: Modifier, onPicked: () -> Unit) = Column(modifier, verticalArrangement = Arrangement.spacedBy(10.dp)) {
     SectionLabel(s("THIẾT BỊ", "DEVICES"))
     if (ui.devices.isEmpty()) T(s("Chưa có thiết bị. Bấm “Tìm thiết bị” hoặc nhập địa chỉ IP.", "No devices yet. Press “Find devices” or enter an IP address."), 15, C.Muted, lines = 3)
     ui.devices.forEach { d ->
         val sel = d.uuid == ui.selected
-        Focusable({ WiiMHub.select(d.uuid) }, Modifier.fillMaxWidth(), RoundedCornerShape(12.dp), selected = sel) {
+        Focusable({ WiiMHub.select(d.uuid); onPicked() }, Modifier.fillMaxWidth(), RoundedCornerShape(12.dp), selected = sel) {
             Row(Modifier.fillMaxWidth().padding(14.dp, 10.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                 Column(Modifier.weight(1f)) {
                     T(d.name, 19, if (sel) C.Gold else C.Text, bold = sel, lines = 1)
@@ -130,48 +139,120 @@ private fun DevicesPanel(ui: WiiMUi2, modifier: Modifier) = Column(modifier, ver
 }
 
 @Composable
-private fun NowPanel(ui: WiiMUi2, compact: Boolean, modifier: Modifier) {
+private fun Cover(art: String?, modifier: Modifier) {
+    val bmp by produceState<android.graphics.Bitmap?>(null, art) { value = null; value = if (art.isNullOrEmpty()) null else WiiMHub.cover(art) }
+    Box(modifier.clip(RoundedCornerShape(12.dp)).background(C.Panel).border(1.dp, C.Line, RoundedCornerShape(12.dp)), contentAlignment = Alignment.Center) {
+        val b = bmp
+        if (b != null) Image(b.asImageBitmap(), null, Modifier.fillMaxSize(), contentScale = ContentScale.Crop) else T("♪", 72, C.Dim)
+    }
+}
+
+@Composable
+private fun DeviceBar(ui: WiiMUi2, compact: Boolean, onSwitch: () -> Unit) {
     val sel = ui.devices.firstOrNull { it.uuid == ui.selected }
-    val snap = ui.snapshot
-    Column(modifier, verticalArrangement = Arrangement.spacedBy(12.dp)) {
-        SectionLabel(s("ĐANG PHÁT TRÊN WIIM", "NOW PLAYING ON WIIM"))
-        if (sel == null) { T(s("Chọn một thiết bị WiiM để xem.", "Select a WiiM device to see it."), 16, C.Muted); return@Column }
-        Row(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {
-            T(sel.name, 18, C.Gold, bold = true)
-            Tag(connText(snap.connection), if (snap.connection == WiiMSnapshot.Connection.ONLINE) C.Gold else C.Muted)
-        }
-        val p = snap.playback
-        // Tick the progress bar locally between polls (only while the screen is composed and playing).
-        var now by remember { mutableLongStateOf(System.currentTimeMillis()) }
-        LaunchedEffect(p?.status) { while (p?.isPlaying == true) { now = System.currentTimeMillis(); delay(500) } }
-        val art = snap.track.artUrl
-        val bmp by produceState<android.graphics.Bitmap?>(null, art) { value = null; value = WiiMHub.cover(art) }
-        val coverSize = if (compact) 200.dp else 340.dp
-        val body: @Composable () -> Unit = {
-            Box(Modifier.size(coverSize).clip(RoundedCornerShape(10.dp)).background(C.Panel).border(1.dp, C.Line, RoundedCornerShape(10.dp)), contentAlignment = Alignment.Center) {
-                val b = bmp
-                if (b != null) Image(b.asImageBitmap(), null, Modifier.fillMaxSize(), contentScale = ContentScale.Crop) else T("♪", 64, C.Dim)
-            }
-            Column(Modifier, verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                val t = snap.track
-                T(t.title.ifEmpty { if (p?.isPlaying == true || p?.status == WiiMPlaybackState.Status.PAUSE) s("(không rõ tên bài)", "(unknown title)") else stateText(p) }, if (compact) 24 else 34, serif = true, lines = 2)
-                if (t.artist.isNotEmpty()) T(t.artist, if (compact) 17 else 22, C.Gold, lines = 1)
-                if (t.album.isNotEmpty()) T(t.album, if (compact) 14 else 18, C.Muted, lines = 1)
-                val fl = formatLine(snap.audio)
+    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {
+        Icon(Icons.Filled.Speaker, null, tint = C.Gold, modifier = Modifier.size(22.dp))
+        T(sel?.name ?: "WiiM", 18, C.Gold, bold = true, lines = 1, modifier = Modifier.weight(1f, fill = false))
+        Tag(connText(ui.snapshot.connection), if (ui.snapshot.connection == WiiMSnapshot.Connection.ONLINE) C.Gold else C.Muted)
+        Spacer(Modifier.weight(1f))
+        GhostButton(if (compact) s("Đổi", "Switch") else s("Đổi thiết bị", "Switch device"), color = C.Muted) { onSwitch() }
+    }
+}
+
+@Composable
+private fun NowFull(ui: WiiMUi2, compact: Boolean, onSwitch: () -> Unit, modifier: Modifier) {
+    val snap = ui.snapshot; val p = snap.playback; val t = snap.track
+    val online = snap.connection == WiiMSnapshot.Connection.ONLINE
+    var now by remember { mutableLongStateOf(System.currentTimeMillis()) }
+    LaunchedEffect(p?.status) { while (p?.isPlaying == true) { now = System.currentTimeMillis(); delay(500) } }
+    val queue = ui.queue
+    val cur = queue?.highlight(t.title) ?: 0
+    val list = rememberLazyListState()
+    // TV/tablet: the queue has its own list (item 0 = header): keep the current track in view. Phone: the page scrolls as a whole, leave it alone.
+    LaunchedEffect(cur, queue?.tracks?.size) { if (!compact && cur > 0) list.scrollToItem(if (cur <= 2) 0 else cur - 1) }
+
+    val info: @Composable () -> Unit = {
+        Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+            T(t.title.ifEmpty { if (p?.isPlaying == true || p?.status == WiiMPlaybackState.Status.PAUSE) s("(không rõ tên bài)", "(unknown title)") else stateText(p) }, if (compact) 26 else 36, serif = true, lines = 2)
+            if (t.artist.isNotEmpty()) T(t.artist, if (compact) 18 else 24, C.Gold, lines = 1)
+            if (t.album.isNotEmpty()) T(t.album, if (compact) 14 else 19, C.Muted, lines = 1)
+            val fl = formatLine(snap.audio)
+            Row(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {
                 if (fl.isNotEmpty()) Tag(fl)
                 if (p != null) T(stateText(p) + (if (p.volume >= 0) " · ${s("Âm lượng", "Volume")} ${p.volume}${if (p.mute == 1) " (${s("tắt tiếng", "muted")})" else ""}" else ""), 14, C.Muted)
             }
         }
-        val narrow = compact && androidx.compose.ui.platform.LocalConfiguration.current.screenWidthDp < 600
-        if (narrow) Column(verticalArrangement = Arrangement.spacedBy(12.dp), horizontalAlignment = Alignment.CenterHorizontally) { body() }
-        else Row(horizontalArrangement = Arrangement.spacedBy(if (compact) 18.dp else 28.dp), verticalAlignment = Alignment.CenterVertically) { body() }
+    }
+    val progress: @Composable () -> Unit = {
         if (p != null && p.durationMs > 0) {
             val pos = snap.estimatedPositionMs(now).coerceAtLeast(0)
             val frac = (pos.toFloat() / p.durationMs).coerceIn(0f, 1f)
-            Box(Modifier.fillMaxWidth().height(6.dp).clip(RoundedCornerShape(3.dp)).background(C.Dim)) { Box(Modifier.fillMaxWidth(frac).fillMaxHeight().background(C.Gold)) }
-            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) { T(mmss(pos), 14, C.Muted); T(mmss(p.durationMs), 14, C.Muted) }
+            Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                Box(Modifier.fillMaxWidth().height(6.dp).clip(RoundedCornerShape(3.dp)).background(C.Dim)) { Box(Modifier.fillMaxWidth(frac).fillMaxHeight().background(C.Gold)) }
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) { T(mmss(pos), 14, C.Muted); T(mmss(p.durationMs), 14, C.Muted) }
+            }
         }
-        if (p != null) Controls(p, snap.connection == WiiMSnapshot.Connection.ONLINE, ui.notice)
+    }
+    val controls: @Composable () -> Unit = { if (p != null) Controls(p, online, ui.notice) }
+    val listItems: androidx.compose.foundation.lazy.LazyListScope.() -> Unit = {
+        item(key = "qhead") { QueueHeader(ui) }
+        if (queue != null) items(queue.tracks, key = { it.index }) { k -> QueueRow(k, k.index == cur) }
+        if (queue != null && queue.total > queue.tracks.size) item(key = "qmore") { T(s("… và ${queue.total - queue.tracks.size} bài nữa", "… and ${queue.total - queue.tracks.size} more"), 13, C.Muted, modifier = Modifier.padding(8.dp)) }
+        item(key = "qtail") { ScrollTail() }
+    }
+
+    if (compact) {
+        // Phone: one scrolling list; the cover fills the width.
+        LazyColumn(modifier, state = list, verticalArrangement = Arrangement.spacedBy(12.dp), contentPadding = PaddingValues(vertical = 12.dp)) {
+            item { DeviceBar(ui, compact, onSwitch) }
+            item { Cover(t.artUrl, Modifier.fillMaxWidth().aspectRatio(1f).widthIn(max = 420.dp)) }
+            item { info() }
+            item { progress() }
+            item { controls() }
+            listItems()
+        }
+    } else {
+        // TV / tablet: big cover on the left, info + controls + queue on the right.
+        Row(modifier, horizontalArrangement = Arrangement.spacedBy(32.dp)) {
+            BoxWithConstraints(Modifier.weight(0.42f).fillMaxHeight()) {
+                val side = minOf(maxWidth, maxHeight)
+                Column(Modifier.fillMaxSize(), verticalArrangement = Arrangement.Center) { Cover(t.artUrl, Modifier.size(side)) }
+            }
+            Column(Modifier.weight(0.58f).fillMaxHeight(), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                DeviceBar(ui, compact, onSwitch)
+                info(); progress(); controls()
+                LazyColumn(Modifier.weight(1f).fillMaxWidth(), state = list, verticalArrangement = Arrangement.spacedBy(4.dp)) { listItems() }
+            }
+        }
+    }
+}
+
+@Composable
+private fun QueueHeader(ui: WiiMUi2) {
+    val q = ui.queue
+    Row(Modifier.fillMaxWidth().padding(top = 6.dp), horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {
+        Column(Modifier.weight(1f)) {
+            SectionLabel(s("DANH SÁCH BÀI TRÊN WIIM", "QUEUE ON WIIM") + (if (q != null && q.total > 0) " · ${q.total}" else ""))
+            if (q != null && q.name.isNotEmpty()) T(q.name, 13, C.Muted, lines = 1)
+        }
+        GhostButton(if (ui.queueLoading) s("Đang tải…", "Loading…") else s("Làm mới", "Refresh"), color = C.Muted) { WiiMHub.refreshQueue() }
+    }
+    if (q == null || q.isEmpty()) T(if (ui.queueLoading) s("Đang đọc danh sách…", "Reading the queue…") else s("WiiM chưa có danh sách bài (nguồn này có thể không cung cấp).", "No queue on the WiiM (this source may not provide one)."), 14, C.Muted, lines = 2)
+}
+
+@Composable
+private fun QueueRow(k: com.grape.play.wiim.model.WiiMQueueTrack, current: Boolean) {
+    // Display only: focusable so the D-pad can scroll the list, no action on OK.
+    Focusable({}, Modifier.fillMaxWidth(), RoundedCornerShape(10.dp), selected = current) {
+        Row(Modifier.fillMaxWidth().padding(12.dp, 8.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+            T(if (current) "▶" else k.index.toString(), 14, if (current) C.Gold else C.Dim, modifier = Modifier.width(34.dp))
+            Column(Modifier.weight(1f)) {
+                T(k.title.ifEmpty { s("(không tên)", "(untitled)") }, 17, if (current) C.Gold else C.Text, bold = current, lines = 1)
+                val sub = listOf(k.artist, k.album).filter { it.isNotEmpty() }.joinToString(" · ")
+                if (sub.isNotEmpty()) T(sub, 13, C.Muted, lines = 1)
+            }
+            if (k.durationMs > 0) T(mmss(k.durationMs), 13, C.Muted)
+        }
     }
 }
 
