@@ -187,7 +187,7 @@ private fun CtlBtn(icon: ImageVector, desc: String, enabled: Boolean, onClick: (
 private fun Controls(p: WiiMPlaybackState, online: Boolean, notice: com.grape.play.wiim.control.WiiMCommandResult?) {
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
         FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            CtlBtn(Icons.Filled.SkipPrevious, s("Bài trước", "Previous"), online) { WiiMHub.previous() }
+            CtlBtn(Icons.Filled.SkipPrevious, s("Bài trước (hoặc về đầu bài)", "Previous (or restart track)"), online) { WiiMHub.previous() }
             CtlBtn(Icons.Filled.Replay10, s("Lùi 10 giây", "Back 10 s"), online && p.durationMs > 0) { WiiMHub.seekBy(-10_000) }
             CtlBtn(if (p.isPlaying) Icons.Filled.Pause else Icons.Filled.PlayArrow, if (p.isPlaying) s("Tạm dừng", "Pause") else s("Phát", "Play"), online) { WiiMHub.playPause() }
             CtlBtn(Icons.Filled.Forward10, s("Tới 10 giây", "Forward 10 s"), online && p.durationMs > 0) { WiiMHub.seekBy(10_000) }
