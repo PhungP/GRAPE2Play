@@ -52,7 +52,7 @@ private object W {
     val Bg1 = Color(0xFF090816); val Bg2 = Color(0xFF18102F); val Text = Color(0xFFF4F2FF); val Muted = Color(0xFFA9A5C4); val Green = Color(0xFF3DDC84)
 }
 
-private enum class WPage { HOME, NOW, QUEUE, DEVICE }
+private enum class WPage { HOME, NOW, QUEUE, DEVICE, LIBRARY }
 
 @Composable
 private fun WT(text: String, size: Int, color: Color = W.Text, bold: Boolean = false, lines: Int = 1, modifier: Modifier = Modifier) =
@@ -63,9 +63,9 @@ internal fun WiiMTvScreen(onNav: (Screen) -> Unit) {
     val ui by WiiMHub.ui.collectAsState()
     val hasDevice = ui.devices.any { it.uuid == ui.selected }
     var pageI by rememberSaveable { mutableIntStateOf(WPage.NOW.ordinal) }
-    val page = if (!hasDevice) WPage.HOME else WPage.values()[pageI.coerceIn(0, 3)]
+    val page = if (!hasDevice) WPage.HOME else WPage.values()[pageI.coerceIn(0, WPage.values().size - 1)]
     fun go(p: WPage) { pageI = p.ordinal }
-    BackHandler { if (hasDevice && page != WPage.NOW) go(WPage.NOW) else onNav(Screen.NOW) }
+    BackHandler { if (page == WPage.LIBRARY && WiiMHub.libraryUp()) Unit else if (hasDevice && page != WPage.NOW) go(WPage.NOW) else onNav(Screen.NOW) }
     WiiMLifecycle()
     Box(Modifier.fillMaxSize().background(Brush.verticalGradient(listOf(W.Bg1, W.Bg2)))) {
         when (page) {
@@ -73,6 +73,7 @@ internal fun WiiMTvScreen(onNav: (Screen) -> Unit) {
             WPage.NOW -> NowPage(ui, ::go)
             WPage.QUEUE -> QueuePage(ui, ::go)
             WPage.DEVICE -> DevicePage(ui, ::go)
+            WPage.LIBRARY -> LibraryPage(ui, ::go)
         }
         Header(ui, hasDevice) { go(WPage.DEVICE) }
     }
@@ -194,6 +195,7 @@ private fun NowPage(ui: WiiMUi2, go: (WPage) -> Unit) {
             NavPill(Icons.Filled.MusicNote, s("Đang phát", "Now Playing"), true) {}
             if (ui.devices.firstOrNull { it.uuid == ui.selected }?.isUpnp != true)
                 NavPill(Icons.Filled.QueueMusic, s("Danh sách phát", "Play Queue") + (ui.queue?.total?.takeIf { it > 0 }?.let { " ($it)" } ?: ""), false) { go(WPage.QUEUE) }
+            NavPill(Icons.Filled.LibraryMusic, s("Thư viện", "Library"), false) { go(WPage.LIBRARY) }
             NavPill(Icons.Filled.Speaker, s("Thiết bị", "Device"), false) { go(WPage.DEVICE) }
         }
     }
@@ -280,6 +282,7 @@ private fun QueuePage(ui: WiiMUi2, go: (WPage) -> Unit) {
         Column(Modifier.width(290.dp).fillMaxHeight().clip(RoundedCornerShape(20.dp)).background(W.Card).padding(12.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
             SideItem(Icons.Filled.QueueMusic, s("Danh sách phát", "Queue"), true) {}
             SideItem(Icons.Filled.MusicNote, s("Đang phát", "Now Playing"), false) { go(WPage.NOW) }
+            SideItem(Icons.Filled.LibraryMusic, s("Thư viện", "Library"), false) { go(WPage.LIBRARY) }
             SideItem(Icons.Filled.Speaker, s("Thiết bị", "Device"), false) { go(WPage.DEVICE) }
         }
         Column(Modifier.weight(1f).fillMaxHeight(), verticalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -321,6 +324,71 @@ private fun QueueItem(k: WiiMQueueTrack, current: Boolean) =
         }
     }
 
+// ---------------------------------------------------------------- LIBRARY
+@Composable
+private fun LibraryPage(ui: WiiMUi2, go: (WPage) -> Unit) {
+    val l = ui.lib
+    LaunchedEffect(Unit) { if (l.servers.isEmpty() && !l.scanning && l.server == null) WiiMHub.libraryScan() }
+    val list = rememberLazyListState()
+    Row(Modifier.fillMaxSize().padding(start = 48.dp, end = 48.dp, top = 84.dp, bottom = 20.dp), horizontalArrangement = Arrangement.spacedBy(28.dp)) {
+        Column(Modifier.width(290.dp).fillMaxHeight().clip(RoundedCornerShape(20.dp)).background(W.Card).padding(12.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+            SideItem(Icons.Filled.LibraryMusic, s("Thư viện", "Library"), true) {}
+            SideItem(Icons.Filled.MusicNote, s("Đang phát", "Now Playing"), false) { go(WPage.NOW) }
+            if (ui.devices.firstOrNull { it.uuid == ui.selected }?.isUpnp != true) SideItem(Icons.Filled.QueueMusic, s("Danh sách phát", "Queue"), false) { go(WPage.QUEUE) }
+            SideItem(Icons.Filled.Speaker, s("Thiết bị", "Device"), false) { go(WPage.DEVICE) }
+        }
+        Column(Modifier.weight(1f).fillMaxHeight(), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                Column(Modifier.weight(1f)) {
+                    WT(l.server?.name ?: s("Thư viện nhạc", "Music Library"), 26, bold = true)
+                    val crumb = if (l.server == null) s("Chọn máy chủ nhạc (NAS, Plex, MinimServer…)", "Pick a music server (NAS, Plex, MinimServer…)")
+                        else (listOf(s("Gốc", "Root")) + l.path.map { it.second }).joinToString("  ›  ")
+                    WT(crumb, 14, W.Muted)
+                }
+                if (l.server != null) GhostButton(s("Lên", "Up"), color = W.Muted) { WiiMHub.libraryUp() }
+                GhostButton(if (l.scanning) s("Đang quét…", "Scanning…") else s("Quét lại", "Rescan"), color = W.Muted) { WiiMHub.libraryScan() }
+            }
+            if (l.message.isNotEmpty()) WT(l.message, 17, W.Muted, lines = 2)
+            else if (l.server != null && l.loading && l.entries.isEmpty()) WT(s("Đang đọc thư mục…", "Reading folder…"), 17, W.Muted)
+            else if (l.server == null && l.scanning && l.servers.isEmpty()) WT(s("Đang tìm máy chủ nhạc…", "Looking for music servers…"), 17, W.Muted)
+            if (l.server == null) LazyColumn(Modifier.weight(1f).fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                items(l.servers, key = { it.udn }) { sv ->
+                    Focusable({ WiiMHub.libraryOpenServer(sv) }, Modifier.fillMaxWidth(), RoundedCornerShape(12.dp), ring = W.Violet, selColor = W.CardHi) {
+                        Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 12.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(14.dp)) {
+                            Icon(Icons.Filled.Storage, null, tint = W.Text, modifier = Modifier.size(34.dp))
+                            Column(Modifier.weight(1f)) { WT(sv.name, 20, bold = true); WT(sv.host, 14, W.Muted) }
+                        }
+                    }
+                }
+            } else LazyColumn(Modifier.weight(1f).fillMaxWidth(), state = list, verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                items(l.entries, key = { it.id }) { e -> LibraryRow(e, e.url.isNotEmpty() && e.url == l.playingUrl) }
+                if (l.entries.size < l.total) item(key = "more") {
+                    GhostButton(if (l.loading) s("Đang tải…", "Loading…") else s("Tải thêm (${l.total - l.entries.size})", "Load more (${l.total - l.entries.size})"), color = W.Violet) { WiiMHub.libraryMore() }
+                }
+                item(key = "tail") { Spacer(Modifier.height(12.dp)) }
+            }
+            if (ui.notice != null) WT(s("Không phát được bài này trên thiết bị đang chọn.", "Could not play this track on the selected device."), 15, Color(0xFFFF8A80))
+        }
+    }
+}
+
+@Composable
+private fun LibraryRow(e: com.grape.play.wiim.api.UpnpContentClient.Entry, current: Boolean) =
+    Focusable({ if (e.container) WiiMHub.libraryOpen(e) else WiiMHub.libraryPlay(e) }, Modifier.fillMaxWidth(), RoundedCornerShape(12.dp), selected = current, ring = W.Violet, selColor = if (current) Color(0xFF2E2468) else W.CardHi) {
+        Row(Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 7.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(14.dp)) {
+            if (e.container) Box(Modifier.size(52.dp), contentAlignment = Alignment.Center) { Icon(Icons.Filled.Folder, null, tint = W.Violet, modifier = Modifier.size(34.dp)) }
+            else Thumb(e.artUrl, 52.dp)
+            Column(Modifier.weight(1f)) {
+                WT(e.title, 19, if (current) Color.White else W.Text, bold = current)
+                val sub = if (e.container) (if (e.childCount > 0) "${e.childCount}" else "") else listOf(e.artist, e.album).filter { it.isNotEmpty() }.joinToString(" · ")
+                if (sub.isNotEmpty()) WT(sub, 14, W.Muted)
+            }
+            if (!e.container && e.durationMs > 0) WT(mmss(e.durationMs), 15, W.Muted)
+            if (e.container) Icon(Icons.Filled.ChevronRight, null, tint = W.Muted, modifier = Modifier.size(24.dp))
+            else if (current) Icon(Icons.Filled.Equalizer, null, tint = W.Violet, modifier = Modifier.size(24.dp))
+        }
+    }
+
 // ---------------------------------------------------------------- DEVICE
 @Composable
 private fun DevicePage(ui: WiiMUi2, go: (WPage) -> Unit) {
@@ -351,6 +419,7 @@ private fun DevicePage(ui: WiiMUi2, go: (WPage) -> Unit) {
             Spacer(Modifier.weight(1f))
             SideItem(Icons.Filled.MusicNote, s("Đang phát", "Now Playing"), false) { go(WPage.NOW) }
             SideItem(Icons.Filled.QueueMusic, s("Danh sách phát", "Queue"), false) { go(WPage.QUEUE) }
+            SideItem(Icons.Filled.LibraryMusic, s("Thư viện", "Library"), false) { go(WPage.LIBRARY) }
         }
         Column(Modifier.weight(1f).fillMaxHeight().clip(RoundedCornerShape(20.dp)).background(Color(0x33000000)).padding(28.dp), verticalArrangement = Arrangement.spacedBy(22.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(16.dp)) {
