@@ -1,0 +1,79 @@
+# v3.9.x Giai đoạn 2 — Thiết kế backend USB độc quyền (Exclusive USB)
+
+Trạng thái: **THIẾT KẾ, chưa có mã backend nào.** Người dùng duyệt thiết kế ngày 2026-12-18. Mỗi bước triển khai (P2.x) vẫn cần duyệt riêng.
+Căn cứ: `docs/V39X_STAGE1_FEASIBILITY.md` (mục 4, 5, 8.1-8.9, 10). Nhãn bằng chứng: **[ĐO]** đo thật, **[MÃ]** từ mã, **[SUY LUẬN]**, **[ĐỀ XUẤT]** quyết định thiết kế (chưa kiểm chứng).
+
+## 1. Mục tiêu và phi mục tiêu
+Mục tiêu: phát nhạc cục bộ qua USB DAC bằng đường usbfs isochronous riêng (bỏ AudioTrack/mixer/HAL của Android) để app biết chính xác định dạng và số byte đã gửi.
+Phi mục tiêu (v1): resample, mọi DAC (chỉ danh sách cho phép), UAC1, Android TV, UPnP/Cast, đổi engine giải mã/DSP, thay Media3.
+Nguyên tắc: **AudioTrack luôn là mặc định và đường dự phòng**; backend mới tắt mặc định, bật theo từng thiết bị; mọi lỗi → tự về AudioTrack, không bao giờ để người dùng không nghe được gì mà không có thông báo.
+
+## 2. Bằng chứng nền đã có (một máy Android 12 + CX31993) [ĐO]
+claim `force=true` được; usbfs iso 16-bit/44,1 kHz 5 phút và 24-bit/96 kHz 4x60 s: 0 lỗi, lệch thời lượng <= 6 ms, trễ thu URB lớn nhất 11,2 ms trên đệm 80 ms, không gần underrun, nghe sạch; kill app giữa chừng để clock kẹt ở tần số thử -> phát thường im lặng, **PHỤC HỒI DAC** cứu được, cắm lại một mình **không** cứu; rút DAC khi đang phát: dừng có kiểm soát, không crash; quyền USB mất sau mỗi lần cắm lại/cài đè.
+Chưa có: nhạc thật, nhiều giờ, máy/DAC khác, tắt màn hình có log, 192/384 kHz, đo bit-perfect ngoài.
+
+## 3. Kiến trúc [ĐỀ XUẤT]
+Điểm chèn [MÃ]: `Playback.build()` -> `DefaultRenderersFactory.buildAudioSink()` hiện trả `ForwardingAudioSink(DefaultAudioSink)` (VU `level.tap`, `UsbBitPerfect.onSink`, `dsp`). Backend mới là một `AudioSink` khác chọn tại đây; `applySettings()` đã dựng lại player nên đổi backend dùng lại đường này.
+
+| Lớp | Việc | Nguồn tái dùng |
+|---|---|---|
+| `UsbDeviceModel` | Mô hình thiết bị từ descriptor: alt/bit/maxPacket, clock, feature unit, danh sách tần số | `UsbDescParser`, `UsbClockProbe` |
+| `UsbExclusiveSession` | Máy trạng thái claim/alt/clock/nhả, khóa sở hữu, ghi cờ chạy dở | `UsbClaimProbe` |
+| `NativeIsoWriter` | Ring buffer PCM -> URB, luồng native ưu tiên cao, đếm byte/lỗi/trễ | `usb_iso.cpp`, `tone_core.h` |
+| `FormatNegotiator` | PCM vào sink -> (alt, rate, bit) hoặc "không hỗ trợ" | mới |
+| `ExclusiveAudioSink` | Hợp đồng `AudioSink` của Media3 1.3.1 | mới |
+| `RecoveryManager` | Tự khôi phục sau kill/crash (mục 7) | `recover()` của S3c |
+| `BackendSelector` | Chính sách chọn backend + tự về AudioTrack | mới |
+
+Không đụng: UPnP, Cast, OAuth, quét thư viện, `PlaybackService` ngoài việc đăng ký vòng đời, HID (`HidKeyGate`, `HidAttachQuarantine`; interface HID 3 không bao giờ claim).
+
+## 4. Hợp đồng AudioSink (ExoPlayer gọi từ luồng phát)
+- `configure(format)`: chạy `FormatNegotiator`; nếu không hỗ trợ -> ném `ConfigurationException`, `BackendSelector` dựng lại player với AudioTrack và ghi lý do. Nhận PCM 16/24/32-bit và float; float/32 chuyển về 24-bit có dither tắt (ghi rõ "chuyển đổi" thì không gắn nhãn bit-perfect).
+- `handleBuffer`: ghi vào ring buffer, **không chặn**; trả `false` khi đầy để ExoPlayer thử lại. Tái dùng `level.tap` để VU không đổi.
+- `getCurrentPositionUs`: số khung **đã hoàn thành URB** trừ phần chưa phát, cộng offset sau flush/seek; không dùng đồng hồ tường. Có test với writer giả.
+- `play/pause`: pause -> fade 50 ms rồi gửi im lặng (giữ session); im lặng quá N giây -> nhả thiết bị để hệ thống dùng lại DAC; play -> mở lại + fade-in.
+- `flush`: dừng đưa PCM, xả ring buffer, reset offset (seek, đổi bài). `playToEndOfStream/isEnded/hasPendingData` theo ring buffer rỗng + URB đã hoàn thành.
+- Đổi định dạng giữa bài (gapless): cùng rate/bit -> liền mạch; khác -> xả hết, mute ngắn, đổi alt và `SET_CUR` clock, fade-in. Chấp nhận có khoảng lặng khi đổi rate (ghi vào ghi chú, không giả gapless).
+- `setPlaybackParameters` (tốc độ), `setSkipSilenceEnabled`, tunneling, audio session id: không hỗ trợ -> giá trị mặc định; bật tốc độ khác 1.0 làm backend tự về AudioTrack.
+- Audio focus: ExoPlayer vẫn xử lý focus; mất focus -> pause như trên.
+
+## 5. Chính sách định dạng v1 [ĐỀ XUẤT]
+DAC mục tiêu: 16/24/32-bit (alt 1/2/3), clock 8/16/32/44,1/48/96/192/384 kHz, **không có 88,2/176,4 kHz** [ĐO].
+v1: chỉ khớp chính xác tần số và độ sâu bit sẵn có (44,1, 48, 96, 192 kHz; 16/24-bit); mọi thứ khác (gồm 88,2/176,4 kHz, 32-bit) -> tự dùng AudioTrack cho bài đó. Không resample trong v1. 192 kHz chỉ mở sau khi có spike riêng (chưa thử, **chưa duyệt**).
+
+## 6. Âm lượng và an toàn tai nghe — **cần bạn quyết định**
+Sự thật [ĐO]: phím âm lượng hệ thống không có tác dụng trên đường này; DAC không có volume phần cứng.
+Phương án A [khuyến nghị]: **gain phần mềm trong sink**, bắt phím âm lượng khi backend đang chạy. Khi gain = 0 dB và không EQ thì mới được nhãn bit-perfect; gain khác 0 dB hiển thị "đã chỉnh âm lượng". Phương án B: luôn full-scale, không có điều khiển (nguy hiểm, không khuyến nghị).
+Ràng buộc an toàn (áp dụng cho cả A): lần bật đầu tiên mỗi thiết bị bắt đầu ở mức thấp (ví dụ -30 dBFS, con số chờ chốt), fade-in 50 ms ở mọi lần bắt đầu/tiếp tục/đổi định dạng, mute khi chuyển trạng thái, cảnh báo "tháo tai nghe khỏi tai" khi bật lần đầu, không bao giờ tự tăng.
+EQ/DSP: `dsp` hiện là `AudioProcessor` đưa vào `DefaultAudioSink`. v1: bật EQ -> sink tự chạy cùng chuỗi processor và hiển thị "không bit-perfect"; hoặc tự về AudioTrack (chốt ở P2.3).
+
+## 7. Vòng đời, khóa sở hữu và phục hồi [ĐỀ XUẤT]
+Máy trạng thái: `Idle -> Requested -> Claimed -> Streaming -> Releasing -> Idle` (+ `Error`). Chỉ **Streaming có byte đã gửi** mới được gắn "Verified" (nối với `BitPerfect.java`).
+- **Khóa sở hữu:** trước khi claim, đảm bảo AudioTrack không giữ cùng DAC (pause/release); claim `force=true` làm kernel nhả interface cho Android -> âm hệ thống/thông báo không ra DAC khi đang chạy; sau nhả Android lấy lại (quan sát được [ĐO]).
+- **Cờ chạy dở:** ghi cờ khi bắt đầu, xóa khi kết thúc bình thường (đã có ở S3c). Khởi động app thấy cờ -> `RecoveryManager` tự chạy claim 0/1 -> alt 0 -> SET_CUR clock 48000 -> nhả, **trước khi** phát bài đầu tiên; thất bại -> báo người dùng, vẫn dùng AudioTrack.
+- **Thoát bình thường:** `onDestroy`/`onTaskRemoved`/đổi backend đều nhả (alt 0, trả clock, release). Không thể chặn được kill cứng, nên phục hồi lúc khởi động là bắt buộc.
+- **Rút DAC:** dừng có kiểm soát (đã thấy [ĐO]), pause như `pauseIfSelectedOutputLost` hiện có, không tự chuyển loa.
+- **Quyền USB:** mất mỗi lần cắm lại [ĐO]. Cắm lại -> hiện thẻ "cấp quyền USB để dùng chế độ độc quyền"; không tự bật; chưa có quyền -> AudioTrack.
+- **Nền:** chạy trong dịch vụ phát hiện có (foreground) + wakelock một phần + `URGENT_AUDIO` như S4. Chưa chứng minh tắt màn hình có log -> bắt buộc ở P2.5.
+- **Underrun:** theo dõi số URB treo; chạm 0 lần nào -> ghi log; lặp lại -> tự về AudioTrack và báo người dùng.
+
+## 8. Phạm vi thiết bị [ĐỀ XUẤT]
+v1: danh sách cho phép theo VID/PID (khởi đầu: 06cb:1594), UAC2 high-speed, arm64-v8a, Android 12+ (chưa thử bản khác). Thiết bị khác: nút bật bị khóa kèm lý do. Mở rộng danh sách chỉ khi có log thử thật trên thiết bị đó. Android TV (Mibox 4) tuyệt đối không bật backend, không chạm khi chưa có phép riêng.
+
+## 9. Kế hoạch triển khai theo cổng (mỗi bước: pre-release, tester báo, duyệt rồi mới sang bước sau)
+| Bước | Nội dung | Cổng đạt |
+|---|---|---|
+| P2.0 | `NativeIsoWriter` phát liên tục từ ring buffer (không chỉ bíp), test host: ring buffer, tính vị trí | test host đạt, chưa nối vào app |
+| P2.1 | `RecoveryManager` tự chạy lúc khởi động + sửa quyền USB; thử kill/rút/cắm trên máy thật | kill rồi mở app -> phát thường có tiếng, không cần nút tay |
+| P2.2 | `ExclusiveAudioSink` khung, cờ ẩn, chỉ 16-bit/44,1-48 kHz; test hợp đồng JVM với writer giả | test hợp đồng đạt; nghe được nhạc thật vài phút |
+| P2.3 | 24-bit 96 kHz, đổi định dạng/gapless, seek/pause/flush, chính sách EQ | chuỗi bài đa định dạng không lỗi |
+| P2.4 | Âm lượng phần mềm + phím + UI + an toàn (mục 6) | duyệt mức khởi đầu; không có mức đột ngột |
+| P2.5 | Dịch vụ nền, tắt màn hình có log, rút/cắm, focus, cuộc gọi; soak >= 1 giờ | không underrun/lỗi; tự phục hồi |
+| P2.6 | Hồi quy: UPnP, Cast, EQ/VU, WiiM, Android TV (chỉ đọc) + máy/DAC thứ hai | không hồi quy; log đối chiếu |
+| P2.7 | Pre-release cộng đồng; Stable/merge `main` **chỉ khi bạn duyệt** | do bạn quyết |
+
+## 10. Rủi ro còn lại
+Bit-perfect **không thể tự chứng minh bằng app**: app chỉ biết byte đã gửi; DAC có interface capture nhưng không vòng lặp được. Cần đo ngoài (phân tích USB hoặc DAC có hiển thị tần số/bit) — ghi rõ khi báo cáo. usbfs iso phụ thuộc ROM/kernel (mới thấy một máy). Kill cứng khi đang claim vẫn là rủi ro, giảm bằng P2.1 chứ không loại bỏ. NDK/APK: chỉ arm64-v8a, `libgrapeusb.so` ~330 KB.
+
+## 11. Quyết định đã/chưa có
+Đã duyệt: thiết kế này. **Chưa duyệt, cần bạn chốt trước P2.4:** (1) chính sách âm lượng A hay B; (2) mức gain khởi đầu lần đầu; (3) EQ bật -> chạy trong sink hay tự về AudioTrack. **Chưa duyệt:** mọi bước P2.x, 192/384 kHz, Stable/merge `main`.
