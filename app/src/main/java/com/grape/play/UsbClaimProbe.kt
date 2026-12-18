@@ -26,6 +26,7 @@ object UsbClaimProbe {
     internal const val ACTION = "com.grape.play.USB_S1_PERMISSION"
     private const val WATCH_MS = 15_000L
     @Volatile private var running = false
+    internal val busy: Boolean get() = running
     @Volatile internal var lastRecoverOk = false
     private var autoAttempts = 0
     private var autoAsked = false
@@ -79,6 +80,10 @@ object UsbClaimProbe {
     }
 
     private fun flagFile(ctx: Context) = File(File(ctx.cacheDir, "logs").apply { mkdirs() }, "s3-running.flag")
+
+    /** P2.2: đánh dấu/bỏ đánh dấu "đang chạy USB" để P2.1 tự phục hồi được nếu app bị kill giữa chừng khi phát nhạc. */
+    internal fun markRunning(ctx: Context) { try { flagFile(ctx).writeText("p22") } catch (_: Exception) {} }
+    internal fun clearRunning(ctx: Context) { try { flagFile(ctx).delete() } catch (_: Exception) {} }
 
     /** Cờ còn tồn tại khi không có S3 nào đang chạy = lần S3 trước bị ngắt đột ngột (kill app, máy tắt...). */
     fun s3Interrupted(ctx: Context): Boolean = !running && flagFile(ctx).exists()
@@ -210,7 +215,7 @@ object UsbClaimProbe {
         val now = fmt.format(java.util.Date())
         val head = if (f.exists()) "Log S3 sửa lần cuối: ${fmt.format(java.util.Date(f.lastModified()))}, ${f.length()} byte (bây giờ: $now)" else "Chưa có file log S3 (bây giờ: $now)"
         val out = File(dir, "GRAPE2Play-usb-s3-share.txt")
-        out.writeText("== $head ==\n== Lịch sử các lần bấm S3 (giờ thật) ==\n" + (if (att.exists()) att.readText() else "(trống)\n") + "== Nội dung log S3 ==\n" + (if (f.exists()) f.readText() else "(không có)\n") + File(dir, "GRAPE2Play-usb-s4.txt").let { c -> if (c.exists()) "== Log S4 (sửa lần cuối ${fmt.format(java.util.Date(c.lastModified()))}) ==\n" + c.readText() else "" } + File(dir, "GRAPE2Play-usb-s3c.txt").let { c -> if (c.exists()) "== Log phục hồi S3c (sửa lần cuối ${fmt.format(java.util.Date(c.lastModified()))}) ==\n" + c.readText() else "" })
+        out.writeText("== $head ==\n== Lịch sử các lần bấm S3 (giờ thật) ==\n" + (if (att.exists()) att.readText() else "(trống)\n") + "== Nội dung log S3 ==\n" + (if (f.exists()) f.readText() else "(không có)\n") + File(dir, "GRAPE2Play-usb-s4.txt").let { c -> if (c.exists()) "== Log S4 (sửa lần cuối ${fmt.format(java.util.Date(c.lastModified()))}) ==\n" + c.readText() else "" } + File(dir, "GRAPE2Play-usb-s3c.txt").let { c -> if (c.exists()) "== Log phục hồi S3c (sửa lần cuối ${fmt.format(java.util.Date(c.lastModified()))}) ==\n" + c.readText() else "" } + File(dir, "GRAPE2Play-usb-p22.txt").let { c -> if (c.exists()) "== Log P2.2 phát nhạc độc quyền (sửa lần cuối ${fmt.format(java.util.Date(c.lastModified()))}) ==\n" + c.readText() else "" })
         val uri = FileProvider.getUriForFile(ctx, ctx.packageName + ".fileprovider", out)
         val send = Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_STREAM, uri).addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
         ctx.startActivity(Intent.createChooser(send, "USB S3").addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))

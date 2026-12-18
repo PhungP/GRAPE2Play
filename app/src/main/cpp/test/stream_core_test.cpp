@@ -72,5 +72,33 @@ int main() {
       CHECK(f.positionUs() == int64_t((__int128)f.positionFrames() * 1000000 / 96000), "vi tri us khop cong thuc");
       printf("  mo phong 10 phut 24-bit/96k: URB=%d that=%llu lang=%llu underrun(dot=%u, khung=%llu)\n", 150000, (unsigned long long)f.realSubmitted(), (unsigned long long)f.silenceSubmitted(), f.underrunEvents(), (unsigned long long)f.underrunFrames()); }
     { stream::Ring r(8, 10); stream::Feeder f(r, 44100); CHECK(f.positionUs() == 0, "vi tri ban dau = 0"); }
+    // 8) P2.2 gain/fade/hold (16-bit stereo, 48 kHz, gain -30 dB): fade-in 50 ms, tỉ lệ gain đúng, pause fade-out rồi dừng đọc ring (không underrun), resume fade-in, flush fade-in lại, kẹp -20 dB.
+    { stream::Ring r(4, 200000); stream::Feeder f(r, 48000); f.enableGain(2, 2, -30.0); std::vector<int16_t> src(2 * 96000, 10000); std::vector<uint8_t> out(40 * 4 * 8); uint32_t pb[40];
+      CHECK(f.gainEnabled(), "gain: bat duoc cho 16-bit stereo"); r.write((const uint8_t*)src.data(), 96000);
+      auto fl = f.fillUrb(out.data(), 40, pb); f.onUrbCompleted(fl); const int16_t* o = (const int16_t*)out.data();
+      CHECK(o[0] == 0 && o[1] == 0, "gain: mau dau tien = 0 (fade-in bat dau tu im lang)");
+      double expect = 10000.0 * std::pow(10.0, -30.0 / 20.0); int16_t last = 0; for (int u = 0; u < 20; u++) { auto q = f.fillUrb(out.data(), 40, pb); f.onUrbCompleted(q); } last = ((const int16_t*)out.data())[2 * 200];
+      CHECK(std::abs(last - int(std::lrint(expect))) <= 1, "gain: sau fade-in dat dung -30 dB (316 voi 10000)");
+      // fade-in dài 50 ms = 2400 khung: mau thu 1200 xấp xỉ một nửa
+      { stream::Ring r2(4, 200000); stream::Feeder f2(r2, 48000); f2.enableGain(2, 2, -30.0); r2.write((const uint8_t*)src.data(), 96000); std::vector<uint8_t> big(4 * 48 * 40 * 2); uint32_t pbb[40]; int16_t mid = 0, endv = 0; uint32_t k = 0;
+        for (int u = 0; u < 20 && k < 4000; u++) { f2.fillUrb(big.data(), 40, pbb); const int16_t* q = (const int16_t*)big.data(); uint32_t tot = 0; for (int i = 0; i < 40; i++) tot += pbb[i] / 4; for (uint32_t j = 0; j < tot; j++, k++) { if (k == 1200) mid = q[2 * j]; if (k == 3000) endv = q[2 * j]; } }
+        CHECK(std::abs(mid - int(std::lrint(expect / 2))) <= 3, "gain: fade-in tuyen tinh, 25 ms = nua muc"); CHECK(std::abs(endv - int(std::lrint(expect))) <= 1, "gain: het fade-in (50 ms) dat muc day du"); }
+      // hold: fade-out rồi dừng đọc ring; vị trí chỉ tăng theo khung đã tiêu; không underrun
+      uint32_t avail0 = r.availableFrames(); f.setHold(true); uint64_t pos0 = f.positionFrames();
+      for (int u = 0; u < 10; u++) { auto q = f.fillUrb(out.data(), 40, pb); f.onUrbCompleted(q); }
+      uint32_t consumed = avail0 - r.availableFrames(); CHECK(consumed >= 2300 && consumed <= 2500, "hold: chi tieu dung doan fade-out (~2400 khung = 50 ms)"); CHECK(f.heldSilent(), "hold: da fade-out xong");
+      CHECK(f.positionFrames() - pos0 == consumed, "hold: vi tri chi tang theo khung da tieu"); CHECK(f.underrunEvents() == 0, "hold: khong tinh underrun");
+      auto h = f.fillUrb(out.data(), 40, pb); CHECK(h.realFrames == 0 && r.availableFrames() == avail0 - consumed, "hold: khong doc them ring khi dang giu"); bool zero = true; for (int i = 0; i < 40 * 4; i++) if (out[i]) zero = false; CHECK(zero, "hold: URB toan 0");
+      // resume: fade-in lại từ 0
+      f.setHold(false); auto rs = f.fillUrb(out.data(), 40, pb); CHECK(rs.realFrames > 0, "resume: doc ring tro lai"); CHECK(((const int16_t*)out.data())[0] == 0 || std::abs(((const int16_t*)out.data())[0]) <= 1, "resume: bat dau tu gan 0 (fade-in)");
+      // flush: fade-in lại
+      for (int u = 0; u < 30; u++) f.fillUrb(out.data(), 40, pb); r.requestFlush(0); std::vector<int16_t> s2(2 * 4000, 10000); f.fillUrb(out.data(), 40, pb); r.write((const uint8_t*)s2.data(), 4000); f.fillUrb(out.data(), 40, pb);
+      CHECK(std::abs(((const int16_t*)out.data())[0]) <= 1, "flush: du lieu moi fade-in tu 0"); }
+    // 8b) 24-bit va kẹp gain: yêu cầu +6 dB vẫn bị kẹp -20 dB.
+    { stream::Ring r(6, 100000); stream::Feeder f(r, 96000); f.enableGain(2, 3, +6.0, 1.0); std::vector<uint8_t> src(6 * 4000); for (int i = 0; i < 8000; i++) { int32_t v = 4000000; src[size_t(i) * 3] = v & 255; src[size_t(i) * 3 + 1] = (v >> 8) & 255; src[size_t(i) * 3 + 2] = (v >> 16) & 255; }
+      r.write(src.data(), 4000); std::vector<uint8_t> out(40 * 6 * 16); uint32_t pb[40]; f.fillUrb(out.data(), 40, pb); f.fillUrb(out.data(), 40, pb); size_t at = 6 * 200;
+      int32_t v = int32_t(uint32_t(out[at]) | (uint32_t(out[at + 1]) << 8) | (uint32_t(out[at + 2]) << 16)); if (v & 0x800000) v -= 0x1000000;
+      CHECK(v <= 400001 + 1 && v >= 1, "gain 24-bit: +6 dB bi kep -20 dB (<= 10% bien do)"); }
+    { stream::Ring r(8, 10); stream::Feeder f(r, 48000); f.enableGain(2, 2, -30.0); CHECK(!f.gainEnabled(), "gain: tu choi khi kich thuoc khung khong khop (8 byte)"); }
     printf(fails ? "CO LOI: %d\n" : "TAT CA DAT\n", fails); return fails ? 1 : 0;
 }

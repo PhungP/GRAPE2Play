@@ -6,6 +6,7 @@
 #include <algorithm>
 #include <atomic>
 #include <cstdint>
+#include <cmath>
 #include <cstring>
 #include <vector>
 #include "tone_core.h"
@@ -72,6 +73,9 @@ private:
     std::atomic<uint32_t> req_{0}, ack_{0};
 };
 
+// P2.2: gain tối đa cho nhạc thật (so với file gốc). Cứng, bất kể tham số. Chốt chính thức ở P2.4.
+constexpr double kMaxMusicGainDb = -20.0;
+
 // Kết quả điền một URB; gen dùng để loại URB cũ (phát trước flush) khỏi đồng hồ vị trí.
 struct Fill { uint32_t realFrames = 0, silenceFrames = 0, gen = 0; };
 
@@ -83,17 +87,21 @@ public:
     // Thiếu dữ liệu -> điền 0 (im lặng với PCM có dấu). Đếm underrun trừ khi đang ở chế độ "chủ ý im lặng" (pause/hết bài).
     Fill fillUrb(uint8_t* dst, uint32_t packets, uint32_t* packetBytes) {
         uint64_t nb;
-        if (ring_.serviceFlush(&nb)) { gen_++; pos_.store(nb, std::memory_order_release); inUnder_ = false; }
+        if (ring_.serviceFlush(&nb)) { gen_++; pos_.store(nb, std::memory_order_release); inUnder_ = false; ramp_ = 0.0; }   // sau flush luôn fade-in
         Fill f; f.gen = gen_;
         size_t off = 0;
         const bool expectSilence = expectSilence_.load(std::memory_order_relaxed);
+        const bool holdReq = gainOn_ && hold_.load(std::memory_order_relaxed);
         for (uint32_t i = 0; i < packets; i++) {
             uint32_t n = plan_.next();
-            uint32_t got = ring_.read(dst + off, n);
+            uint32_t want = n;
+            if (holdReq) want = ramp_ <= 0.0 ? 0 : std::min<uint32_t>(n, uint32_t(std::ceil(ramp_ / step_)));   // giữ: chỉ tiêu đúng đoạn fade-out rồi dừng đọc ring
+            uint32_t got = want ? ring_.read(dst + off, want) : 0;
+            if (gainOn_ && got) applyGain(dst + off, got, holdReq);
             if (got < n) {
                 std::memset(dst + off + size_t(got) * fb_, 0, size_t(n - got) * fb_);
                 f.silenceFrames += n - got;
-                if (!expectSilence) {
+                if (!expectSilence && !holdReq) {
                     underrunFrames_ += n - got;
                     if (!inUnder_) { underrunEvents_++; inUnder_ = true; }
                 }
@@ -103,8 +111,22 @@ public:
             off += size_t(n) * fb_;
         }
         realSubmitted_ += f.realFrames; silenceSubmitted_ += f.silenceFrames;
+        heldSilent_.store(holdReq && ramp_ <= 0.0, std::memory_order_relaxed);
         return f;
     }
+    // P2.2: bật tầng gain + fade cho PCM số nguyên little-endian 16/24-bit. Gọi trước khi chạy luồng. gainDb bị kẹp <= kMaxMusicGainDb.
+    // Bắt đầu ở mức 0 (fade-in fadeMs); setHold(true) = fade-out rồi ngừng đọc ring (pause), setHold(false) = fade-in.
+    void enableGain(uint32_t channels, uint32_t bytesPerSample, double gainDb, double fadeMs = 50.0) {
+        chan_ = channels; bps_ = bytesPerSample;
+        if (!(gainDb == gainDb)) gainDb = -90.0;
+        gain_ = std::pow(10.0, std::min(gainDb, kMaxMusicGainDb) / 20.0);
+        double ff = std::max(1.0, fadeMs * rate_ / 1000.0);
+        step_ = 1.0 / ff; ramp_ = 0.0;
+        gainOn_ = channels >= 1 && (bytesPerSample == 2 || bytesPerSample == 3) && fb_ == channels * bytesPerSample;
+    }
+    bool gainEnabled() const { return gainOn_; }
+    void setHold(bool v) { hold_.store(v, std::memory_order_relaxed); }
+    bool heldSilent() const { return heldSilent_.load(std::memory_order_relaxed); }   // true khi đã fade-out xong và đang không đọc ring
     // Gọi khi URB đã hoàn thành (reap). Chỉ khung thật của cùng thế hệ mới làm vị trí tiến lên.
     void onUrbCompleted(const Fill& f) {
         if (f.gen == gen_) pos_.fetch_add(f.realFrames, std::memory_order_release);
@@ -112,13 +134,26 @@ public:
     void setExpectSilence(bool v) { expectSilence_.store(v, std::memory_order_relaxed); }
 
     uint64_t positionFrames() const { return pos_.load(std::memory_order_acquire); }
-    int64_t positionUs() const { return int64_t((__int128)positionFrames() * 1000000 / rate_); }
+    int64_t positionUs() const { uint64_t f = positionFrames(); return int64_t(f / rate_ * 1000000ull + (f % rate_) * 1000000ull / rate_); }   // không dùng __int128 (armeabi-v7a không hỗ trợ)
     uint64_t underrunFrames() const { return underrunFrames_; }
     uint32_t underrunEvents() const { return underrunEvents_; }
     uint64_t realSubmitted() const { return realSubmitted_; }
     uint64_t silenceSubmitted() const { return silenceSubmitted_; }
 
 private:
+    void applyGain(uint8_t* p, uint32_t frames, bool holdReq) {
+        const double target = holdReq ? 0.0 : 1.0;
+        for (uint32_t f = 0; f < frames; f++) {
+            if (ramp_ < target) ramp_ = std::min(target, ramp_ + step_); else if (ramp_ > target) ramp_ = std::max(target, ramp_ - step_);
+            if (target == 0.0 && ramp_ < step_ * 0.5) ramp_ = 0.0; else if (target == 1.0 && ramp_ > 1.0 - step_ * 0.5) ramp_ = 1.0;   // chống sai số số thực
+            const double g = ramp_ * gain_;
+            for (uint32_t c = 0; c < chan_; c++, p += bps_) {
+                if (bps_ == 2) { int16_t v; std::memcpy(&v, p, 2); long o = std::lrint(v * g); v = int16_t(std::max(-32768L, std::min(32767L, o))); std::memcpy(p, &v, 2); }
+                else { int32_t v = int32_t(uint32_t(p[0]) | (uint32_t(p[1]) << 8) | (uint32_t(p[2]) << 16)); if (v & 0x800000) v -= 0x1000000;
+                       long o = std::lrint(v * g); o = std::max(-8388608L, std::min(8388607L, o)); int32_t w = int32_t(o); p[0] = uint8_t(w & 0xff); p[1] = uint8_t((w >> 8) & 0xff); p[2] = uint8_t((w >> 16) & 0xff); }
+            }
+        }
+    }
     Ring& ring_;
     tone::PacketPlan plan_;
     const uint32_t fb_, rate_;
@@ -128,6 +163,8 @@ private:
     uint32_t underrunEvents_ = 0;
     std::atomic<bool> expectSilence_{false};
     std::atomic<uint64_t> pos_{0};
+    bool gainOn_ = false; uint32_t chan_ = 0, bps_ = 0; double gain_ = 0.0, step_ = 1.0, ramp_ = 0.0;
+    std::atomic<bool> hold_{false}, heldSilent_{false};
 };
 
 }  // namespace stream

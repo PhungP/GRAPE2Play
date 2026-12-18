@@ -15,6 +15,15 @@ object AudioSettings {
         get() = ::sp.isInitialized && sp.getBoolean("usbBp", false)
         set(v) { sp.edit().putBoolean("usbBp", v).apply() }
 
+    /** P2.2 (thử nghiệm ẩn): phát nhạc 16-bit 44,1/48 kHz thẳng tới USB DAC bằng usbfs thay vì AudioTrack. Mặc định TẮT. Xem ExclusiveUsb. */
+    var usbExcl: Boolean
+        get() = ::sp.isInitialized && sp.getBoolean("usbExcl", false)
+        set(v) { sp.edit().putBoolean("usbExcl", v).apply() }
+    /** P2.2: mức gain cố định (dB) của đường độc quyền, kẹp -50..-20 (native cũng kẹp <= -20). Mặc định -30. */
+    var usbExclDb: Int
+        get() = if (::sp.isInitialized) sp.getInt("usbExclDb", -30).coerceIn(-50, -20) else -30
+        set(v) { sp.edit().putInt("usbExclDb", v.coerceIn(-50, -20)).apply() }
+
     /** false = PCM 16-bit (tương thích, mặc định); true = giữ 24-bit dạng float 32-bit. */
     var hires: Boolean
         get() = sp.getBoolean("hires", false)

@@ -109,6 +109,22 @@ fun UsbDiagnosticSection() {
                 if (!armed4) { armed4 = true; msg = "" } else { armed4 = false; msg = UsbClaimProbe.start(ctx, true, true, true) { msg = it } }
             }
         }
+        // P2.2: phát nhạc thật 16-bit 44,1/48 kHz thẳng tới DAC (thử nghiệm ẩn). Mặc định TẮT.
+        var excl by remember { mutableStateOf(AudioSettings.usbExcl) }
+        var exclDb by remember { mutableStateOf(AudioSettings.usbExclDb) }
+        T(s("P2.2 (thử nghiệm): phát NHẠC THẬT 16-bit 44,1/48 kHz thẳng tới DAC (bỏ qua AudioTrack). Âm lượng hệ thống và phím âm lượng KHÔNG có tác dụng; mức cố định theo ô bên dưới (không bao giờ lớn hơn -20 dB). BỎ TAI NGHE RA KHỎI TAI khi bật/đổi bài đầu tiên. Không EQ, chỉ cắm DAC 06cb:1594; định dạng khác tự dùng AudioTrack. Không phải bit-perfect (có gain). Bật xong, phát một bài 16-bit/44,1 hoặc 48 kHz.", "P2.2 (experimental): play REAL MUSIC 16-bit 44.1/48 kHz straight to the DAC (bypasses AudioTrack). System volume and volume keys have NO effect; the level is fixed by the box below (never above -20 dB). KEEP headphones OFF your ears when enabling/changing the first track. No EQ, only the 06cb:1594 DAC; other formats use AudioTrack automatically. Not bit-perfect (has gain). After enabling, play a 16-bit 44.1 or 48 kHz track."), 14, C.Gold, lines = 9)
+        Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+            GhostButton(if (excl) "P2.2: ĐANG BẬT (bấm để tắt)" else "P2.2: ĐANG TẮT (bấm để bật)") {
+                excl = !excl; AudioSettings.usbExcl = excl
+                if (!excl) ExclusiveUsb.closeAll()
+                runCatching { Playback.applySettings() }
+                msg = if (excl) "P2.2 BẬT: đang áp dụng; phát một bài 16-bit 44,1/48 kHz (đầu ra ưu tiên phải là USB DAC, cần quyền USB)." else "P2.2 TẮT: quay về AudioTrack."
+            }
+            GhostButton("MỨC: ${exclDb} dB (đổi)") {
+                exclDb = when (exclDb) { -40 -> -30; -30 -> -20; -20 -> -40; else -> -30 }; AudioSettings.usbExclDb = exclDb
+                msg = "Mức mới ${exclDb} dB áp dụng từ bài/lần mở phiên kế tiếp. Bắt đầu từ -40 nếu chưa chắc."
+            }
+        }
         // S3c: phục hồi DAC sau khi S3 bị ngắt đột ngột (kill app). Không gửi âm thanh.
         if (UsbClaimProbe.s3Interrupted(ctx)) T(s("Phát hiện lần chạy USB trước bị ngắt đột ngột. App sẽ tự phục hồi DAC khi thấy DAC (có thể hiện hộp thoại quyền USB, hãy cho phép). Nếu nhạc thường vẫn không có tiếng, bấm PHỤC HỒI DAC (S3c).", "The previous USB run was cut off. The app will recover the DAC automatically when it sees it (a USB permission dialog may appear, allow it). If normal playback is still silent, press RECOVER DAC (S3c)."), 14, C.Gold, lines = 3)
         Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {

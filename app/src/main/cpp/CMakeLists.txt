@@ -1,6 +1,6 @@
 cmake_minimum_required(VERSION 3.22.1)
 project(grapeusb CXX)
 set(CMAKE_CXX_STANDARD 17)
-add_library(grapeusb SHARED usb_iso.cpp)
+add_library(grapeusb SHARED usb_iso.cpp usb_stream.cpp)
 find_library(log-lib log)
 target_link_libraries(grapeusb ${log-lib})
