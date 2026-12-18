@@ -23,4 +23,22 @@ public final class JdkPlainHttp {
             }
         } finally { c.disconnect(); }
     }
+
+    /** SOAP POST to a UPnP control URL (read-only actions only are used by the app). Private-LAN host, no redirects, [maxBytes] response cap. */
+    public static String soap(String host, int port, String path, String serviceType, String action, String bodyXml, int timeoutMs, int maxBytes) throws IOException {
+        if (!WiiMEndpointResolver.isPrivateLanHost(host) || !path.startsWith("/")) throw new IOException("not allowed");
+        String env = "<?xml version=\"1.0\"?><s:Envelope xmlns:s=\"http://schemas.xmlsoap.org/soap/envelope/\" s:encodingStyle=\"http://schemas.xmlsoap.org/soap/encoding/\"><s:Body><u:" + action + " xmlns:u=\"" + serviceType + "\">" + bodyXml + "</u:" + action + "></s:Body></s:Envelope>";
+        HttpURLConnection c = (HttpURLConnection) new URL("http", host, port, path).openConnection();
+        c.setInstanceFollowRedirects(false); c.setConnectTimeout(timeoutMs); c.setReadTimeout(timeoutMs); c.setUseCaches(false); c.setDoOutput(true); c.setRequestMethod("POST");
+        c.setRequestProperty("Content-Type", "text/xml; charset=\"utf-8\""); c.setRequestProperty("SOAPACTION", "\"" + serviceType + "#" + action + "\"");
+        try {
+            c.getOutputStream().write(env.getBytes("UTF-8"));
+            if (c.getResponseCode() != 200) throw new IOException("HTTP " + c.getResponseCode());
+            try (InputStream in = c.getInputStream()) {
+                ByteArrayOutputStream o = new ByteArrayOutputStream(); byte[] b = new byte[4096]; int n;
+                while ((n = in.read(b)) > 0) { o.write(b, 0, n); if (o.size() > maxBytes) throw new IOException("too large"); }
+                return o.toString("UTF-8");
+            }
+        } finally { c.disconnect(); }
+    }
 }

@@ -10,6 +10,8 @@ import android.util.LruCache
 import com.grape.play.AppLog
 import com.grape.play.wiim.api.JdkWiiMTransport
 import com.grape.play.wiim.api.WiiMEndpointResolver
+import com.grape.play.wiim.api.WiiMQueueClient
+import com.grape.play.wiim.model.WiiMQueue
 import com.grape.play.wiim.control.WiiMCommandResult
 import com.grape.play.wiim.events.WiiMEventClient
 import com.grape.play.wiim.control.WiiMPlaybackController
@@ -37,6 +39,9 @@ data class WiiMUi(
     val message: String = "",
     /** Result of the last control command (null = none yet / last one succeeded). */
     val notice: WiiMCommandResult? = null,
+    /** The device's play queue (read-only), null until fetched or when the device has none. */
+    val queue: WiiMQueue? = null,
+    val queueLoading: Boolean = false,
 )
 
 /**
@@ -54,6 +59,8 @@ object WiiMHub {
     private var monitor: WiiMStatusMonitor? = null
     @Volatile private var controller: WiiMPlaybackController? = null
     private var events: WiiMEventClient? = null
+    private val queueBusy = java.util.concurrent.atomic.AtomicBoolean(false)
+    @Volatile private var queueTitle = ""
     private val ctl = java.util.concurrent.ScheduledThreadPoolExecutor(1) { r -> Thread(r, "wiim-ctl").also { it.isDaemon = true } }
     @Volatile private var volTarget = -1
     private val volQueued = java.util.concurrent.atomic.AtomicBoolean(false)
@@ -152,7 +159,8 @@ object WiiMHub {
     @Synchronized fun select(uuid: String) {
         val d = registry.get(uuid) ?: return
         stopMonitor()
-        _ui.value = _ui.value.copy(selected = uuid, snapshot = WiiMSnapshot.INITIAL, message = "")
+        queueTitle = ""
+        _ui.value = _ui.value.copy(selected = uuid, snapshot = WiiMSnapshot.INITIAL, message = "", queue = null, queueLoading = false)
         persist()
         if (!started) return
         val t = runCatching { JdkWiiMTransport(d.host, d.certSha256) }.getOrNull() ?: run { _ui.value = _ui.value.copy(message = "Địa chỉ thiết bị không hợp lệ."); return }
@@ -172,6 +180,21 @@ object WiiMHub {
         val pin = t.pinnedSha256()
         if (d != null && pin != null && d.certSha256 == null && snap.connection == WiiMSnapshot.Connection.ONLINE) { registry.upsert(d.withCert(pin)); persist(); publishDevices() }
         if (snap.connection == WiiMSnapshot.Connection.OFFLINE) rescanSelected()
+        // The queue changes rarely: re-read it when the playing title changes (and once after connecting).
+        if (snap.connection == WiiMSnapshot.Connection.ONLINE && snap.track.title != queueTitle) { queueTitle = snap.track.title; refreshQueue() }
+    }
+
+    /** Re-reads the device's play queue in the background (read-only). No-op while a read is running. */
+    fun refreshQueue() {
+        val d = registry.get(monitorUuid) ?: return
+        if (!queueBusy.compareAndSet(false, true)) return
+        _ui.value = _ui.value.copy(queueLoading = true)
+        scope.launch {
+            try {
+                val q = WiiMQueueClient(d.host).fetch()
+                if (monitorUuid == d.uuid) _ui.value = _ui.value.copy(queue = q ?: _ui.value.queue, queueLoading = false)
+            } finally { queueBusy.set(false); if (monitorUuid != d.uuid) _ui.value = _ui.value.copy(queueLoading = false) }
+        }
     }
 
     /** Re-resolve the selected device by uuid (DHCP change). Rate-limited to once per 60 s. */
@@ -192,7 +215,7 @@ object WiiMHub {
         }
     }
 
-    private fun stopMonitor() { events?.stop(); events = null; monitor?.stop(); monitor = null; transport = null; controller = null; monitorUuid = ""; volTarget = -1 }
+    private fun stopMonitor() { events?.stop(); events = null; monitor?.stop(); monitor = null; transport = null; controller = null; monitorUuid = ""; volTarget = -1; queueTitle = "" }
 
     private fun discovery(): WiiMDiscovery {
         val wifi = app.getSystemService(Context.WIFI_SERVICE) as? WifiManager
