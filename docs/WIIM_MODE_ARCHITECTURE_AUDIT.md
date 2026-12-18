@@ -214,3 +214,7 @@ Phase 9 implementation: `events/WiiMEventClient` (pure JDK) subscribes to AVTran
 - D-pad: from the rail, RIGHT moves focus into the content and the first control gets a clear gold focus ring. Control buttons were NOT activated with OK on this run.
 - Not verified: 4K (tv_4k), a real TV box, rail focus quirk seen on every screen (first D-pad press only grabs focus on "Đang phát" - existing behaviour, not WiiM-specific), IP-change recovery, multi-hour soak.
 - Tooling note: the TV system image (android-31 android-tv arm64) was installed into the local Android SDK for this check.
+
+### Phase 14 format-line fix (2026-12-18)
+- Symptom: on the Bravia the format line once showed only "44,1 kHz · 16-bit" (no kbps). Likely cause (not reproduced on demand): right after a track change getMetaInfo can report bitRate 0 for a moment, and the poll engine then kept that answer for META_REFRESH (15) cycles.
+- Fix: `WiiMPollEngine` re-asks getMetaInfo on the next cycles while sample rate, bit depth or bitrate is still 0, at most `INCOMPLETE_RETRIES` (5) times per track, then falls back to the normal interval (sources that never report a bitrate cost 5 extra requests per track). Covered by 2 scripted tests (suite: 301 checks). Not confirmed on hardware.
