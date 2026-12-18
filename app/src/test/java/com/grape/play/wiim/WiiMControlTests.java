@@ -28,6 +28,8 @@ final class WiiMControlTests {
         t.sent.clear();
         c.seekToMs(61_999, 300_000); c.seekToMs(-5000, 300_000); c.seekToMs(999_999, 300_000); c.seekToMs(90_000, 0);
         eq(t.sent.toString(), "[setPlayerCmd:seek:61, setPlayerCmd:seek:0, setPlayerCmd:seek:299, setPlayerCmd:seek:90]", "seek rounded and clamped");
+        t.sent.clear(); c.setLoopRaw(1); c.setLoopRaw(0); eq(c.setLoopRaw(9), WiiMCommandResult.FAILED, "loop out of range"); eq(c.setLoopRaw(-2), WiiMCommandResult.FAILED, "loop below range");
+        eq(t.sent.toString(), "[setPlayerCmd:loopmode:1, setPlayerCmd:loopmode:0]", "loop commands, invalid not sent");
         t.reply = "{\"status\":\"OK\"}"; eq(c.next(), WiiMCommandResult.OK, "json ok accepted");
         t.reply = "Failed"; eq(c.next(), WiiMCommandResult.FAILED, "Failed → FAILED");
         t.reply = "<html>"; eq(c.next(), WiiMCommandResult.FAILED, "garbage → FAILED");

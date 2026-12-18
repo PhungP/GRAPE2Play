@@ -219,6 +219,14 @@ object WiiMHub {
         val pos = s.estimatedPositionMs(System.currentTimeMillis()).coerceAtLeast(0)
         exec { it.seekToMs(pos + deltaMs, p.durationMs) }
     }
+    private var loopBeforeOne = 0
+    /** Repeat-one on = loopmode 1 (confirmed on hardware); off = back to the value it had before (default 0). */
+    fun toggleRepeatOne() {
+        val cur = _ui.value.snapshot.playback?.loopRaw ?: return
+        val on = cur == 1 || cur == 5
+        val target = if (on) loopBeforeOne else { loopBeforeOne = if (cur in -1..5) cur else 0; 1 }
+        exec { it.setLoopRaw(target) }
+    }
     fun toggleMute() { val muted = _ui.value.snapshot.playback?.mute == 1; exec { it.setMute(!muted) } }
     /** +/- [delta] percent from the latest known (or already queued) volume; presses within 150 ms are coalesced into one command. */
     fun volumeBy(delta: Int) {
