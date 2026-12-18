@@ -335,7 +335,7 @@ object Playback {
                 // Đồng hồ VU đo ở cửa vào bộ xuất âm thanh để luôn thấy PCM gốc (kể cả 24-bit bị ExoPlayer hạ xuống 16-bit bên trong)
                 // P2.2: ExclusiveAudioSink chọn đường (mặc định luôn là DefaultAudioSink/AudioTrack; đường USB độc quyền chỉ khi bật cờ ẩn + đủ điều kiện).
                 // ForwardingAudioSink bên ngoài để VU/ghi nhận định dạng chạy cho cả hai đường.
-                val chooser = ExclusiveAudioSink(base, { ExclusiveUsb.whyNot(appCtx) }, { r -> ExclusiveUsb.open(appCtx, r) }, { AppLog.i("UsbExcl", it) })
+                val chooser = ExclusiveAudioSink(base, { ExclusiveUsb.whyNot(appCtx) }, { r -> ExclusiveUsb.open(appCtx, r) }, { if (AudioSettings.usbExcl) ExclusiveUsb.note(appCtx, it) else AppLog.i("UsbExcl", it) })
                 return object : ForwardingAudioSink(chooser) {
                     override fun configure(inputFormat: Format, specifiedBufferSize: Int, outputChannels: IntArray?) {
                         level.configure(inputFormat, AudioSettings.hires)

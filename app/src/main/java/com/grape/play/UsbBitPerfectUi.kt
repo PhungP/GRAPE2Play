@@ -115,7 +115,7 @@ fun UsbDiagnosticSection() {
         T(s("P2.2 (thử nghiệm): phát NHẠC THẬT 16-bit 44,1/48 kHz thẳng tới DAC (bỏ qua AudioTrack). Âm lượng hệ thống và phím âm lượng KHÔNG có tác dụng; mức cố định theo ô bên dưới (không bao giờ lớn hơn -20 dB). BỎ TAI NGHE RA KHỎI TAI khi bật/đổi bài đầu tiên. Không EQ, chỉ cắm DAC 06cb:1594; định dạng khác tự dùng AudioTrack. Không phải bit-perfect (có gain). Bật xong, phát một bài 16-bit/44,1 hoặc 48 kHz.", "P2.2 (experimental): play REAL MUSIC 16-bit 44.1/48 kHz straight to the DAC (bypasses AudioTrack). System volume and volume keys have NO effect; the level is fixed by the box below (never above -20 dB). KEEP headphones OFF your ears when enabling/changing the first track. No EQ, only the 06cb:1594 DAC; other formats use AudioTrack automatically. Not bit-perfect (has gain). After enabling, play a 16-bit 44.1 or 48 kHz track."), 14, C.Gold, lines = 9)
         Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
             GhostButton(if (excl) "P2.2: ĐANG BẬT (bấm để tắt)" else "P2.2: ĐANG TẮT (bấm để bật)") {
-                excl = !excl; AudioSettings.usbExcl = excl
+                excl = !excl; AudioSettings.usbExcl = excl; ExclusiveUsb.note(ctx, "Cờ P2.2 " + (if (excl) "BẬT" else "TẮT") + "; lý do hiện tại: " + (ExclusiveUsb.whyNot(ctx) ?: "đủ điều kiện"))
                 if (!excl) ExclusiveUsb.closeAll()
                 runCatching { Playback.applySettings() }
                 msg = if (excl) "P2.2 BẬT: đang áp dụng; phát một bài 16-bit 44,1/48 kHz (đầu ra ưu tiên phải là USB DAC, cần quyền USB)." else "P2.2 TẮT: quay về AudioTrack."

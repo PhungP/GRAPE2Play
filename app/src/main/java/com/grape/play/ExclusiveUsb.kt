@@ -41,6 +41,9 @@ object ExclusiveUsb {
 
     private fun eqFlat(): Boolean = !DspParams.on.value || (DspParams.bands.value.all { it == 0f } && DspParams.preamp.value == 0f && DspParams.balance.value == 0f)
 
+    /** Ghi một dòng vào log P2.2 (dùng cho lý do chọn AudioTrack, bật/tắt cờ). */
+    fun note(ctx: Context, s: String) = P22Log.add(ctx.applicationContext, s)
+
     /** null = có thể dùng đường độc quyền ngay; khác null = lý do phải dùng AudioTrack. Không có tác dụng phụ. */
     fun whyNot(ctx: Context): String? {
         if (!AudioSettings.usbExcl) return "chế độ thử nghiệm P2.2 đang tắt"
