@@ -194,3 +194,8 @@ Live check 2 (2026-12-18, same Ultra/firmware/USB source): `vol:90` and `vol:100
 - `setPlayerCmd:loopmode:N` for N in -1..5 returns OK and `getPlayerStatus.loop` echoes N exactly (round trip verified). Original value 0 was restored.
 - Behaviour at end of track (seek to end-4 s, wait 9 s): loop=1 and loop=5 restarted the SAME track (repeat-one); loop=0, 2, 3, 4 advanced to another track (sequence Diemxua->Hatrang->RuTa->Diemxua->Hatrang, i.e. in queue order, including a wrap-around under loop=3).
 - Conclusion: only "1 (and 5) = repeat one" is confirmed. This matches the WIIM2MQTT table (5 = one+shuffle) and contradicts the FORUM table (5 undefined). Shuffle (2/3/5), repeat-all vs off could NOT be told apart: 4 samples all came out in order. Repeat/shuffle buttons are therefore NOT added; a "repeat one" toggle (1 <-> previous value) is the only safe candidate.
+
+### Phase 8 durability check (2026-12-18)
+- Emulator (Android 17, landscape tablet profile): the WiiM screen reconnected to the saved device on app start, showed controls incl. repeat-one, and kept updating across a Wi-Fi off/on toggle. NOTE: the emulator keeps its NAT route to the LAN over its cellular link, so this did NOT exercise a real offline period; offline back-off remains covered only by the engine unit tests.
+- Not done: no Android TV image/device was available (no TV AVD installed; the TV box is off-limits for installs), so TV 10-ft layout and D-pad focus remain unverified; IP-change recovery and multi-hour soak not run.
+- UI: the previous button's accessibility label now says it may restart the track (matches the observed device behaviour).
