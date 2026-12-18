@@ -41,11 +41,11 @@ import com.grape.play.wiim.monitor.WiiMSnapshot
 import com.grape.play.wiim.net.WiiMHub
 import kotlinx.coroutines.delay
 
-private fun s(vi: String, en: String) = if (Lang.en.value) en else vi
+internal fun s(vi: String, en: String) = if (Lang.en.value) en else vi
 
-private fun mmss(ms: Long) = if (ms < 0) "–:––" else fmt(ms)
+internal fun mmss(ms: Long) = if (ms < 0) "–:––" else fmt(ms)
 
-private fun stateText(p: WiiMPlaybackState?) = when (p?.status) {
+internal fun stateText(p: WiiMPlaybackState?) = when (p?.status) {
     WiiMPlaybackState.Status.PLAY -> s("Đang phát", "Playing")
     WiiMPlaybackState.Status.PAUSE -> s("Tạm dừng", "Paused")
     WiiMPlaybackState.Status.LOADING -> s("Đang tải…", "Loading…")
@@ -53,7 +53,7 @@ private fun stateText(p: WiiMPlaybackState?) = when (p?.status) {
     else -> "—"
 }
 
-private fun connText(c: WiiMSnapshot.Connection) = when (c) {
+internal fun connText(c: WiiMSnapshot.Connection) = when (c) {
     WiiMSnapshot.Connection.CONNECTING -> s("Đang kết nối…", "Connecting…")
     WiiMSnapshot.Connection.ONLINE -> s("Trực tuyến", "Online")
     WiiMSnapshot.Connection.DEGRADED -> s("Kết nối chập chờn", "Unstable connection")
@@ -61,7 +61,7 @@ private fun connText(c: WiiMSnapshot.Connection) = when (c) {
 }
 
 /** "44.1 kHz · 16-bit · 717 kbps" from getMetaInfo; "" when the device reports nothing. */
-private fun formatLine(a: com.grape.play.wiim.model.WiiMAudioInfo): String {
+internal fun formatLine(a: com.grape.play.wiim.model.WiiMAudioInfo): String {
     if (!a.isKnown()) return ""
     val parts = ArrayList<String>()
     if (a.sampleRateHz > 0) parts += khz(a.sampleRateHz)
@@ -76,17 +76,25 @@ private fun formatLine(a: com.grape.play.wiim.model.WiiMAudioInfo): String {
  */
 @Composable
 fun WiiMScreen(onNav: (Screen) -> Unit) {
-    val ctx = LocalContext.current.applicationContext
-    val owner = LocalLifecycleOwner.current
-    val compact = LocalCompact.current
+    // TV / tablet: the WiiM-style multi-page screen (WiiMTv.kt). Phone has no entry to WiiM Mode; this is only the compact fallback.
+    if (!LocalCompact.current) { WiiMTvScreen(onNav); return }
     val ui by WiiMHub.ui.collectAsState()
     val hasDevice = ui.devices.any { it.uuid == ui.selected }
-    // Once a device is chosen the screen shows its now-playing view full size; "devices" is a side trip.
     var picking by rememberSaveable { mutableStateOf(false) }
     val showDevices = picking || !hasDevice
-    BackHandler { if (picking && hasDevice) picking = false else onNav(if (compact) Screen.LIB else Screen.NOW) }
+    BackHandler { if (picking && hasDevice) picking = false else onNav(Screen.LIB) }
+    WiiMLifecycle()
+    Box(Modifier.fillMaxSize()) {
+        if (showDevices) DevicesPage(ui, true, hasDevice, { picking = false }, Modifier.fillMaxSize())
+        else NowFull(ui, true, { picking = true }, Modifier.fillMaxSize())
+    }
+}
 
-    // Poll only while this screen is visible and the app is resumed.
+/** Poll only while the WiiM screen is visible and the app is resumed. */
+@Composable
+internal fun WiiMLifecycle() {
+    val ctx = LocalContext.current.applicationContext
+    val owner = LocalLifecycleOwner.current
     DisposableEffect(owner) {
         val obs = LifecycleEventObserver { _, e ->
             if (e == Lifecycle.Event.ON_RESUME) WiiMHub.start(ctx) else if (e == Lifecycle.Event.ON_PAUSE) WiiMHub.stop()
@@ -94,20 +102,6 @@ fun WiiMScreen(onNav: (Screen) -> Unit) {
         owner.lifecycle.addObserver(obs)
         if (owner.lifecycle.currentState.isAtLeast(Lifecycle.State.RESUMED)) WiiMHub.start(ctx)
         onDispose { owner.lifecycle.removeObserver(obs); WiiMHub.stop() }
-    }
-
-    val body: @Composable (Modifier) -> Unit = { m ->
-        if (showDevices) DevicesPage(ui, compact, hasDevice, { picking = false }, m)
-        else NowFull(ui, compact, { picking = true }, m)
-    }
-    if (compact) Box(Modifier.fillMaxSize()) { body(Modifier.fillMaxSize()) }
-    else Box(Modifier.fillMaxSize().pageBg()) {
-        // WiiM mode on TV: no menu rail, just the brand mark in the top-left corner (Back leaves the screen).
-        body(Modifier.fillMaxSize())
-        Row(Modifier.align(Alignment.TopStart).padding(start = 28.dp, top = 16.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-            GrapeLogo(Modifier.size(44.dp))
-            Wordmark(18)
-        }
     }
 }
 
@@ -222,108 +216,14 @@ private fun NowFull(ui: WiiMUi2, compact: Boolean, onSwitch: () -> Unit, modifie
             item { controls() }
             listItems()
         }
-    } else {
-        // TV / tablet, WiiM-app style: colour wash from the cover behind everything. Left: cover with the track info,
-        // progress and controls underneath. Right: the queue only (device bar sits in the top strip next to the logo).
-        Box(modifier) {
-            Ambient(t.artUrl, Modifier.fillMaxSize())
-            Row(Modifier.fillMaxSize().padding(start = 40.dp, end = 40.dp, top = 64.dp, bottom = 18.dp), horizontalArrangement = Arrangement.spacedBy(40.dp)) {
-                // Left: one centred column as wide as the cover (cover as big as the height allows), everything below shares that width.
-                BoxWithConstraints(Modifier.weight(0.5f).fillMaxHeight()) {
-                    val side = minOf(maxWidth, maxHeight - 300.dp)
-                    Column(Modifier.width(side).align(Alignment.Center), verticalArrangement = Arrangement.spacedBy(8.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-                        Cover(t.artUrl, Modifier.size(side).shadow(28.dp, RoundedCornerShape(16.dp), clip = false))
-                        TvInfo(ui)
-                        progress()
-                        if (p != null) TvControls(p, online, ui.notice)
-                    }
-                }
-                Column(Modifier.weight(0.5f).fillMaxHeight().clip(RoundedCornerShape(18.dp)).background(Color(0x59000000)).padding(horizontal = 10.dp)) {
-                    LazyColumn(Modifier.fillMaxSize(), state = list, verticalArrangement = Arrangement.spacedBy(2.dp)) { listItems() }
-                }
-            }
-            Box(Modifier.align(Alignment.TopEnd).width(640.dp).padding(end = 40.dp, top = 14.dp)) { DeviceBar(ui, compact, onSwitch) }
-        }
     }
 }
 
-/** Soft colour wash taken from the cover (tiny bitmap, smooth-scaled = blur on every API level) under a dark veil. */
-@Composable
-private fun Ambient(art: String?, modifier: Modifier) {
-    val bmp by produceState<android.graphics.Bitmap?>(null, art) {
-        value = null
-        if (!art.isNullOrEmpty()) value = WiiMHub.cover(art, 96)?.let { b -> runCatching { android.graphics.Bitmap.createScaledBitmap(android.graphics.Bitmap.createScaledBitmap(b, 48, 48, true), 10, 10, true) }.getOrNull() }
-    }
-    Box(modifier.background(Color(0xFF07050C))) {
-        val b = bmp
-        if (b != null) Image(b.asImageBitmap(), null, Modifier.fillMaxSize(), contentScale = ContentScale.Crop, filterQuality = FilterQuality.Medium, alpha = 0.9f)
-        Box(Modifier.fillMaxSize().background(Brush.verticalGradient(listOf(Color(0x99000000), Color(0xE6050309)))))
-    }
-}
-
-private fun noticeText(n: com.grape.play.wiim.control.WiiMCommandResult?) = when (n) {
+internal fun noticeText(n: com.grape.play.wiim.control.WiiMCommandResult?) = when (n) {
     null, com.grape.play.wiim.control.WiiMCommandResult.OK -> ""
     com.grape.play.wiim.control.WiiMCommandResult.UNSUPPORTED -> s("Thiết bị/nguồn này không hỗ trợ lệnh đó.", "This device/source does not support that command.")
     com.grape.play.wiim.control.WiiMCommandResult.FAILED -> s("Thiết bị từ chối lệnh.", "The device rejected the command.")
     com.grape.play.wiim.control.WiiMCommandResult.UNREACHABLE -> s("Không gửi được lệnh (mất kết nối).", "Could not send the command (offline).")
-}
-
-/** Centred title block under the cover: title, "artist · album", then the format badge. */
-@Composable
-private fun TvInfo(ui: WiiMUi2) {
-    val snap = ui.snapshot; val p = snap.playback; val t = snap.track
-    Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(3.dp)) {
-        Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) { T(t.title.ifEmpty { if (p?.isPlaying == true || p?.status == WiiMPlaybackState.Status.PAUSE) s("(không rõ tên bài)", "(unknown title)") else stateText(p) }, 30, serif = true, lines = 1) }
-        val sub = listOf(t.artist, t.album).filter { it.isNotEmpty() }.joinToString("  ·  ")
-        if (sub.isNotEmpty()) Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) { T(sub, 18, C.Gold, lines = 1) }
-        val fl = formatLine(snap.audio)
-        if (fl.isNotEmpty()) Box(Modifier.padding(top = 4.dp)) { Tag(fl) }
-    }
-}
-
-/** Round control, WiiM-Ultra style: thin outline ring, light line icon; the gold focus ring comes from Focusable. */
-@Composable
-private fun RingBtn(icon: ImageVector, desc: String, enabled: Boolean, size: Int = 54, on: Boolean = false, onClick: () -> Unit) {
-    Focusable({ if (enabled) onClick() }, Modifier.size(size.dp), RoundedCornerShape((size / 2).dp)) { f ->
-        Box(Modifier.fillMaxSize().padding(3.dp).border(1.dp, if (on) C.Gold else Color(0x33FFFFFF), RoundedCornerShape(50)), contentAlignment = Alignment.Center) {
-            Icon(icon, desc, tint = if (!enabled) C.Dim else if (on || f) C.Gold else Color(0xFFE9E6F0), modifier = Modifier.size((size * 0.5f).dp))
-        }
-    }
-}
-
-/**
- * TV transport, symmetric around the big play button: [repeat · −10 · prev] PLAY [next · +10 · mute], and under it a volume strip
- * (− bar +). D-pad: arrows move, OK activates.
- */
-@Composable
-private fun TvControls(p: WiiMPlaybackState, online: Boolean, notice: com.grape.play.wiim.control.WiiMCommandResult?) {
-    val step = com.grape.play.wiim.control.WiiMPlaybackController.VOLUME_STEP
-    Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(8.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-            val one = p.loopRaw == 1 || p.loopRaw == 5
-            RingBtn(if (one) Icons.Outlined.RepeatOneOn else Icons.Outlined.RepeatOne, if (one) s("Tắt lặp một bài", "Repeat one: off") else s("Lặp một bài", "Repeat one"), online && p.loopRaw != -99, on = one) { WiiMHub.toggleRepeatOne() }
-            RingBtn(Icons.Outlined.Replay10, s("Lùi 10 giây", "Back 10 s"), online && p.durationMs > 0) { WiiMHub.seekBy(-10_000) }
-            RingBtn(Icons.Outlined.SkipPrevious, s("Bài trước (hoặc về đầu bài)", "Previous (or restart track)"), online, size = 62) { WiiMHub.previous() }
-            Focusable({ if (online) WiiMHub.playPause() }, Modifier.size(88.dp), RoundedCornerShape(44.dp)) { f ->
-                Box(Modifier.fillMaxSize().padding(6.dp).clip(RoundedCornerShape(50)).background(if (!online) C.Dim else if (f) Color.White else Color(0xFFF2EEE6)), contentAlignment = Alignment.Center) {
-                    Icon(if (p.isPlaying) Icons.Rounded.Pause else Icons.Rounded.PlayArrow, if (p.isPlaying) s("Tạm dừng", "Pause") else s("Phát", "Play"), tint = Color(0xFF14110A), modifier = Modifier.size(46.dp))
-                }
-            }
-            RingBtn(Icons.Outlined.SkipNext, s("Bài sau", "Next"), online, size = 62) { WiiMHub.next() }
-            RingBtn(Icons.Outlined.Forward10, s("Tới 10 giây", "Forward 10 s"), online && p.durationMs > 0) { WiiMHub.seekBy(10_000) }
-            RingBtn(if (p.mute == 1) Icons.Outlined.VolumeOff else Icons.Outlined.VolumeMute, s("Tắt/bật tiếng", "Mute"), online, on = p.mute == 1) { WiiMHub.toggleMute() }
-        }
-        if (p.volume >= 0) Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
-            RingBtn(Icons.Outlined.VolumeDown, s("Giảm âm lượng", "Volume down"), online, size = 44) { WiiMHub.volumeBy(-step) }
-            Box(Modifier.weight(1f).height(4.dp).clip(RoundedCornerShape(2.dp)).background(Color(0x33FFFFFF))) {
-                Box(Modifier.fillMaxWidth((p.volume / 100f).coerceIn(0f, 1f)).fillMaxHeight().background(if (p.mute == 1) C.Dim else Color(0xFFE9E6F0)))
-            }
-            T("${p.volume}", 15, C.Muted, modifier = Modifier.width(34.dp))
-            RingBtn(Icons.Outlined.VolumeUp, s("Tăng âm lượng", "Volume up"), online, size = 44) { WiiMHub.volumeBy(step) }
-        }
-        val msg = noticeText(notice)
-        if (msg.isNotEmpty()) T(msg, 14, C.Gold, lines = 2)
-    }
 }
 
 @Composable
@@ -385,4 +285,4 @@ private fun Controls(p: WiiMPlaybackState, online: Boolean, notice: com.grape.pl
     }
 }
 
-private typealias WiiMUi2 = com.grape.play.wiim.net.WiiMUi
+internal typealias WiiMUi2 = com.grape.play.wiim.net.WiiMUi

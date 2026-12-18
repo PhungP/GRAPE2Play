@@ -156,6 +156,13 @@ object WiiMHub {
         publishDevices(); persist()
     }
 
+    /** Leaves the current device (it stays saved) so the device list is shown again. */
+    @Synchronized fun deselect() {
+        stopMonitor()
+        _ui.value = _ui.value.copy(selected = "", snapshot = WiiMSnapshot.INITIAL, queue = null, queueLoading = false)
+        persist()
+    }
+
     @Synchronized fun select(uuid: String) {
         val d = registry.get(uuid) ?: return
         stopMonitor()
@@ -283,14 +290,15 @@ object WiiMHub {
     /** Cover from the selected device (https on the device itself, same pinned certificate). Cached by URL; downsampled to ~[maxPx]. Null on any failure. */
     suspend fun cover(url: String, maxPx: Int = 1024): Bitmap? = withContext(Dispatchers.IO) {
         if (url.isEmpty()) return@withContext null
-        art.get(url)?.let { return@withContext it }
+        val key = "$url#$maxPx"
+        art.get(key)?.let { return@withContext it }
         val t = transport ?: return@withContext null
         runCatching {
             val bytes = t.getBytes(url, 4_000_000)
             val o = BitmapFactory.Options().apply { inJustDecodeBounds = true }
             BitmapFactory.decodeByteArray(bytes, 0, bytes.size, o)
             var s = 1; while (o.outWidth / (s * 2) >= maxPx && o.outHeight / (s * 2) >= maxPx) s *= 2
-            BitmapFactory.decodeByteArray(bytes, 0, bytes.size, BitmapFactory.Options().apply { inSampleSize = s })?.also { art.put(url, it) }
+            BitmapFactory.decodeByteArray(bytes, 0, bytes.size, BitmapFactory.Options().apply { inSampleSize = s })?.also { art.put(key, it) }
         }.getOrNull()
     }
 }
