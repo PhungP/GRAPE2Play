@@ -11,6 +11,7 @@ import com.grape.play.AppLog
 import com.grape.play.wiim.api.JdkWiiMTransport
 import com.grape.play.wiim.api.WiiMEndpointResolver
 import com.grape.play.wiim.control.WiiMCommandResult
+import com.grape.play.wiim.events.WiiMEventClient
 import com.grape.play.wiim.control.WiiMPlaybackController
 import com.grape.play.wiim.device.WiiMDevice
 import com.grape.play.wiim.device.WiiMDeviceRegistry
@@ -52,6 +53,7 @@ object WiiMHub {
 
     private var monitor: WiiMStatusMonitor? = null
     @Volatile private var controller: WiiMPlaybackController? = null
+    private var events: WiiMEventClient? = null
     private val ctl = java.util.concurrent.ScheduledThreadPoolExecutor(1) { r -> Thread(r, "wiim-ctl").also { it.isDaemon = true } }
     @Volatile private var volTarget = -1
     private val volQueued = java.util.concurrent.atomic.AtomicBoolean(false)
@@ -158,6 +160,8 @@ object WiiMHub {
         val m = WiiMStatusMonitor(t) { snap -> onSnapshot(uuid, t, snap) }
         controller = WiiMPlaybackController(t)
         monitor = m; m.start()
+        // optional UPnP events: only a hint to poll right now; polling stays the source of truth
+        events = WiiMEventClient(d.host) { m.pollNow() }.also { it.start() }
     }
 
     private fun onSnapshot(uuid: String, t: JdkWiiMTransport, snap: WiiMSnapshot) {
@@ -188,7 +192,7 @@ object WiiMHub {
         }
     }
 
-    private fun stopMonitor() { monitor?.stop(); monitor = null; transport = null; controller = null; monitorUuid = ""; volTarget = -1 }
+    private fun stopMonitor() { events?.stop(); events = null; monitor?.stop(); monitor = null; transport = null; controller = null; monitorUuid = ""; volTarget = -1 }
 
     private fun discovery(): WiiMDiscovery {
         val wifi = app.getSystemService(Context.WIFI_SERVICE) as? WifiManager

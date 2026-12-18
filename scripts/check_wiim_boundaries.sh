@@ -14,8 +14,8 @@ if [ -d $P/wiim ]; then
   BAD=$(grep -rnE "$FORBID" $P/wiim 2>/dev/null)
   if [ -n "$BAD" ]; then echo "FAIL forbidden imports in wiim/:"; echo "$BAD"; rc=1; fi
   # pure packages must not use Android/app classes at all
-  PURE=$(grep -rnE '^import (android\.|com\.grape\.play\.[A-Za-z]+;|androidx\.)' $P/wiim/api $P/wiim/model $P/wiim/device $P/wiim/discovery $P/wiim/monitor $P/wiim/control 2>/dev/null)
-  if [ -n "$PURE" ]; then echo "FAIL wiim/{api,model,device,discovery,monitor,control} must be pure (JDK only) (no android/app imports):"; echo "$PURE"; rc=1; fi
+  PURE=$(grep -rnE '^import (android\.|com\.grape\.play\.[A-Za-z]+;|androidx\.)' $P/wiim/api $P/wiim/model $P/wiim/device $P/wiim/discovery $P/wiim/monitor $P/wiim/control $P/wiim/events 2>/dev/null)
+  if [ -n "$PURE" ]; then echo "FAIL wiim/{api,model,device,discovery,monitor,control,events} must be pure (JDK only) (no android/app imports):"; echo "$PURE"; rc=1; fi
 fi
 [ $rc -eq 0 ] && echo "OK: no protected file changed; wiim/ imports clean"
 exit $rc
