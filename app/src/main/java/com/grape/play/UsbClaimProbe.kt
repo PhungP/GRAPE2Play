@@ -123,7 +123,7 @@ object UsbClaimProbe {
         val am = app.getSystemService(Context.AUDIO_SERVICE) as AudioManager
         val flag = flagFile(app).exists()
         val dev = um.deviceList.values.firstOrNull { d -> (0 until d.interfaceCount).any { d.getInterface(it).interfaceClass == UsbConstants.USB_CLASS_AUDIO } }
-        val act = UsbRecoveryPolicy.decide(flag, running, dev != null, dev != null && um.hasPermission(dev), am.isMusicActive, autoAsked, autoAttempts)
+        val act = UsbRecoveryPolicy.decide(flag, running || ExclusiveUsb.isActive(), dev != null, dev != null && um.hasPermission(dev), am.isMusicActive, autoAsked, autoAttempts)
         if (act == UsbRecoveryPolicy.Action.NONE && !flag) return "không có gì để phục hồi"
         attempt(app, true, "AUTO ($why): cờ=$flag, DAC=${dev != null}, quyền=${dev != null && um.hasPermission(dev)}, nhạc=${am.isMusicActive}, lần thử=$autoAttempts → $act")
         when (act) {

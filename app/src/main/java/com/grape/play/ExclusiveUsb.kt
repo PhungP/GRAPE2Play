@@ -75,6 +75,9 @@ object ExclusiveUsb {
         }
     }
 
+    /** true khi đang có phiên USB độc quyền (P2.1 không được phục hồi đè lên phiên đang chạy). */
+    fun isActive(): Boolean = synchronized(lock) { session != null }
+
     fun closeAll() = synchronized(lock) { session?.close(); session = null }
 
     private class Session(val ctx: Context, val rate: Int) {
