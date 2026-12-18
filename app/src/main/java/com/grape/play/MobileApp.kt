@@ -75,11 +75,10 @@ fun MobileApp(hasPerm: Boolean, askPerm: () -> Unit, screen: Screen, onNav: (Scr
         androidx.compose.animation.Crossfade(screen, animationSpec = if (fade) androidx.compose.animation.core.tween(160) else androidx.compose.animation.core.snap(), label = "page") { screen ->
         when (screen) {
             Screen.LIB, Screen.PLAYLISTS -> MobileLibrary(hasPerm, askPerm, onNav, onAdd, onOut)
-            Screen.NOW -> MobileNow(onOut)
+            Screen.NOW, Screen.WIIM -> MobileNow(onOut)   // WiiM Mode chỉ có trên TV/máy tính bảng ngang: điện thoại không có lối vào
             Screen.SOUND -> MobileSettings(onOut)
             Screen.SOURCES -> SourcesPage(onNav)
             Screen.OUTPUT -> OutputPage(onNav)
-            Screen.WIIM -> com.grape.play.wiim.ui.WiiMScreen(onNav)
         }
         }
     }
@@ -110,7 +109,6 @@ private class NavItem(val s: Screen, val icon: ImageVector, val label: String)
 private val NAV = listOf(
     NavItem(Screen.LIB, Icons.Filled.LibraryMusic, "Thư viện"),
     NavItem(Screen.NOW, Icons.Filled.PlayCircle, "Đang phát"),
-    NavItem(Screen.WIIM, Icons.Filled.Speaker, "WiiM"),
     NavItem(Screen.SOUND, Icons.Filled.Settings, "Cài đặt"),
 )
 
