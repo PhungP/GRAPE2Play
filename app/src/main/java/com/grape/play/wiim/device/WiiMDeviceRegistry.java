@@ -38,7 +38,7 @@ public final class WiiMDeviceRegistry {
         for (WiiMDevice d : byUuid.values()) {
             if (!first) b.append(','); first = false;
             b.append("{\"uuid\":").append(q(d.uuid)).append(",\"name\":").append(q(d.name)).append(",\"host\":").append(q(d.host)).append(",\"fw\":").append(q(d.firmware))
-             .append(",\"project\":").append(q(d.project)).append(",\"cert\":").append(q(d.certSha256 == null ? "" : d.certSha256)).append(",\"seen\":").append(d.lastSeenMs).append('}');
+             .append(",\"project\":").append(q(d.project)).append(",\"cert\":").append(q(d.certSha256 == null ? "" : d.certSha256)).append(",\"seen\":").append(d.lastSeenMs).append(",\"loc\":").append(q(d.location)).append('}');
         }
         return b.append("]}").toString();
     }
@@ -52,7 +52,7 @@ public final class WiiMDeviceRegistry {
             if (m == null) continue;
             String cert = s(m, "cert");
             long seen = m.get("seen") instanceof Double ? ((Double) m.get("seen")).longValue() : 0L;
-            r.upsert(new WiiMDevice(s(m, "uuid"), s(m, "name"), s(m, "host"), s(m, "fw"), s(m, "project"), cert.isEmpty() ? null : cert, seen));
+            r.upsert(new WiiMDevice(s(m, "uuid"), s(m, "name"), s(m, "host"), s(m, "fw"), s(m, "project"), cert.isEmpty() ? null : cert, seen, s(m, "loc")));
         }
         return r;
     }

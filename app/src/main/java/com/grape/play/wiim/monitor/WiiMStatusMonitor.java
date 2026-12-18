@@ -8,12 +8,12 @@ import java.util.function.Consumer;
  * Listener is called on the monitor thread: the UI layer must hop to the main thread. Only one in-flight request at a time by construction.
  */
 public final class WiiMStatusMonitor {
-    private final WiiMPollEngine engine; private final Consumer<WiiMSnapshot> listener;
+    private final Poller engine; private final Consumer<WiiMSnapshot> listener;
     private Thread thread; private volatile boolean running;
     private final Object lock = new Object(); private boolean wake;
 
-    public WiiMStatusMonitor(WiiMHttpTransport t, Consumer<WiiMSnapshot> listener) { this(new WiiMPollEngine(t, System::currentTimeMillis), listener); }
-    public WiiMStatusMonitor(WiiMPollEngine engine, Consumer<WiiMSnapshot> listener) { this.engine = engine; this.listener = listener; }
+    public WiiMStatusMonitor(WiiMHttpTransport t, Consumer<WiiMSnapshot> listener) { this((Poller) new WiiMPollEngine(t, System::currentTimeMillis), listener); }
+    public WiiMStatusMonitor(Poller engine, Consumer<WiiMSnapshot> listener) { this.engine = engine; this.listener = listener; }
 
     public synchronized void start() {
         if (running) return;

@@ -27,7 +27,7 @@ public final class WiiMDiscovery {
     }, System::currentTimeMillis); }
     public WiiMDiscovery(SsdpScanner scanner, Http http, java.util.function.LongSupplier clock) { this.scanner = scanner; this.http = http; this.clock = clock; }
 
-    /** Full scan. Returns devices identified through getStatusEx; non-LinkPlay renderers are ignored. */
+    /** Full scan. LinkPlay devices are identified through getStatusEx; other UPnP AV renderers are returned as generic devices; anything else is ignored. */
     public List<WiiMDevice> discover(List<java.net.InetAddress> nics, int listenMs) {
         return discoverFromLocations(scanner.scan(nics, listenMs));
     }
@@ -48,8 +48,18 @@ public final class WiiMDiscovery {
 
     private WiiMDevice identifyFromDescription(String loc, String host) throws IOException {
         DeviceDescriptionParser.Description d = DeviceDescriptionParser.parse(http.describe(loc));
-        if (d == null || !d.isLinkplay()) return null;
-        return identify(host);
+        if (d == null) return null;
+        if (d.isLinkplay()) return identify(host);
+        return upnpDevice(d, loc, host);
+    }
+
+    /** A generic UPnP AV renderer (JBL, Yamaha MusicCast, ...) from its description; null if it has no AVTransport. */
+    private WiiMDevice upnpDevice(DeviceDescriptionParser.Description d, String loc, String host) {
+        if (!d.isAvRenderer() || !WiiMEndpointResolver.isPrivateLanHost(host)) return null;
+        String udn = d.udn.startsWith("uuid:") ? d.udn.substring(5) : d.udn;
+        String name = d.friendlyName.isEmpty() ? (d.modelName.isEmpty() ? host : d.modelName) : d.friendlyName;
+        String model = d.modelName.isEmpty() ? "UPnP" : d.modelName;
+        return new WiiMDevice(udn.isEmpty() ? "upnp-" + host : udn, name, host, d.manufacturer, model, null, clock.getAsLong(), loc);
     }
 
     /** Asks getStatusEx on [host] (cached IP / manual entry / after a description match). Null if unreachable or not a LinkPlay device. */
@@ -58,9 +68,18 @@ public final class WiiMDiscovery {
         try {
             WiiMHttpTransport t = http.transportFor(host);
             WiiMDeviceInfo i = WiiMResponseParser.parseStatusEx(t.get(WiiMEndpointResolver.request(WiiMEndpointResolver.GET_STATUS_EX)));
-            if (i == null || i.uuid.isEmpty()) return null;
+            if (i == null || i.uuid.isEmpty()) return identifyUpnp(host);
             String pin = t instanceof JdkWiiMTransport ? ((JdkWiiMTransport) t).pinnedSha256() : null;
             return new WiiMDevice(i.uuid, i.name.isEmpty() ? host : i.name, host, i.firmware, i.project, pin, clock.getAsLong());
+        } catch (Exception e) { return identifyUpnp(host); }
+    }
+
+    /** Not a LinkPlay device: ask the host for its UPnP description (unicast M-SEARCH) and accept it as a generic AV renderer. */
+    private WiiMDevice identifyUpnp(String host) {
+        try {
+            String loc = scanner.probe(host, 2500);
+            if (loc.isEmpty()) return null;
+            return upnpDevice(DeviceDescriptionParser.parse(http.describe(loc)), loc, host);
         } catch (Exception e) { return null; }
     }
 }

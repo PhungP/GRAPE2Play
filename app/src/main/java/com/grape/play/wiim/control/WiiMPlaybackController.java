@@ -11,7 +11,7 @@ import java.util.Set;
  * Transport + volume commands for ONE device (commands named in the official PDF's link list; argument syntax confirmed against a device only if
  * docs/WIIM_MODE_API_RESEARCH.md says so). Blocking: call from a worker thread, serially. Never throws. Repeat/shuffle are deliberately absent until calibrated.
  */
-public final class WiiMPlaybackController {
+public final class WiiMPlaybackController implements PlaybackControl {
     public static final int VOLUME_STEP = 5;
     private final WiiMHttpTransport t;
     private final Set<String> unsupported = Collections.synchronizedSet(new HashSet<String>());
