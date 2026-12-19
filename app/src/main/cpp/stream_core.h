@@ -75,6 +75,7 @@ private:
 
 // P2.2: gain tối đa cho nhạc thật (so với file gốc). Cứng, bất kể tham số. Chốt chính thức ở P2.4.
 constexpr double kMaxMusicGainDb = -20.0;
+constexpr double kMinMusicGainDb = -60.0;   // P2.4: sàn của mức chỉnh bằng phím âm lượng
 
 // Kết quả điền một URB; gen dùng để loại URB cũ (phát trước flush) khỏi đồng hồ vị trí.
 struct Fill { uint32_t realFrames = 0, silenceFrames = 0, gen = 0; };
@@ -119,12 +120,20 @@ public:
     void enableGain(uint32_t channels, uint32_t bytesPerSample, double gainDb, double fadeMs = 50.0) {
         chan_ = channels; bps_ = bytesPerSample;
         if (!(gainDb == gainDb)) gainDb = -90.0;
-        gain_ = std::pow(10.0, std::min(gainDb, kMaxMusicGainDb) / 20.0);
+        gainDb = std::max(kMinMusicGainDb, std::min(gainDb, kMaxMusicGainDb));
+        gain_ = std::pow(10.0, gainDb / 20.0); gainTarget_.store(float(gain_), std::memory_order_relaxed);
+        gstep_ = 0.1 / std::max(1.0, 0.03 * rate_);   // đổi gain mượt: mọi bước (<= 0,1 tuyến tính) xong trong <= 30 ms
         double ff = std::max(1.0, fadeMs * rate_ / 1000.0);
         step_ = 1.0 / ff; ramp_ = 0.0;
         gainOn_ = channels >= 1 && (bytesPerSample == 2 || bytesPerSample == 3) && fb_ == channels * bytesPerSample;
     }
     bool gainEnabled() const { return gainOn_; }
+    // P2.4: đổi mức khi đang phát (gọi từ luồng bất kỳ). Luôn bị kẹp vào [kMinMusicGainDb, kMaxMusicGainDb]; lõi tự làm mượt.
+    void setGainDb(double db) {
+        if (!(db == db)) db = kMinMusicGainDb;
+        db = std::max(kMinMusicGainDb, std::min(db, kMaxMusicGainDb));
+        gainTarget_.store(float(std::pow(10.0, db / 20.0)), std::memory_order_relaxed);
+    }
     void setHold(bool v) { hold_.store(v, std::memory_order_relaxed); }
     bool heldSilent() const { return heldSilent_.load(std::memory_order_relaxed); }   // true khi đã fade-out xong và đang không đọc ring
     // Gọi khi URB đã hoàn thành (reap). Chỉ khung thật của cùng thế hệ mới làm vị trí tiến lên.
@@ -146,6 +155,8 @@ private:
         for (uint32_t f = 0; f < frames; f++) {
             if (ramp_ < target) ramp_ = std::min(target, ramp_ + step_); else if (ramp_ > target) ramp_ = std::max(target, ramp_ - step_);
             if (target == 0.0 && ramp_ < step_ * 0.5) ramp_ = 0.0; else if (target == 1.0 && ramp_ > 1.0 - step_ * 0.5) ramp_ = 1.0;   // chống sai số số thực
+            const double gt = double(gainTarget_.load(std::memory_order_relaxed));
+            if (gain_ < gt) gain_ = std::min(gt, gain_ + gstep_); else if (gain_ > gt) gain_ = std::max(gt, gain_ - gstep_);
             const double g = ramp_ * gain_;
             for (uint32_t c = 0; c < chan_; c++, p += bps_) {
                 if (bps_ == 2) { int16_t v; std::memcpy(&v, p, 2); long o = std::lrint(v * g); v = int16_t(std::max(-32768L, std::min(32767L, o))); std::memcpy(p, &v, 2); }
@@ -163,7 +174,8 @@ private:
     uint32_t underrunEvents_ = 0;
     std::atomic<bool> expectSilence_{false};
     std::atomic<uint64_t> pos_{0};
-    bool gainOn_ = false; uint32_t chan_ = 0, bps_ = 0; double gain_ = 0.0, step_ = 1.0, ramp_ = 0.0;
+    bool gainOn_ = false; uint32_t chan_ = 0, bps_ = 0; double gain_ = 0.0, gstep_ = 0.0, step_ = 1.0, ramp_ = 0.0;
+    std::atomic<float> gainTarget_{0.0f};
     std::atomic<bool> hold_{false}, heldSilent_{false};
 };
 

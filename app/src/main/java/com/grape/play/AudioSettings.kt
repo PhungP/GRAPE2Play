@@ -21,7 +21,7 @@ object AudioSettings {
         set(v) { sp.edit().putBoolean("usbExcl", v).apply() }
     /** P2.2: mức gain cố định (dB) của đường độc quyền, kẹp -50..-20 (native cũng kẹp <= -20). Mặc định -30. */
     var usbExclDb: Int
-        get() = if (::sp.isInitialized) sp.getInt("usbExclDb", -30).coerceIn(-50, -20) else -30
+        get() = if (::sp.isInitialized) sp.getInt("usbExclDb", -40).coerceIn(-50, -20) else -40
         set(v) { sp.edit().putInt("usbExclDb", v.coerceIn(-50, -20)).apply() }
 
     /** false = PCM 16-bit (tương thích, mặc định); true = giữ 24-bit dạng float 32-bit. */

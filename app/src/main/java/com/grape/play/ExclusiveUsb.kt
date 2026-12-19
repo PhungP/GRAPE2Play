@@ -62,6 +62,20 @@ object ExclusiveUsb {
         return null
     }
 
+    private var levelReset = false
+    /** Mức khởi điểm mỗi lần dùng đường độc quyền = -40 dB (đổi định dạng giữa chừng KHÔNG reset). Gọi khi bật cờ và ở lần mở đầu tiên của tiến trình. */
+    fun resetLevel() { AudioSettings.usbExclDb = START_DB; levelReset = true }
+    private const val START_DB = -40
+
+    /** P2.4: đổi mức nghe theo bước dB (phím âm lượng/nút UI), kẹp -50..-20 dB. Có phiên đang mở thì áp dụng ngay (lõi làm mượt). Trả mức mới. */
+    fun stepLevel(ctx: Context, deltaDb: Int): Int = synchronized(lock) {
+        val n = (AudioSettings.usbExclDb + deltaDb).coerceIn(-50, -20)
+        AudioSettings.usbExclDb = n
+        if (session != null) try { UsbIsoNative.streamSetGain(n.toFloat()) } catch (_: Throwable) {}
+        note(ctx, "Mức nghe $n dB" + (if (session != null) " (áp dụng ngay)" else " (áp dụng từ phiên sau)"))
+        n
+    }
+
     /** Hỏi quyền USB cho DAC cho phép nếu chưa có (không phát âm thanh). true = đã hỏi. */
     fun askPermissionIfNeeded(ctx: Context): Boolean {
         val app = ctx.applicationContext
@@ -77,6 +91,7 @@ object ExclusiveUsb {
     /** Mở phiên cho [rate] (44100/48000). Trả null nếu không mở được (đã ghi lý do) -> người gọi dùng AudioTrack. */
     fun open(ctx: Context, rate: Int, bps: Int = 2): IsoWriter? {
         synchronized(lock) {
+            if (!levelReset) resetLevel()   // lần mở đầu tiên của tiến trình: luôn bắt đầu -40 dB (không nhớ mức cũ)
             val app = ctx.applicationContext
             session?.let { P22Log.add(app, "Còn phiên cũ -> đóng trước"); it.close(); session = null }
             whyNot(app)?.let { P22Log.add(app, "Không mở: $it"); return null }

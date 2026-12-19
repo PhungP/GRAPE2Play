@@ -251,10 +251,17 @@ class MainActivity : ComponentActivity() {
     }
 
     override fun onKeyUp(keyCode: Int, event: KeyEvent): Boolean {
+        if ((keyCode == KeyEvent.KEYCODE_VOLUME_UP || keyCode == KeyEvent.KEYCODE_VOLUME_DOWN) && ExclusiveUsb.isActive()) return true
         if (HidMediaKeys.handle(this, event)) return true   // HID của USB DAC: nhận cú bấm ngắn khi nhả phím
         return super.onKeyUp(keyCode, event)
     }
     override fun onKeyDown(keyCode: Int, event: KeyEvent): Boolean {
+        // P2.4: đang phát qua USB độc quyền thì phím âm lượng chỉnh mức phần mềm (âm lượng hệ thống không tác dụng trên đường này). Mỗi bước 2 dB, trần -20 dB.
+        if ((keyCode == KeyEvent.KEYCODE_VOLUME_UP || keyCode == KeyEvent.KEYCODE_VOLUME_DOWN) && ExclusiveUsb.isActive()) {
+            val n = ExclusiveUsb.stepLevel(this, if (keyCode == KeyEvent.KEYCODE_VOLUME_UP) 2 else -2)
+            android.widget.Toast.makeText(this, "Mức USB độc quyền: $n dB" + (if (n == -20) " (tối đa)" else ""), android.widget.Toast.LENGTH_SHORT).show()
+            return true
+        }
         if (HidMediaKeys.handle(this, event)) return true   // HID của USB DAC: chưa làm gì khi nhấn (phím kẹt không được thành lệnh)
         // Phím media tự lặp (phím kẹt/giữ, HID của DAC): chỉ nhận lần nhấn đầu; nuốt các lần lặp để không đảo Phát/Dừng liên tục.
         val media = keyCode == KeyEvent.KEYCODE_MEDIA_PLAY_PAUSE || keyCode == KeyEvent.KEYCODE_MEDIA_PLAY || keyCode == KeyEvent.KEYCODE_MEDIA_PAUSE ||

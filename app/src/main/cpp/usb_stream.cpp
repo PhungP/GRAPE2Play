@@ -169,6 +169,8 @@ JNIEXPORT jboolean JNICALL Java_com_grape_play_UsbIsoNative_streamFlushPending(J
 JNIEXPORT jlong JNICALL Java_com_grape_play_UsbIsoNative_streamPositionFrames(JNIEnv*, jclass) { std::lock_guard<std::mutex> l(gMu); return g ? (jlong)g->feeder.positionFrames() : 0; }
 JNIEXPORT jint JNICALL Java_com_grape_play_UsbIsoNative_streamFreeFrames(JNIEnv*, jclass) { std::lock_guard<std::mutex> l(gMu); return g ? (jint)g->ring.freeFrames() : 0; }
 JNIEXPORT void JNICALL Java_com_grape_play_UsbIsoNative_streamHold(JNIEnv*, jclass, jboolean hold) { std::lock_guard<std::mutex> l(gMu); if (g) g->feeder.setHold(hold != 0); }
+// P2.4: đổi mức (dB) khi đang phát; native kẹp [-60, -20] dB và làm mượt.
+JNIEXPORT void JNICALL Java_com_grape_play_UsbIsoNative_streamSetGain(JNIEnv*, jclass, jfloat db) { std::lock_guard<std::mutex> l(gMu); if (g) g->feeder.setGainDb((double)db); }
 JNIEXPORT jboolean JNICALL Java_com_grape_play_UsbIsoNative_streamHeldSilent(JNIEnv*, jclass) { std::lock_guard<std::mutex> l(gMu); return g ? (jboolean)g->feeder.heldSilent() : (jboolean)1; }
 JNIEXPORT void JNICALL Java_com_grape_play_UsbIsoNative_streamExpectSilence(JNIEnv*, jclass, jboolean v) { std::lock_guard<std::mutex> l(gMu); if (g) g->feeder.setExpectSilence(v != 0); }
 // "" nếu ổn; khác rỗng = lý do lỗi (rút thiết bị, SUBMIT/REAP lỗi...).
