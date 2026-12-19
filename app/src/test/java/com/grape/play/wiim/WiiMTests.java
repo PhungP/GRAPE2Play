@@ -146,6 +146,8 @@ public final class WiiMTests {
 
     static void loop() {
         for (int r = 0; r <= 5; r++) { Mode m = WiiMLoopMode.decode(Scheme.WIIM2MQTT, r); check(m != null, "w2m decode " + r); }
+        for (int r = 0; r <= 5; r++) { Mode m = WiiMLoopMode.decode(Scheme.WIIM2MQTT, r); check(WiiMLoopMode.raw(m.repeat, m.shuffle) == r, "loop raw round-trip " + r); }
+        check(WiiMLoopMode.nextRepeat(Repeat.OFF) == Repeat.ALL && WiiMLoopMode.nextRepeat(Repeat.ALL) == Repeat.ONE && WiiMLoopMode.nextRepeat(Repeat.ONE) == Repeat.OFF, "repeat cycle");
         check(WiiMLoopMode.decode(Scheme.WIIM2MQTT, 6) == null && WiiMLoopMode.decode(Scheme.WIIM2MQTT, -99) == null, "w2m unknown");
         eq(WiiMLoopMode.decode(Scheme.WIIM2MQTT, 4), new Mode(Repeat.OFF, false), "w2m 4=off");
         eq(WiiMLoopMode.decode(Scheme.FORUM, 3), new Mode(Repeat.ALL, false), "forum 3=all");

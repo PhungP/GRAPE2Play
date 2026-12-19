@@ -357,6 +357,14 @@ object WiiMHub {
         val target = if (on) loopBeforeOne else { loopBeforeOne = if (cur in -1..5) cur else 0; 1 }
         exec { it.setLoopRaw(target) }
     }
+    private fun loopNow(): com.grape.play.wiim.api.WiiMLoopMode.Mode? {
+        val raw = _ui.value.snapshot.playback?.loopRaw ?: return null
+        return com.grape.play.wiim.api.WiiMLoopMode.decode(com.grape.play.wiim.api.WiiMLoopMode.Scheme.WIIM2MQTT, raw)
+    }
+    /** Shuffle button: flips shuffle, keeps the repeat state (loopmode 0..5 as the WiiM Ultra echoes it back). */
+    fun toggleShuffle() { val m = loopNow() ?: return; exec { it.setLoopRaw(com.grape.play.wiim.api.WiiMLoopMode.raw(m.repeat, !m.shuffle)) } }
+    /** Repeat button: off → all → one → off, keeps shuffle. */
+    fun cycleRepeat() { val m = loopNow() ?: return; exec { it.setLoopRaw(com.grape.play.wiim.api.WiiMLoopMode.raw(com.grape.play.wiim.api.WiiMLoopMode.nextRepeat(m.repeat), m.shuffle)) } }
     fun toggleMute() { val muted = _ui.value.snapshot.playback?.mute == 1; exec { it.setMute(!muted) } }
     /** +/- [delta] percent from the latest known (or already queued) volume; presses within 150 ms are coalesced into one command. */
     fun volumeBy(delta: Int) {

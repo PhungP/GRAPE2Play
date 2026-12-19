@@ -71,9 +71,9 @@ private const val FONT_SCALE = 1.5f
 private fun hasQueuePage(ui: WiiMUi2) = ui.devices.firstOrNull { it.uuid == ui.selected }?.isUpnp != true || ui.appQueue.isNotEmpty()
 
 @Composable
-private fun WT(text: String, size: Int, color: Color = W.Text, bold: Boolean = false, lines: Int = 1, modifier: Modifier = Modifier, spacing: Int = 0, italic: Boolean = false) =
+private fun WT(text: String, size: Int, color: Color = W.Text, bold: Boolean = false, lines: Int = 1, modifier: Modifier = Modifier, spacing: Int = 0, italic: Boolean = false, serif: Boolean = size >= 22) =
     Text(text, modifier = modifier, color = color, fontSize = (size * FONT_SCALE).sp, lineHeight = (size * FONT_SCALE * 1.2f).sp, fontWeight = if (bold) FontWeight.Medium else FontWeight.Normal, maxLines = lines, overflow = TextOverflow.Ellipsis,
-        fontFamily = if (size >= 22) androidx.compose.ui.text.font.FontFamily.Serif else null, letterSpacing = (spacing * FONT_SCALE).sp,
+        fontFamily = if (serif) androidx.compose.ui.text.font.FontFamily.Serif else null, letterSpacing = (spacing * FONT_SCALE).sp,
         fontStyle = if (italic) androidx.compose.ui.text.font.FontStyle.Italic else null)
 
 @Composable
@@ -169,110 +169,148 @@ private fun HomePage(ui: WiiMUi2, hasDevice: Boolean, onPicked: () -> Unit) {
 }
 
 // ---------------------------------------------------------------- NOW
+private val NowDefault = Color(0xFF2B2420)
+
+/** Background colour taken from the cover (WiiM-app style): a vivid, mid-dark version of the cover's dominant colour. Greyscale covers stay neutral. */
+private fun coverTint(b: android.graphics.Bitmap): Color {
+    val n = 24
+    val sm = android.graphics.Bitmap.createScaledBitmap(b, n, n, true)
+    val hsv = FloatArray(3)
+    var r = 0.0; var g = 0.0; var bl = 0.0; var w = 0.0
+    for (y in 0 until n) for (x in 0 until n) {
+        val c = sm.getPixel(x, y)
+        android.graphics.Color.colorToHSV(c, hsv)
+        val wt = (hsv[1] * hsv[2]).toDouble() + 0.02   // favour vivid, bright pixels over washed-out or black ones
+        r += android.graphics.Color.red(c) * wt; g += android.graphics.Color.green(c) * wt; bl += android.graphics.Color.blue(c) * wt; w += wt
+    }
+    android.graphics.Color.colorToHSV(android.graphics.Color.rgb((r / w).toInt(), (g / w).toInt(), (bl / w).toInt()), hsv)
+    if (hsv[1] >= 0.12f) hsv[1] = hsv[1].coerceIn(0.5f, 0.9f)
+    hsv[2] = hsv[2].coerceIn(0.40f, 0.70f)
+    return Color(android.graphics.Color.HSVToColor(hsv))
+}
+
 @Composable
 private fun NowPage(ui: WiiMUi2, go: (WPage) -> Unit) {
     val snap = ui.snapshot; val p = snap.playback; val t = snap.track
     val online = snap.connection == WiiMSnapshot.Connection.ONLINE
     var now by remember { mutableLongStateOf(System.currentTimeMillis()) }
     LaunchedEffect(p?.status) { while (p?.isPlaying == true) { now = System.currentTimeMillis(); delay(500) } }
-    val fl = formatLine(snap.audio)
-    BoxWithConstraints(Modifier.fillMaxSize()) {
-        Ambient(t.artUrl, Modifier.fillMaxSize())
-        val side = minOf(maxWidth * 0.40f, maxHeight - 150.dp)   // square cover, framed
-        Row(Modifier.fillMaxSize().padding(start = 56.dp, end = 56.dp, top = 76.dp, bottom = 76.dp), horizontalArrangement = Arrangement.spacedBy(44.dp), verticalAlignment = Alignment.CenterVertically) {
-            Cover(t.artUrl, Modifier.size(side))
-            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+    val a = snap.audio
+    val rate = listOfNotNull(if (a.bitDepth > 0) "${a.bitDepth}-bit" else null, if (a.sampleRateHz > 0) khz(a.sampleRateHz) else null).joinToString("/")
+    val chip = listOfNotNull(if (a.bitRateKbps > 0) "${a.bitRateKbps} kbps" else null, rate.ifEmpty { null }).joinToString(" | ")
+    val tint by produceState(NowDefault, t.artUrl) {
+        val art = t.artUrl
+        value = if (art.isNullOrEmpty()) NowDefault else WiiMHub.cover(art, 96)?.let { runCatching { coverTint(it) }.getOrNull() } ?: NowDefault
+    }
+    val bg by androidx.compose.animation.animateColorAsState(tint, androidx.compose.animation.core.tween(900), label = "nowBg")
+    val ink = Color.White; val dim = Color(0xB8FFFFFF)
+    BoxWithConstraints(Modifier.fillMaxSize().background(Brush.verticalGradient(listOf(bg, androidx.compose.ui.graphics.lerp(bg, Color.Black, 0.5f))))) {
+        val side = minOf(maxWidth * 0.55f, maxHeight - 64.dp - 64.dp)   // the cover takes all the height the page leaves
+        Row(Modifier.fillMaxSize().padding(start = 32.dp, end = 32.dp, top = 64.dp, bottom = 64.dp), horizontalArrangement = Arrangement.spacedBy(28.dp), verticalAlignment = Alignment.CenterVertically) {
+            NowCover(t.artUrl, Modifier.size(side))
+            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp, Alignment.CenterVertically)) {
                 val dev = ui.devices.firstOrNull { it.uuid == ui.selected }
-                if (dev != null) WT(dev.name + " · " + connText(snap.connection), 14, W.Muted, spacing = 2)
-                WT(t.title.ifEmpty { if (p?.isPlaying == true || p?.status == WiiMPlaybackState.Status.PAUSE) s("(không rõ tên bài)", "(unknown title)") else stateText(p) }, 36, lines = 2, modifier = Modifier.padding(top = 4.dp))
-                if (t.artist.isNotEmpty()) WT(t.artist, 22, W.Gold, lines = 1)
-                if (t.album.isNotEmpty()) WT(t.album, 15, W.Muted, lines = 1, italic = true)
-                if (fl.isNotEmpty()) Row(Modifier.padding(top = 6.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    fl.split(" · ", " | ", "·").map { it.trim() }.filter { it.isNotEmpty() }.take(4).forEach { c ->
-                        Box(Modifier.clip(RoundedCornerShape(50)).border(0.5.dp, W.Hair, RoundedCornerShape(50)).padding(horizontal = 12.dp, vertical = 3.dp)) { WT(c, 14, W.Gold) }
-                    }
-                }
-                Spacer(Modifier.height(10.dp))
+                if (dev != null) WT(dev.name + " · " + connText(snap.connection), 13, dim)
+                if (chip.isNotEmpty()) Box(Modifier.clip(RoundedCornerShape(50)).background(Color(0xFFFFE1B8)).padding(horizontal = 14.dp, vertical = 3.dp)) { WT(chip, 13, Color(0xFF3A2A18), bold = true) }
+                WT(t.title.ifEmpty { if (p?.isPlaying == true || p?.status == WiiMPlaybackState.Status.PAUSE) s("(không rõ tên bài)", "(unknown title)") else stateText(p) }, 24, ink, bold = true, lines = 2, serif = false)
+                val sub = listOf(t.artist, t.album).filter { it.isNotEmpty() }.joinToString(" · ")
+                if (sub.isNotEmpty()) WT(sub, 14, dim, lines = 1, serif = false)
                 if (p != null && p.durationMs > 0) {
                     val pos = snap.estimatedPositionMs(now).coerceAtLeast(0)
                     val frac = (pos.toFloat() / p.durationMs).coerceIn(0f, 1f)
-                    BoxWithConstraints(Modifier.fillMaxWidth().height(12.dp)) {
-                        Box(Modifier.align(Alignment.CenterStart).fillMaxWidth().height(2.dp).background(Color(0x30EFE8DA)))
-                        Box(Modifier.align(Alignment.CenterStart).fillMaxWidth(frac).height(2.dp).background(W.Gold))
-                        Box(Modifier.align(Alignment.CenterStart).offset(x = (maxWidth - 10.dp) * frac).size(10.dp).clip(CircleShape).background(W.Gold))
+                    BoxWithConstraints(Modifier.fillMaxWidth().height(14.dp)) {
+                        Box(Modifier.align(Alignment.CenterStart).fillMaxWidth().height(3.dp).clip(CircleShape).background(Color(0x40FFFFFF)))
+                        Box(Modifier.align(Alignment.CenterStart).fillMaxWidth(frac).height(3.dp).clip(CircleShape).background(ink))
+                        Box(Modifier.align(Alignment.CenterStart).offset(x = (maxWidth - 12.dp) * frac).size(12.dp).clip(CircleShape).background(ink))
                     }
-                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) { WT(mmss(pos), 14, W.Muted); WT(mmss(p.durationMs), 14, W.Muted) }
+                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) { WT(mmss(pos), 12, dim, serif = false); WT("-" + mmss((p.durationMs - pos).coerceAtLeast(0)), 12, dim, serif = false) }
                 }
                 if (p != null) {
-                    Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) { Controls5(p, online) }
-                    Box(Modifier.fillMaxWidth().padding(top = 4.dp), contentAlignment = Alignment.Center) { VolumeRow(p, online) }
+                    NowControls(p, online, bg)
+                    NowVolume(p, online)
                     val msg = noticeText(ui.notice)
-                    if (msg.isNotEmpty()) WT(msg, 15, Color(0xFFE6B86A), lines = 2)
+                    if (msg.isNotEmpty()) WT(msg, 13, Color(0xFFFFE1B8), lines = 2, serif = false)
                 }
             }
         }
-        Box(Modifier.align(Alignment.BottomStart).padding(start = 56.dp, end = 56.dp, bottom = 62.dp).fillMaxWidth().height(0.5.dp).background(W.Hair))
-        Row(Modifier.align(Alignment.BottomStart).padding(start = 48.dp, bottom = 16.dp), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-            NavPill(Icons.Filled.MusicNote, s("Đang phát", "Now Playing"), true) {}
+        Row(Modifier.align(Alignment.BottomStart).padding(start = 24.dp, bottom = 8.dp), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+            NavPill(Icons.Filled.MusicNote, s("Đang phát", "Now Playing"), true, ink, dim, ink) {}
             if (hasQueuePage(ui))
-                NavPill(Icons.Filled.QueueMusic, s("Danh sách phát", "Play Queue") + ((ui.queue?.total?.takeIf { it > 0 } ?: ui.appQueue.size.takeIf { it > 0 })?.let { " ($it)" } ?: ""), false) { go(WPage.QUEUE) }
-            NavPill(Icons.Filled.LibraryMusic, s("Thư viện", "Library"), false) { go(WPage.LIBRARY) }
-            NavPill(Icons.Filled.Speaker, s("Thiết bị", "Device"), false) { go(WPage.DEVICE) }
+                NavPill(Icons.Filled.QueueMusic, s("Danh sách phát", "Play Queue") + ((ui.queue?.total?.takeIf { it > 0 } ?: ui.appQueue.size.takeIf { it > 0 })?.let { " ($it)" } ?: ""), false, ink, dim, ink) { go(WPage.QUEUE) }
+            NavPill(Icons.Filled.LibraryMusic, s("Thư viện", "Library"), false, ink, dim, ink) { go(WPage.LIBRARY) }
+            NavPill(Icons.Filled.Speaker, s("Thiết bị", "Device"), false, ink, dim, ink) { go(WPage.DEVICE) }
         }
     }
 }
 
 @Composable
-private fun NavPill(icon: ImageVector, label: String, selected: Boolean, onClick: () -> Unit) =
-    Focusable(onClick, Modifier, RoundedCornerShape(6.dp), selected = false, ring = W.Gold, selColor = W.CardHi) {
+private fun NavPill(icon: ImageVector, label: String, selected: Boolean, on: Color = W.Text, off: Color = W.Muted, bar: Color = W.Gold, onClick: () -> Unit) =
+    Focusable(onClick, Modifier, RoundedCornerShape(6.dp), selected = false, ring = bar, selColor = W.CardHi) {
         Column(Modifier.padding(horizontal = 16.dp, vertical = 8.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-            WT(label, 17, if (selected) W.Text else W.Muted, spacing = 1)
+            WT(label, 17, if (selected) on else off, spacing = 1)
             Spacer(Modifier.height(4.dp))
-            Box(Modifier.height(1.dp).width(28.dp).background(if (selected) W.Gold else Color.Transparent))
+            Box(Modifier.height(1.dp).width(28.dp).background(if (selected) bar else Color.Transparent))
         }
     }
 
+/** Rounded cover, no frame (WiiM-app look). */
 @Composable
-private fun IconBtn(icon: ImageVector, desc: String, enabled: Boolean, size: Dp = 56.dp, on: Boolean = false, onClick: () -> Unit) =
-    Focusable({ if (enabled) onClick() }, Modifier.size(size), CircleShape, ring = W.Gold, selColor = W.CardHi) {
-        Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { Icon(icon, desc, tint = if (!enabled) Color(0x44EFE8DA) else if (on) W.Gold else W.Text, modifier = Modifier.size(size * 0.46f)) }
+private fun NowCover(art: String?, modifier: Modifier) {
+    val bmp by produceState<android.graphics.Bitmap?>(null, art) { value = null; value = if (art.isNullOrEmpty()) null else WiiMHub.cover(art) }
+    Box(modifier.shadow(18.dp, RoundedCornerShape(20.dp)).clip(RoundedCornerShape(20.dp)).background(Color(0x33000000)), contentAlignment = Alignment.Center) {
+        val b = bmp
+        if (b != null) Image(b.asImageBitmap(), null, Modifier.fillMaxSize(), contentScale = ContentScale.Crop) else Icon(Icons.Filled.MusicNote, null, tint = Color(0x99FFFFFF), modifier = Modifier.size(120.dp))
+    }
+}
+
+/** Flat white glyph button (focus = soft white halo). [on] = highlighted state (shuffle/repeat active). */
+@Composable
+private fun NowBtn(icon: ImageVector, desc: String, enabled: Boolean, size: Dp, on: Boolean = false, onClick: () -> Unit) =
+    Focusable({ if (enabled) onClick() }, Modifier.size(size), CircleShape, ring = Color.White, selColor = Color(0x33FFFFFF)) {
+        Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+            Icon(icon, desc, tint = if (!enabled) Color(0x55FFFFFF) else if (on) Color.White else Color(0xB3FFFFFF), modifier = Modifier.size(size * 0.58f))
+        }
     }
 
 /**
- * Two balanced rows centred under the progress bar. Transport: −10 s · previous · PLAY · next · +10 s (play in the exact middle).
- * Utility: repeat-one · volume − bar + · mute (repeat and mute mirror each other).
+ * WiiM-app transport row: shuffle · previous · PLAY/PAUSE (white disc) · next · repeat. Previous/next/play are 150 % of the old sizes (64/88 → 96/132 dp).
+ * Shuffle and repeat use the device's loopmode (off → all → one for repeat); they are dimmed where the device has none (generic UPnP).
  */
 @Composable
-private fun Controls5(p: WiiMPlaybackState, online: Boolean) {
-    Row(Modifier.widthIn(max = 520.dp).fillMaxWidth().padding(top = 6.dp), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-        IconBtn(Icons.Filled.Replay10, s("Lùi 10 giây", "Back 10 s"), online && p.durationMs > 0, 52.dp) { WiiMHub.seekBy(-10_000) }
-        IconBtn(Icons.Filled.SkipPrevious, s("Bài trước (hoặc về đầu bài)", "Previous (or restart track)"), online, 64.dp) { WiiMHub.previous() }
-        Focusable({ if (online) WiiMHub.playPause() }, Modifier.size(88.dp), CircleShape, ring = W.Gold, selColor = Color.Transparent) { f ->
-            Box(Modifier.fillMaxSize().padding(5.dp).clip(CircleShape).border(1.dp, if (online) W.Gold else W.Hair, CircleShape).background(if (f) W.GoldDeep else Color.Transparent), contentAlignment = Alignment.Center) {
-                Icon(if (p.isPlaying) Icons.Rounded.Pause else Icons.Rounded.PlayArrow, if (p.isPlaying) s("Tạm dừng", "Pause") else s("Phát", "Play"), tint = if (online) W.Gold else W.Muted, modifier = Modifier.size(44.dp))
+private fun NowControls(p: WiiMPlaybackState, online: Boolean, bg: Color) {
+    val m = com.grape.play.wiim.api.WiiMLoopMode.decode(com.grape.play.wiim.api.WiiMLoopMode.Scheme.WIIM2MQTT, p.loopRaw)
+    val canLoop = online && m != null
+    val shuffleOn = m?.shuffle == true
+    val rep = m?.repeat ?: com.grape.play.wiim.api.WiiMLoopMode.Repeat.OFF
+    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+        NowBtn(Icons.Filled.Shuffle, if (shuffleOn) s("Tắt phát ngẫu nhiên", "Shuffle: off") else s("Phát ngẫu nhiên", "Shuffle"), canLoop, 60.dp, on = shuffleOn) { WiiMHub.toggleShuffle() }
+        NowBtn(Icons.Filled.SkipPrevious, s("Bài trước (hoặc về đầu bài)", "Previous (or restart track)"), online, 96.dp) { WiiMHub.previous() }
+        Focusable({ if (online) WiiMHub.playPause() }, Modifier.size(132.dp), CircleShape, ring = Color.White, selColor = Color.Transparent) { f ->
+            Box(Modifier.fillMaxSize().padding(if (f) 4.dp else 10.dp).clip(CircleShape).background(if (online) Color.White else Color(0x66FFFFFF)), contentAlignment = Alignment.Center) {
+                Icon(if (p.isPlaying) Icons.Rounded.Pause else Icons.Rounded.PlayArrow, if (p.isPlaying) s("Tạm dừng", "Pause") else s("Phát", "Play"), tint = androidx.compose.ui.graphics.lerp(bg, Color.Black, 0.35f), modifier = Modifier.size(70.dp))
             }
         }
-        IconBtn(Icons.Filled.SkipNext, s("Bài sau", "Next"), online, 64.dp) { WiiMHub.next() }
-        IconBtn(Icons.Filled.Forward10, s("Tới 10 giây", "Forward 10 s"), online && p.durationMs > 0, 52.dp) { WiiMHub.seekBy(10_000) }
+        NowBtn(Icons.Filled.SkipNext, s("Bài sau", "Next"), online, 96.dp) { WiiMHub.next() }
+        NowBtn(if (rep == com.grape.play.wiim.api.WiiMLoopMode.Repeat.ONE) Icons.Filled.RepeatOne else Icons.Filled.Repeat,
+            when (rep) { com.grape.play.wiim.api.WiiMLoopMode.Repeat.OFF -> s("Lặp: tắt", "Repeat: off"); com.grape.play.wiim.api.WiiMLoopMode.Repeat.ALL -> s("Lặp tất cả", "Repeat all"); else -> s("Lặp một bài", "Repeat one") },
+            canLoop, 60.dp, on = rep != com.grape.play.wiim.api.WiiMLoopMode.Repeat.OFF) { WiiMHub.cycleRepeat() }
     }
 }
 
-/** repeat-one · volume − bar % + · mute. */
+/** volume − bar % + · mute. */
 @Composable
-private fun VolumeRow(p: WiiMPlaybackState, online: Boolean) {
+private fun NowVolume(p: WiiMPlaybackState, online: Boolean) {
     val step = com.grape.play.wiim.control.WiiMPlaybackController.VOLUME_STEP
-    val one = p.loopRaw == 1 || p.loopRaw == 5
-    Row(Modifier.widthIn(max = 520.dp).fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
-        IconBtn(if (one) Icons.Filled.RepeatOneOn else Icons.Filled.RepeatOne, if (one) s("Tắt lặp một bài", "Repeat one: off") else s("Lặp một bài", "Repeat one"), online && p.loopRaw != -99, 48.dp, on = one) { WiiMHub.toggleRepeatOne() }
+    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
         if (p.volume >= 0) {
-            IconBtn(Icons.Filled.VolumeDown, s("Giảm âm lượng", "Volume down"), online, 48.dp) { WiiMHub.volumeBy(-step) }
-            Box(Modifier.weight(1f).height(2.dp).background(Color(0x30EFE8DA))) {
-                Box(Modifier.fillMaxWidth((p.volume / 100f).coerceIn(0f, 1f)).fillMaxHeight().background(if (p.mute == 1) Color(0x66EFE8DA) else W.Text))
+            NowBtn(Icons.Filled.VolumeDown, s("Giảm âm lượng", "Volume down"), online, 48.dp) { WiiMHub.volumeBy(-step) }
+            Box(Modifier.weight(1f).height(3.dp).clip(CircleShape).background(Color(0x40FFFFFF))) {
+                Box(Modifier.fillMaxWidth((p.volume / 100f).coerceIn(0f, 1f)).fillMaxHeight().background(if (p.mute == 1) Color(0x80FFFFFF) else Color.White))
             }
-            WT("${p.volume}", 15, W.Muted, modifier = Modifier.width(60.dp))
-            IconBtn(Icons.Filled.VolumeUp, s("Tăng âm lượng", "Volume up"), online, 48.dp) { WiiMHub.volumeBy(step) }
+            WT("${p.volume}", 13, Color(0xB8FFFFFF), modifier = Modifier.width(56.dp), serif = false)
+            NowBtn(Icons.Filled.VolumeUp, s("Tăng âm lượng", "Volume up"), online, 48.dp) { WiiMHub.volumeBy(step) }
         } else Spacer(Modifier.weight(1f))
-        IconBtn(if (p.mute == 1) Icons.Filled.VolumeOff else Icons.Filled.VolumeMute, s("Tắt/bật tiếng", "Mute"), online, 48.dp, on = p.mute == 1) { WiiMHub.toggleMute() }
+        NowBtn(if (p.mute == 1) Icons.Filled.VolumeOff else Icons.Filled.VolumeMute, s("Tắt/bật tiếng", "Mute"), online, 48.dp, on = p.mute == 1) { WiiMHub.toggleMute() }
     }
 }
 
@@ -492,25 +530,3 @@ private fun DevicePage(ui: WiiMUi2, go: (WPage) -> Unit) {
 }
 
 // ---------------------------------------------------------------- shared
-@Composable
-private fun Cover(art: String?, modifier: Modifier) {
-    val bmp by produceState<android.graphics.Bitmap?>(null, art) { value = null; value = if (art.isNullOrEmpty()) null else WiiMHub.cover(art) }
-    Box(modifier.background(W.Card).border(0.5.dp, W.Hair, RoundedCornerShape(2.dp)).padding(7.dp), contentAlignment = Alignment.Center) {
-        val b = bmp
-        if (b != null) Image(b.asImageBitmap(), null, Modifier.fillMaxSize(), contentScale = ContentScale.Crop) else Icon(Icons.Filled.MusicNote, null, tint = W.Gold, modifier = Modifier.size(96.dp))
-    }
-}
-
-/** Soft colour wash from the cover (tiny bitmap, smooth-scaled = blur on every API level) under a violet-black veil. */
-@Composable
-private fun Ambient(art: String?, modifier: Modifier) {
-    val bmp by produceState<android.graphics.Bitmap?>(null, art) {
-        value = null
-        if (!art.isNullOrEmpty()) value = WiiMHub.cover(art, 96)?.let { b -> runCatching { android.graphics.Bitmap.createScaledBitmap(android.graphics.Bitmap.createScaledBitmap(b, 48, 48, true), 10, 10, true) }.getOrNull() }
-    }
-    Box(modifier) {
-        val b = bmp
-        if (b != null) Image(b.asImageBitmap(), null, Modifier.fillMaxSize(), contentScale = ContentScale.Crop, filterQuality = FilterQuality.Medium, alpha = 0.85f)
-        Box(Modifier.fillMaxSize().background(Brush.verticalGradient(listOf(Color(0xE60C0B0A), Color(0xF50C0B0A)))))
-    }
-}
