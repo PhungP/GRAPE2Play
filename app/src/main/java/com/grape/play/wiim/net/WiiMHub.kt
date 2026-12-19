@@ -12,6 +12,7 @@ import com.grape.play.wiim.api.JdkWiiMTransport
 import com.grape.play.wiim.api.WiiMEndpointResolver
 import com.grape.play.wiim.api.WiiMQueueClient
 import com.grape.play.wiim.model.WiiMQueue
+import com.grape.play.wiim.model.WiiMPlaybackState
 import com.grape.play.wiim.control.WiiMCommandResult
 import com.grape.play.wiim.events.WiiMEventClient
 import com.grape.play.wiim.control.WiiMPlaybackController
@@ -54,6 +55,10 @@ data class WiiMUi(
     val queueLoading: Boolean = false,
     /** Music library (UPnP media servers) browsing state. */
     val lib: LibraryUi = LibraryUi(),
+    /** App-side play queue: the playable tracks of the Library folder the user last played from (the device has no queue of its own for pushed tracks). */
+    val appQueue: List<UpnpContentClient.Entry> = emptyList(),
+    /** 0-based position in [appQueue] of the track started from it, -1 = none. */
+    val appIndex: Int = -1,
 )
 
 /** Library page state: the library is the one the SELECTED DEVICE publishes itself (its UPnP ContentDirectory). [path] = (id, title) below its root. */
@@ -228,6 +233,7 @@ object WiiMHub {
     private fun onSnapshot(uuid: String, t: JdkWiiMTransport?, snap: WiiMSnapshot) {
         if (uuid != monitorUuid) return
         _ui.value = _ui.value.copy(snapshot = snap)
+        autoAdvance(snap)
         // Remember the pinned certificate after the first successful contact.
         val d = registry.get(uuid)
         val pin = t?.pinnedSha256()
@@ -246,7 +252,8 @@ object WiiMHub {
         scope.launch {
             try {
                 val q = WiiMQueueClient(d.host).fetch()
-                if (monitorUuid == d.uuid) _ui.value = _ui.value.copy(queue = q ?: _ui.value.queue, queueLoading = false)
+                // A device that says it has no playlist (plicount 0: it plays a DLNA-pushed track) has no queue: drop the stale one instead of keeping it.
+                if (monitorUuid == d.uuid) _ui.update { it.copy(queue = q ?: (if (it.snapshot.playback?.queueCount == 0) null else it.queue), queueLoading = false) }
             } finally { queueBusy.set(false); if (monitorUuid != d.uuid) _ui.value = _ui.value.copy(queueLoading = false) }
         }
     }
@@ -308,8 +315,35 @@ object WiiMHub {
         }
     }
     fun playPause() { val playing = _ui.value.snapshot.playback?.isPlaying == true; exec { if (playing) it.pause() else it.resume() } }
-    fun next() = exec { it.next() }
-    fun previous() = exec { it.previous() }
+    fun next() { if (!appQueueStep(+1)) exec { it.next() } }
+    fun previous() { if (!appQueueStep(-1)) exec { it.previous() } }
+
+    /** True when the app queue drives the device (the device has no queue of its own) and the step was started. */
+    private fun appQueueStep(delta: Int): Boolean {
+        val u = _ui.value
+        val dq = u.queue
+        if (u.appQueue.isEmpty() || u.appIndex < 0 || (dq != null && !dq.isEmpty())) return false
+        if (u.lib.playingUrl != u.appQueue.getOrNull(u.appIndex)?.url) return false   // something else is playing now
+        val to = u.appIndex + delta
+        if (to !in u.appQueue.indices) return delta < 0   // previous at the first track: restart it
+        playAppQueue(to)
+        return true
+    }
+
+    private var lastPlayAt = 0L; private var lastPlayPos = 0L; private var lastPlayDur = 0L; private var advancing = false
+    /** The device went from playing near the end of an app-queue track to stopped: start the next queued track. */
+    private fun autoAdvance(snap: WiiMSnapshot) {
+        val p = snap.playback ?: return
+        val u = _ui.value
+        if (p.isPlaying) { lastPlayAt = System.currentTimeMillis(); lastPlayPos = snap.estimatedPositionMs(lastPlayAt); lastPlayDur = p.durationMs; advancing = false; return }
+        if ((p.status != WiiMPlaybackState.Status.STOP && p.status != WiiMPlaybackState.Status.NONE) || advancing) return
+        if (lastPlayDur <= 0 || lastPlayPos < lastPlayDur - 5000 || System.currentTimeMillis() - lastPlayAt > 8000) return
+        val dq = u.queue
+        if (u.appIndex < 0 || u.appIndex + 1 >= u.appQueue.size || (dq != null && !dq.isEmpty())) return
+        if (u.lib.playingUrl != u.appQueue[u.appIndex].url) return
+        advancing = true
+        playAppQueue(u.appIndex + 1)
+    }
     fun seekBy(deltaMs: Long) {
         val s = _ui.value.snapshot; val p = s.playback ?: return
         val pos = s.estimatedPositionMs(System.currentTimeMillis()).coerceAtLeast(0)
@@ -344,9 +378,13 @@ object WiiMHub {
         val key = "$url#$maxPx"
         art.get(key)?.let { return@withContext it }
         val t = transport
-        if (t == null && !upnpActive) return@withContext null
+        val host = runCatching { java.net.URL(url).host }.getOrDefault("")
+        val onDevice = t != null && host == t.host()
+        // Art hosted by the device itself goes through its pinned https transport. Queue/library art often lives on ANOTHER LAN host (NAS / media server):
+        // plain http on the private LAN only (JdkPlainHttp refuses anything else), no redirects, size-capped.
+        if (!onDevice && !url.startsWith("http://")) return@withContext null
         runCatching {
-            val bytes = if (t != null) t.getBytes(url, 4_000_000) else JdkPlainHttp.getBytes(url, 4000, 4_000_000)
+            val bytes = if (onDevice) t!!.getBytes(url, 4_000_000) else JdkPlainHttp.getBytes(url, 4000, 4_000_000)
             val o = BitmapFactory.Options().apply { inJustDecodeBounds = true }
             BitmapFactory.decodeByteArray(bytes, 0, bytes.size, o)
             var s = 1; while (o.outWidth / (s * 2) >= maxPx && o.outHeight / (s * 2) >= maxPx) s *= 2
@@ -376,7 +414,7 @@ object WiiMHub {
             val c = runCatching { UpnpContentClient.create(loc, DeviceDescriptionParser.parse(JdkPlainHttp.get(loc, 3000))!!) }.getOrNull()
             if (gen != libGen.get()) return@launch
             libClient = c
-            if (c == null) { lib { it.copy(available = false, loading = false, message = if (it.presets.isEmpty()) "Thiết bị này không công bố thư viện nhạc qua UPnP (không có ContentDirectory)." else "") }; return@launch }
+            if (c == null) { lib { it.copy(available = false, loading = false, message = if (it.presets.isEmpty()) "Thiết bị này không công bố thư viện nhạc qua UPnP (không có ContentDirectory)." else "WiiM không công bố thư viện qua UPnP: đây là các Preset đã lưu trên thiết bị. Bấm OK để phát, danh sách bài sẽ hiện ở “Danh sách phát”.") }; return@launch }
             lib { it.copy(available = true) }
             loadFolder(gen, "0", 0, append = false)
         }
@@ -395,7 +433,7 @@ object WiiMHub {
         }
     }
 
-    private fun libraryReset() { libGen.incrementAndGet(); libClient = null; lib { LibraryUi() } }
+    private fun libraryReset() { libGen.incrementAndGet(); libClient = null; _ui.update { it.copy(lib = LibraryUi(), appQueue = emptyList(), appIndex = -1) } }
 
     private fun loadFolder(gen: Int, id: String, start: Int, append: Boolean) {
         val c = libClient ?: return
@@ -432,14 +470,24 @@ object WiiMHub {
         scope.launch { loadFolder(gen, l.path.lastOrNull()?.first ?: "0", l.entries.size, append = true) }
     }
 
-    /** Plays the library track [e] on the selected device (OK on a track row): SetAVTransportURI + Play with the server's DIDL metadata. */
+    /** Plays the library track [e] on the selected device (OK on a track row) and makes the folder's playable tracks the app queue. */
     fun libraryPlay(e: UpnpContentClient.Entry) {
+        val tracks = _ui.value.lib.entries.filter { it.playable() }
+        val i = tracks.indexOfFirst { it.id == e.id }
+        if (i >= 0) { _ui.update { it.copy(appQueue = tracks, appIndex = i) }; playAppQueue(i) }
+        else { _ui.update { it.copy(appQueue = listOf(e), appIndex = 0) }; playAppQueue(0) }
+    }
+
+    /** Starts app-queue entry [i] (0-based): SetAVTransportURI + Play with the server's DIDL metadata. */
+    fun playAppQueue(i: Int) {
+        val e = _ui.value.appQueue.getOrNull(i) ?: return
         val d = registry.get(monitorUuid)
         if (!e.playable() || d == null || _ui.value.snapshot.connection != WiiMSnapshot.Connection.ONLINE) { _ui.value = _ui.value.copy(notice = WiiMCommandResult.UNREACHABLE); return }
+        _ui.update { it.copy(appIndex = i, lib = it.lib.copy(playingUrl = e.url)) }
         ctl.execute {
             val r = avClient(d)?.playUri(e.url, e.itemXml) ?: WiiMCommandResult.FAILED
             _ui.value = _ui.value.copy(notice = if (r == WiiMCommandResult.OK) null else r)
-            if (r == WiiMCommandResult.OK) lib { it.copy(playingUrl = e.url) } else AppLog.w(TAG, "phát từ thư viện: $r")
+            if (r != WiiMCommandResult.OK) AppLog.w(TAG, "phát từ thư viện: $r")
             monitor?.pollNow()
         }
     }
