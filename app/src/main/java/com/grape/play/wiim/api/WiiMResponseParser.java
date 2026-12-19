@@ -60,7 +60,11 @@ public final class WiiMResponseParser {
         if (o == null) return WiiMAudioInfo.UNKNOWN;
         Map<String, Object> m = MiniJson.asObject(o.get("metaData"));
         if (m == null) m = o;
-        return new WiiMAudioInfo((int) clamp(num(m, "sampleRate", 0), 0, 1_000_000), (int) clamp(num(m, "bitDepth", 0), 0, 64), (int) clamp(num(m, "bitRate", 0), 0, 100_000));
+        int depth = (int) clamp(num(m, "bitDepth", 0), 0, 64);
+        // The Ultra reports 32 for 24-bit material (32-bit decode container; DIDL song:format_s is 32 too). The WiiM Home app and the track's own format
+        // say 24, so show 24: no consumer file format carries real 32-bit integer PCM (FLAC tops out at 24).
+        if (depth == 32) depth = 24;
+        return new WiiMAudioInfo((int) clamp(num(m, "sampleRate", 0), 0, 1_000_000), depth, (int) clamp(num(m, "bitRate", 0), 0, 100_000));
     }
 
     public static WiiMDeviceInfo parseStatusEx(String body) {

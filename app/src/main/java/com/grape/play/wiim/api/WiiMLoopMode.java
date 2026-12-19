@@ -48,4 +48,17 @@ public final class WiiMLoopMode {
         if (m.shuffle) return null;
         return m.repeat == Repeat.ONE ? 1 : 3;
     }
+
+    /**
+     * Raw loopmode for a repeat/shuffle combination in the numbering the WiiM Ultra accepts and echoes back (0..5, wiim2mqtt table; repeat-one = 1 is
+     * hardware-confirmed). Used by the TV shuffle/repeat buttons. All combinations are expressible: ALL 0/2, ONE 1/5, OFF 4/3 (no shuffle / shuffle).
+     */
+    public static int raw(Repeat r, boolean shuffle) {
+        if (r == Repeat.ALL) return shuffle ? 2 : 0;
+        if (r == Repeat.ONE) return shuffle ? 5 : 1;
+        return shuffle ? 3 : 4;
+    }
+
+    /** Next repeat state of the repeat button: off → all → one → off. */
+    public static Repeat nextRepeat(Repeat r) { return r == Repeat.OFF ? Repeat.ALL : r == Repeat.ALL ? Repeat.ONE : Repeat.OFF; }
 }

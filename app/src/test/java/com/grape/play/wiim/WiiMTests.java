@@ -118,6 +118,8 @@ public final class WiiMTests {
         eq(t.title, "T", "meta title"); eq(t.artist, "Ar", "meta artist"); eq(t.album, "A", "meta album"); eq(t.artUrl, "http://192.168.1.50/art.jpg", "art url");
         WiiMAudioInfo a = WiiMResponseParser.parseAudioInfo(m);
         eq(a.sampleRateHz, 44100, "sr"); eq(a.bitDepth, 16, "bd"); eq(a.bitRateKbps, 1411, "br"); check(a.isKnown(), "audio known");
+        eq(WiiMResponseParser.parseAudioInfo("{\"metaData\":{\"sampleRate\":\"192000\",\"bitDepth\":\"32\",\"bitRate\":\"4993\"}}").bitDepth, 24, "32-bit container shown as 24");
+        eq(WiiMResponseParser.parseAudioInfo("{\"metaData\":{\"bitDepth\":\"24\"}}").bitDepth, 24, "24 stays 24");
         WiiMTrackMetadata s = WiiMResponseParser.parseMetaInfo("{\"metaData\":{\"title\":\"unknow\",\"artist\":\"un_known\",\"album\":\"Unknown\",\"albumArtURI\":\"javascript:alert(1)\"}}");
         check(s.isEmpty(), "sentinels → empty"); eq(s.artUrl, "", "bad scheme dropped");
         eq(WiiMResponseParser.parseMetaInfo("{\"metaData\":{\"albumArtURI\":\"http://x/a b.jpg\"}}").artUrl, "", "space in url dropped");
@@ -146,6 +148,8 @@ public final class WiiMTests {
 
     static void loop() {
         for (int r = 0; r <= 5; r++) { Mode m = WiiMLoopMode.decode(Scheme.WIIM2MQTT, r); check(m != null, "w2m decode " + r); }
+        for (int r = 0; r <= 5; r++) { Mode m = WiiMLoopMode.decode(Scheme.WIIM2MQTT, r); check(WiiMLoopMode.raw(m.repeat, m.shuffle) == r, "loop raw round-trip " + r); }
+        check(WiiMLoopMode.nextRepeat(Repeat.OFF) == Repeat.ALL && WiiMLoopMode.nextRepeat(Repeat.ALL) == Repeat.ONE && WiiMLoopMode.nextRepeat(Repeat.ONE) == Repeat.OFF, "repeat cycle");
         check(WiiMLoopMode.decode(Scheme.WIIM2MQTT, 6) == null && WiiMLoopMode.decode(Scheme.WIIM2MQTT, -99) == null, "w2m unknown");
         eq(WiiMLoopMode.decode(Scheme.WIIM2MQTT, 4), new Mode(Repeat.OFF, false), "w2m 4=off");
         eq(WiiMLoopMode.decode(Scheme.FORUM, 3), new Mode(Repeat.ALL, false), "forum 3=all");

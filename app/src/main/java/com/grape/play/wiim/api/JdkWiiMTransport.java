@@ -24,7 +24,7 @@ import javax.net.ssl.X509TrustManager;
  */
 public final class JdkWiiMTransport implements WiiMHttpTransport {
     public static final int MAX_BODY = 512 * 1024;
-    public static final int MAX_ART = 4 * 1024 * 1024;
+    public static final int MAX_ART = 16 * 1024 * 1024;   // hi-res covers can be 5+ MB (e.g. 3145x3167 jpeg); decoded downsampled
     private final String host; private final int port; private final int connectMs, readMs;
     private volatile String pin;                 // hex SHA-256 of the leaf certificate, null until first connection
     private final SSLSocketFactory sf; private final HostnameVerifier hv;
