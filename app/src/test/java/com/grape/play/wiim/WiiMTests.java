@@ -118,6 +118,8 @@ public final class WiiMTests {
         eq(t.title, "T", "meta title"); eq(t.artist, "Ar", "meta artist"); eq(t.album, "A", "meta album"); eq(t.artUrl, "http://192.168.1.50/art.jpg", "art url");
         WiiMAudioInfo a = WiiMResponseParser.parseAudioInfo(m);
         eq(a.sampleRateHz, 44100, "sr"); eq(a.bitDepth, 16, "bd"); eq(a.bitRateKbps, 1411, "br"); check(a.isKnown(), "audio known");
+        eq(WiiMResponseParser.parseAudioInfo("{\"metaData\":{\"sampleRate\":\"192000\",\"bitDepth\":\"32\",\"bitRate\":\"4993\"}}").bitDepth, 24, "32-bit container shown as 24");
+        eq(WiiMResponseParser.parseAudioInfo("{\"metaData\":{\"bitDepth\":\"24\"}}").bitDepth, 24, "24 stays 24");
         WiiMTrackMetadata s = WiiMResponseParser.parseMetaInfo("{\"metaData\":{\"title\":\"unknow\",\"artist\":\"un_known\",\"album\":\"Unknown\",\"albumArtURI\":\"javascript:alert(1)\"}}");
         check(s.isEmpty(), "sentinels → empty"); eq(s.artUrl, "", "bad scheme dropped");
         eq(WiiMResponseParser.parseMetaInfo("{\"metaData\":{\"albumArtURI\":\"http://x/a b.jpg\"}}").artUrl, "", "space in url dropped");
