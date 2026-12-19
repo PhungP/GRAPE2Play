@@ -387,13 +387,13 @@ object WiiMHub {
     // Queue art whose URL is dead (the device's USB media server was re-indexed since the playlist was saved): look the track up in that server's own
     // ContentDirectory (read-only Search) and use its current cover. Resolved results are remembered; at most two lookups run at once.
     private val artFix = java.util.concurrent.ConcurrentHashMap<String, List<String>>()
-    private val dirByOrigin = HashMap<String, UpnpContentClient?>()
+    private val dirByOrigin = HashMap<String, UpnpContentClient>()
     private val artSlots = kotlinx.coroutines.sync.Semaphore(2)
 
     /** Cover of a device-queue track: its own art URL, else the one found by title in the media server that hosts it. */
     suspend fun queueCover(t: com.grape.play.wiim.model.WiiMQueueTrack, maxPx: Int = 160): Bitmap? {
         cover(t.artUrl, maxPx)?.let { return it }
-        if (t.artUrl.isEmpty() || t.title.isEmpty()) return null
+        if (t.title.isEmpty()) return null
         val key = monitorUuid + "|" + t.title + "|" + t.artist + "|" + t.album
         val fixed = artFix[key] ?: artSlots.withPermit { artFix[key] ?: resolveArt(t)?.also { artFix[key] = it } } ?: return null
         for (u in fixed) cover(u, maxPx)?.let { return it }
@@ -402,12 +402,13 @@ object WiiMHub {
 
     /** Empty = the server answered and has no usable cover; null = could not ask (offline, no ContentDirectory): not remembered. */
     private suspend fun resolveArt(t: com.grape.play.wiim.model.WiiMQueueTrack): List<String>? = withContext(Dispatchers.IO) {
-        val u = runCatching { java.net.URL(rebaseArt(t.artUrl)) }.getOrNull() ?: return@withContext null
-        if (u.protocol != "http" || u.port <= 0) return@withContext null
-        val origin = "http://" + u.host + ":" + u.port
+        // The server that hosts the art, or - when the track's art lives in the device's own https cache - a media server already found, else the device's DLNA port.
+        val u = runCatching { java.net.URL(rebaseArt(t.artUrl)) }.getOrNull()
+        val devHost = registry.get(monitorUuid)?.host
+        val origin = if (u != null && u.protocol == "http" && u.port > 0) "http://" + u.host + ":" + u.port
+            else synchronized(dirByOrigin) { dirByOrigin.keys.firstOrNull() } ?: devHost?.let { "http://$it:8200" } ?: return@withContext null
         val client = synchronized(dirByOrigin) {
-            if (dirByOrigin.containsKey(origin)) dirByOrigin[origin]
-            else runCatching { val loc = "$origin/rootDesc.xml"; UpnpContentClient.create(loc, DeviceDescriptionParser.parse(JdkPlainHttp.get(loc, 3000))!!) }.getOrNull().also { dirByOrigin[origin] = it }
+            dirByOrigin[origin] ?: runCatching { val loc = "$origin/rootDesc.xml"; UpnpContentClient.create(loc, DeviceDescriptionParser.parse(JdkPlainHttp.get(loc, 3000))!!) }.getOrNull()?.also { dirByOrigin[origin] = it }
         } ?: return@withContext null
         val page = client.searchTitle(t.title, 20) ?: return@withContext null
         UpnpContentClient.pickArts(page.entries, t.title, t.artist, t.album)
