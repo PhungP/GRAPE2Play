@@ -118,6 +118,11 @@ public final class WiiMTests {
         eq(t.title, "T", "meta title"); eq(t.artist, "Ar", "meta artist"); eq(t.album, "A", "meta album"); eq(t.artUrl, "http://192.168.1.50/art.jpg", "art url");
         WiiMAudioInfo a = WiiMResponseParser.parseAudioInfo(m);
         eq(a.sampleRateHz, 44100, "sr"); eq(a.bitDepth, 16, "bd"); eq(a.bitRateKbps, 1411, "br"); check(a.isKnown(), "audio known");
+        eq(WiiMEndpointResolver.rebaseLoopbackArt("http://127.0.0.1:8200/AlbumArt/1-2.jpg", "192.168.1.4"), "http://192.168.1.4:8200/AlbumArt/1-2.jpg", "loopback art rebased");
+        eq(WiiMEndpointResolver.rebaseLoopbackArt("http://localhost/a.jpg", "192.168.1.4"), "http://192.168.1.4/a.jpg", "localhost art rebased");
+        eq(WiiMEndpointResolver.rebaseLoopbackArt("http://127.0.0.1.evil.com/a.jpg", "192.168.1.4"), "http://127.0.0.1.evil.com/a.jpg", "lookalike host untouched");
+        eq(WiiMEndpointResolver.rebaseLoopbackArt("https://192.168.1.4/data/x.jpeg", "192.168.1.4"), "https://192.168.1.4/data/x.jpeg", "device art untouched");
+        eq(WiiMEndpointResolver.rebaseLoopbackArt("http://127.0.0.1:8200/a.jpg", "8.8.8.8"), "http://127.0.0.1:8200/a.jpg", "no rebase to a public host");
         eq(WiiMResponseParser.parseAudioInfo("{\"metaData\":{\"sampleRate\":\"192000\",\"bitDepth\":\"32\",\"bitRate\":\"4993\"}}").bitDepth, 24, "32-bit container shown as 24");
         eq(WiiMResponseParser.parseAudioInfo("{\"metaData\":{\"bitDepth\":\"24\"}}").bitDepth, 24, "24 stays 24");
         WiiMTrackMetadata s = WiiMResponseParser.parseMetaInfo("{\"metaData\":{\"title\":\"unknow\",\"artist\":\"un_known\",\"album\":\"Unknown\",\"albumArtURI\":\"javascript:alert(1)\"}}");

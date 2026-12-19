@@ -56,6 +56,40 @@ public final class UpnpContentClient {
         } catch (Exception e) { return null; }
     }
 
+    /** Read-only ContentDirectory Search for audio items whose title contains [title]. Null on any failure or when the server has no match / no Search. */
+    public Page searchTitle(String title, int count) {
+        try {
+            String t = title.replace("\\", "\\\\").replace("\"", "\\\"");
+            String body = "<ContainerID>0</ContainerID><SearchCriteria>" + UpnpAvClient.esc("upnp:class derivedfrom \"object.item.audioItem\" and dc:title contains \"" + t + "\"")
+                    + "</SearchCriteria><Filter>*</Filter><StartingIndex>0</StartingIndex><RequestedCount>" + Math.max(1, Math.min(count, 50)) + "</RequestedCount><SortCriteria></SortCriteria>";
+            return parse(soap.call(type, path, "Search", body));
+        } catch (Exception e) { return null; }
+    }
+
+    /**
+     * Candidate covers for a queue track from Search results: the title must match exactly (case-insensitive); artist and album rank the matches.
+     * Returns the distinct cover URLs of the best-ranked matches (a library often holds the same track twice, each with its own art URL: the caller tries them in order).
+     * A track whose only matches share no artist/album with it while several exist is too ambiguous: empty list (placeholder stays).
+     */
+    public static List<String> pickArts(List<Entry> found, String title, String artist, String album) {
+        List<String> out = new ArrayList<>();
+        if (found == null || title == null) return out;
+        int best = -1, n = 0;
+        for (Entry e : found) {
+            if (e.container || e.artUrl.isEmpty() || !e.title.equalsIgnoreCase(title.trim())) continue;
+            n++; best = Math.max(best, score(e, artist, album));
+        }
+        if (n == 0 || (n > 1 && best < 1)) return out;
+        for (Entry e : found) {
+            if (e.container || e.artUrl.isEmpty() || !e.title.equalsIgnoreCase(title.trim()) || score(e, artist, album) != best) continue;
+            if (!out.contains(e.artUrl)) out.add(e.artUrl);
+        }
+        return out;
+    }
+    private static int score(Entry e, String artist, String album) {
+        return (artist != null && !artist.isEmpty() && e.artist.equalsIgnoreCase(artist.trim()) ? 1 : 0) + (album != null && !album.isEmpty() && e.album.equalsIgnoreCase(album.trim()) ? 1 : 0);
+    }
+
     // ---------- parsing (package-visible for tests) ----------
     static Page parse(String soapReply) {
         String didl = UpnpAvClient.unescape(UpnpAvClient.tag(soapReply, "Result"));

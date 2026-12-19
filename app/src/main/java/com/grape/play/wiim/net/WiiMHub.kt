@@ -21,6 +21,7 @@ import com.grape.play.wiim.control.UpnpPlaybackController
 import com.grape.play.wiim.api.UpnpAvClient
 import com.grape.play.wiim.api.JdkPlainHttp
 import com.grape.play.wiim.api.UpnpContentClient
+import kotlinx.coroutines.sync.withPermit
 import com.grape.play.wiim.api.WiiMPresetClient
 import com.grape.play.wiim.model.WiiMPreset
 import com.grape.play.wiim.discovery.DeviceDescriptionParser
@@ -381,15 +382,49 @@ object WiiMHub {
     private val art = object : LruCache<String, Bitmap>(24 * 1024 * 1024) { override fun sizeOf(k: String, v: Bitmap) = v.byteCount }
 
     /** Cover from the selected device (https on the device itself, same pinned certificate). Cached by URL; downsampled to ~[maxPx]. Null on any failure. */
-    suspend fun cover(url: String, maxPx: Int = 1024): Bitmap? = withContext(Dispatchers.IO) {
-        if (url.isEmpty()) return@withContext null
+    private fun rebaseArt(raw: String): String = registry.get(monitorUuid)?.host?.let { WiiMEndpointResolver.rebaseLoopbackArt(raw, it) } ?: raw
+
+    // Queue art whose URL is dead (the device's USB media server was re-indexed since the playlist was saved): look the track up in that server's own
+    // ContentDirectory (read-only Search) and use its current cover. Resolved results are remembered; at most two lookups run at once.
+    private val artFix = java.util.concurrent.ConcurrentHashMap<String, List<String>>()
+    private val dirByOrigin = HashMap<String, UpnpContentClient>()
+    private val artSlots = kotlinx.coroutines.sync.Semaphore(2)
+
+    /** Cover of a device-queue track: its own art URL, else the one found by title in the media server that hosts it. */
+    suspend fun queueCover(t: com.grape.play.wiim.model.WiiMQueueTrack, maxPx: Int = 160): Bitmap? {
+        cover(t.artUrl, maxPx)?.let { return it }
+        if (t.title.isEmpty()) return null
+        val key = monitorUuid + "|" + t.title + "|" + t.artist + "|" + t.album
+        val fixed = artFix[key] ?: artSlots.withPermit { artFix[key] ?: resolveArt(t)?.also { artFix[key] = it } } ?: return null
+        for (u in fixed) cover(u, maxPx)?.let { return it }
+        return null
+    }
+
+    /** Empty = the server answered and has no usable cover; null = could not ask (offline, no ContentDirectory): not remembered. */
+    private suspend fun resolveArt(t: com.grape.play.wiim.model.WiiMQueueTrack): List<String>? = withContext(Dispatchers.IO) {
+        // The server that hosts the art, or - when the track's art lives in the device's own https cache - a media server already found, else the device's DLNA port.
+        val u = runCatching { java.net.URL(rebaseArt(t.artUrl)) }.getOrNull()
+        val devHost = registry.get(monitorUuid)?.host
+        val origin = if (u != null && u.protocol == "http" && u.port > 0) "http://" + u.host + ":" + u.port
+            else synchronized(dirByOrigin) { dirByOrigin.keys.firstOrNull() } ?: devHost?.let { "http://$it:8200" } ?: return@withContext null
+        val client = synchronized(dirByOrigin) {
+            dirByOrigin[origin] ?: runCatching { val loc = "$origin/rootDesc.xml"; UpnpContentClient.create(loc, DeviceDescriptionParser.parse(JdkPlainHttp.get(loc, 3000))!!) }.getOrNull()?.also { dirByOrigin[origin] = it }
+        } ?: return@withContext null
+        val page = client.searchTitle(t.title, 20) ?: return@withContext null
+        UpnpContentClient.pickArts(page.entries, t.title, t.artist, t.album)
+    }
+
+    suspend fun cover(rawUrl: String, maxPx: Int = 1024): Bitmap? = withContext(Dispatchers.IO) {
+        if (rawUrl.isEmpty()) return@withContext null
+        // tracks from the device's own media server carry loopback art URLs (127.0.0.1:8200): point them at the device
+        val url = rebaseArt(rawUrl)
         val key = "$url#$maxPx"
         art.get(key)?.let { return@withContext it }
         val t = transport
         val host = runCatching { java.net.URL(url).host }.getOrDefault("")
-        val onDevice = t != null && host == t.host()
-        // Art hosted by the device itself goes through its pinned https transport. Queue/library art often lives on ANOTHER LAN host (NAS / media server):
-        // plain http on the private LAN only (JdkPlainHttp refuses anything else), no redirects, size-capped.
+        val onDevice = t != null && host == t.host() && url.startsWith("https://")
+        // Art hosted by the device itself (https) goes through its pinned transport. Other art (the device's media server on :8200, a NAS) is plain http on the private LAN only
+        // (JdkPlainHttp refuses anything else), no redirects, size-capped.
         if (!onDevice && !url.startsWith("http://")) return@withContext null
         runCatching {
             val bytes = if (onDevice) t!!.getBytes(url, (16 * 1024 * 1024)) else JdkPlainHttp.getBytes(url, 8000, (16 * 1024 * 1024))
