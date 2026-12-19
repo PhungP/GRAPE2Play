@@ -181,7 +181,7 @@ object ExclusiveUsb {
                 val now = cur(c)
                 if (now != rate) error("clock không về $rate (đọc lại $now)")
                 if (prevMute == 1) P22Log.add(ctx, "Đang tắt tiếng -> bỏ tắt tiếng tạm: ${setByte(c, UsbClockProbe.wValueMute(), muteIdx, 0)}")
-                val ringFrames = rate / 2   // 0,5 s
+                val ringFrames = rate   // 1 s (P2.6: hàng đợi URB 320 ms rút từ ring)
                 val r = UsbIsoNative.streamOpen(c.fileDescriptor, ep.address, ep.maxPacketSize, rate, 2, bps, ringFrames, AudioSettings.usbExclDb.toFloat())
                 if (r != "OK") error("streamOpen: $r")
                 nativeOpen = true

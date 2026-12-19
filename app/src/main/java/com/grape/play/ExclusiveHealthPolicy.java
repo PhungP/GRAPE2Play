@@ -4,7 +4,7 @@ import java.util.ArrayDeque;
 
 /**
  * P2.5: quyết định khi nào đường USB độc quyền phải tự lùi về AudioTrack vì luồng không ổn định.
- * Thuần Java (có test). Đếm trong cửa sổ trượt: [STALLS] lần khựng >= 200 ms hoặc [UNDERRUNS] đợt underrun trong [WINDOW_MS].
+ * Thuần Java (có test). Đếm trong cửa sổ trượt: [STALLS] lần khựng >= 300 ms (P2.6; ngưỡng ở native) hoặc [UNDERRUNS] đợt underrun trong [WINDOW_MS].
  * Một lần khựng đơn lẻ (máy chậm, chuyển app) KHÔNG đủ để lùi.
  */
 public final class ExclusiveHealthPolicy {

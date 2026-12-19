@@ -19,7 +19,7 @@
 
 namespace {
 constexpr int kPackets = 40;   // 40 gói x 125 µs = 5 ms mỗi URB
-constexpr int kUrbs = 16;      // 16 URB xếp hàng = 80 ms đệm (giống S4: không underrun ở 4 lần thử)
+constexpr int kUrbs = 64;      // P2.6: 64 URB xếp hàng = 320 ms đệm (p25: máy khựng 175-473 ms khi bật/tắt màn hình, 80 ms không đủ); đổi gain/seek trễ thêm ~0,3 s
 
 double nowMs() { timespec ts; clock_gettime(CLOCK_MONOTONIC, &ts); return ts.tv_sec * 1000.0 + ts.tv_nsec / 1e6; }
 
@@ -30,7 +30,7 @@ struct Sess {
     std::thread th;
     std::atomic<bool> stop{false}, failed{false}, ended{false};
     std::atomic<int> tid{0};
-    std::atomic<long> urbs{0}, urbErr{0}, pktErr{0}, gap20{0}, gap40{0}, gap80{0}, gapMaxUs{0}, stalls{0}, lastStallMs{0};   // stalls: khoảng trễ giữa hai URB hoàn thành > 200 ms (P2.5)
+    std::atomic<long> urbs{0}, urbErr{0}, pktErr{0}, gap20{0}, gap40{0}, gap80{0}, gapMaxUs{0}, stalls{0}, lastStallMs{0};   // stalls: khoảng trễ giữa hai URB hoàn thành > 300 ms (gần bằng đệm 320 ms; P2.6)
     std::atomic<int> minOut{1000};
     std::atomic<uint32_t> underEv{0};
     std::atomic<uint64_t> underFr{0}, real{0}, silence{0};
@@ -96,7 +96,7 @@ void runLoop(Sess* s) {
             if (lastReap > 0) {
                 double gap = tn - lastReap; long us = (long)(gap * 1000.0);
                 if (us > s->gapMaxUs.load()) s->gapMaxUs = us;
-                if (gap > 200.0) { s->lastStallMs = (long)gap; s->stalls++; }
+                if (gap > 300.0) { s->lastStallMs = (long)gap; s->stalls++; }
                 if (gap > 20.0) s->gap20++; if (gap > 40.0) s->gap40++; if (gap > 80.0) s->gap80++;
                 if (outstanding < s->minOut.load()) s->minOut = outstanding;
             }
@@ -170,7 +170,7 @@ JNIEXPORT jboolean JNICALL Java_com_grape_play_UsbIsoNative_streamFlushPending(J
 JNIEXPORT jlong JNICALL Java_com_grape_play_UsbIsoNative_streamPositionFrames(JNIEnv*, jclass) { std::lock_guard<std::mutex> l(gMu); return g ? (jlong)g->feeder.positionFrames() : 0; }
 JNIEXPORT jint JNICALL Java_com_grape_play_UsbIsoNative_streamFreeFrames(JNIEnv*, jclass) { std::lock_guard<std::mutex> l(gMu); return g ? (jint)g->ring.freeFrames() : 0; }
 JNIEXPORT void JNICALL Java_com_grape_play_UsbIsoNative_streamHold(JNIEnv*, jclass, jboolean hold) { std::lock_guard<std::mutex> l(gMu); if (g) g->feeder.setHold(hold != 0); }
-// P2.5: đếm các lần luồng bị khựng > 200 ms, lần gần nhất (ms), và số đợt underrun (để Java ghi log + tự lùi về AudioTrack khi lặp lại).
+// P2.5: đếm các lần luồng bị khựng > 300 ms, lần gần nhất (ms), và số đợt underrun (để Java ghi log + tự lùi về AudioTrack khi lặp lại).
 JNIEXPORT jint JNICALL Java_com_grape_play_UsbIsoNative_streamStallCount(JNIEnv*, jclass) { std::lock_guard<std::mutex> l(gMu); return g ? (jint)g->stalls.load() : 0; }
 JNIEXPORT jint JNICALL Java_com_grape_play_UsbIsoNative_streamLastStallMs(JNIEnv*, jclass) { std::lock_guard<std::mutex> l(gMu); return g ? (jint)g->lastStallMs.load() : 0; }
 JNIEXPORT jint JNICALL Java_com_grape_play_UsbIsoNative_streamUnderrunEvents(JNIEnv*, jclass) { std::lock_guard<std::mutex> l(gMu); return g ? (jint)g->underEv.load() : 0; }
