@@ -69,7 +69,9 @@ object ExclusiveUsb {
 
     /** P2.4: đổi mức nghe theo bước dB (phím âm lượng/nút UI), kẹp -50..-20 dB. Có phiên đang mở thì áp dụng ngay (lõi làm mượt). Trả mức mới. */
     fun stepLevel(ctx: Context, deltaDb: Int): Int = synchronized(lock) {
-        val n = (AudioSettings.usbExclDb + deltaDb).coerceIn(-50, -20)
+        val old = AudioSettings.usbExclDb
+        val n = (old + deltaDb).coerceIn(-50, -20)
+        if (n == old) return@synchronized n   // đã chạm trần/sàn: không ghi log, không gọi native (giữ phím không làm đầy log)
         AudioSettings.usbExclDb = n
         if (session != null) try { UsbIsoNative.streamSetGain(n.toFloat()) } catch (_: Throwable) {}
         note(ctx, "Mức nghe $n dB" + (if (session != null) " (áp dụng ngay)" else " (áp dụng từ phiên sau)"))

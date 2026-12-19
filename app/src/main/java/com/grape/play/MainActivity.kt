@@ -250,6 +250,7 @@ class MainActivity : ComponentActivity() {
         BurnIn.touch(); return super.dispatchTouchEvent(ev)
     }
 
+    private var volToast: android.widget.Toast? = null
     override fun onKeyUp(keyCode: Int, event: KeyEvent): Boolean {
         if ((keyCode == KeyEvent.KEYCODE_VOLUME_UP || keyCode == KeyEvent.KEYCODE_VOLUME_DOWN) && ExclusiveUsb.isActive()) return true
         if (HidMediaKeys.handle(this, event)) return true   // HID của USB DAC: nhận cú bấm ngắn khi nhả phím
@@ -259,7 +260,8 @@ class MainActivity : ComponentActivity() {
         // P2.4: đang phát qua USB độc quyền thì phím âm lượng chỉnh mức phần mềm (âm lượng hệ thống không tác dụng trên đường này). Mỗi bước 2 dB, trần -20 dB.
         if ((keyCode == KeyEvent.KEYCODE_VOLUME_UP || keyCode == KeyEvent.KEYCODE_VOLUME_DOWN) && ExclusiveUsb.isActive()) {
             val n = ExclusiveUsb.stepLevel(this, if (keyCode == KeyEvent.KEYCODE_VOLUME_UP) 2 else -2)
-            android.widget.Toast.makeText(this, "Mức USB độc quyền: $n dB" + (if (n == -20) " (tối đa)" else ""), android.widget.Toast.LENGTH_SHORT).show()
+            volToast?.cancel()   // Toast xếp hàng làm số hiện chậm/nhảy cóc khi bấm nhanh: huỷ cái cũ, chỉ hiện số mới nhất
+            volToast = android.widget.Toast.makeText(this, "Mức USB độc quyền: $n dB" + (if (n == -20) " (tối đa)" else if (n == -50) " (tối thiểu)" else ""), android.widget.Toast.LENGTH_SHORT).also { it.show() }
             return true
         }
         if (HidMediaKeys.handle(this, event)) return true   // HID của USB DAC: chưa làm gì khi nhấn (phím kẹt không được thành lệnh)
