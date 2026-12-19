@@ -19,17 +19,18 @@ import org.junit.Test;
 public class ExclusiveAudioSinkTests {
     /** Writer giả: ring dung lượng cố định; "drain(n)" mô phỏng URB đã phát n khung. */
     static final class FakeWriter implements IsoWriter {
-        final int cap; long accepted, played; boolean hold = true, expectSilence, closed; String err = ""; Long flushBase; int flushes;
+        final int cap, fbytes; final List<String> ops = new ArrayList<>(); long accepted, played; boolean hold = true, expectSilence, closed; String err = ""; Long flushBase; int flushes;
         final ByteArrayOutputStream bytes = new ByteArrayOutputStream();
-        FakeWriter(int cap) { this.cap = cap; }
+        FakeWriter(int cap, int fbytes) { this.cap = cap; this.fbytes = fbytes; }
         public int write(ByteBuffer src, int frames) {
             if (!err.isEmpty()) return -1;
             int n = (int) Math.min(frames, cap - (accepted - played)); if (n <= 0) return 0;
-            byte[] b = new byte[n * 4]; ByteBuffer d = src.duplicate(); d.get(b); bytes.write(b, 0, b.length); accepted += n; return n;
+            byte[] b = new byte[n * fbytes]; ByteBuffer d = src.duplicate(); d.get(b); bytes.write(b, 0, b.length); accepted += n; return n;
         }
-        public boolean requestFlushAndWait(long base) { flushBase = base; flushes++; accepted = 0; played = 0; bytes.reset(); return true; }
+        public boolean requestFlushAndWait(long base) { ops.add("flush"); flushBase = base; flushes++; accepted = 0; played = 0; bytes.reset(); return true; }
         public long positionFrames() { return played; }
-        public void setHold(boolean h) { hold = h; }
+        public void setHold(boolean h) { hold = h; ops.add(h ? "hold" : "release"); }
+        public boolean heldSilent() { return hold; }
         public void setExpectSilence(boolean v) { expectSilence = v; }
         public String error() { return err; }
         public String stats() { return "fake"; }
@@ -40,7 +41,7 @@ public class ExclusiveAudioSinkTests {
     final List<String> fb = new ArrayList<>();           // các lệnh tới AudioSink dự phòng
     PlaybackParameters speed = PlaybackParameters.DEFAULT;
     String why = null;                                   // null = cho phép
-    final List<Integer> opened = new ArrayList<>();
+    final List<Integer> opened = new ArrayList<>(); final List<Integer> openedBps = new ArrayList<>();
     final List<FakeWriter> writers = new ArrayList<>();
     int writerCap = 1000; boolean failOpen = false;
     AudioSink fallback; ExclusiveAudioSink sink;
@@ -54,8 +55,8 @@ public class ExclusiveAudioSinkTests {
             if (r == boolean.class) return false; if (r == int.class) return 0; if (r == long.class) return 0L;
             return null;
         });
-        sink = new ExclusiveAudioSink(fallback, () -> why, rate -> {
-            if (failOpen) return null; opened.add(rate); FakeWriter w = new FakeWriter(writerCap); writers.add(w); return w;
+        sink = new ExclusiveAudioSink(fallback, () -> why, (rate, bps) -> {
+            if (failOpen) return null; opened.add(rate); openedBps.add(bps); FakeWriter w = new FakeWriter(writerCap, 2 * bps); writers.add(w); return w;
         }, s -> Unit.INSTANCE);
     }
 
@@ -74,7 +75,7 @@ public class ExclusiveAudioSinkTests {
     }
 
     @Test public void fallsBackForUnsupportedFormats() throws Exception {
-        sink.configure(fmt(C.ENCODING_PCM_24BIT, 2, 44100), 0, null); sink.configure(pcm16(96000), 0, null);
+        sink.configure(fmt(C.ENCODING_PCM_FLOAT, 2, 44100), 0, null); sink.configure(pcm16(192000), 0, null);
         sink.configure(fmt(C.ENCODING_PCM_16BIT, 1, 44100), 0, null); sink.configure(pcm16(88200), 0, null);
         assertTrue("không mở phiên USB cho định dạng chưa hỗ trợ", opened.isEmpty());
         int n = 0; for (String s : fb) if (s.equals("configure")) n++; assertEquals(4, n);
@@ -141,7 +142,7 @@ public class ExclusiveAudioSinkTests {
     }
 
     @Test public void idleSwitchToFallbackClosesWriter() throws Exception {
-        sink.configure(pcm16(44100), 0, null); sink.configure(fmt(C.ENCODING_PCM_24BIT, 2, 96000), 0, null);
+        sink.configure(pcm16(44100), 0, null); sink.configure(fmt(C.ENCODING_PCM_24BIT, 2, 192000), 0, null);
         assertTrue(w0().closed); assertTrue(fbHas("configure"));
     }
 
@@ -159,5 +160,34 @@ public class ExclusiveAudioSinkTests {
         why = "cờ tắt"; sink.configure(pcm16(44100), 0, null); sink.play(); sink.pause(); sink.handleBuffer(frames(0, 4), 0, 1); sink.playToEndOfStream(); sink.flush();
         for (String m : List.of("configure", "play", "pause", "handleBuffer", "playToEndOfStream", "flush")) assertTrue(m, fbHas(m));
         assertTrue(opened.isEmpty());
+    }
+
+    static Format pcm24(int rate) { return fmt(C.ENCODING_PCM_24BIT, 2, rate); }
+
+    @Test public void uses24bitAnd96k() throws Exception {
+        sink.configure(pcm24(96000), 0, null);
+        assertEquals(List.of(96000), opened); assertEquals(List.of(3), openedBps); assertFalse(fbHas("configure"));
+        sink.configure(pcm24(96000), 0, null); assertEquals("cùng định dạng giữ phiên", 1, opened.size());
+    }
+
+    @Test public void frameSizeFollowsBitDepth() throws Exception {
+        writerCap = 5000; sink.configure(pcm24(44100), 0, null); sink.play();
+        ByteBuffer b = ByteBuffer.allocate(6 * 10 + 4); for (int i = 0; i < b.capacity(); i++) b.put((byte) i); b.flip();
+        assertTrue(sink.handleBuffer(b, 0, 1)); assertEquals("10 khung 24-bit, 4 byte lẻ bị bỏ", 10, w0().accepted);
+        assertEquals(60, w0().bytes.size()); w0().drain(441 > 10 ? 10 : 10);
+        assertEquals("vị trí tính theo khung, không theo byte", 10L * 1_000_000L / 44100, sink.getCurrentPositionUs(false));
+    }
+
+    @Test public void bitDepthChangeReopensWithNewFrameSize() throws Exception {
+        sink.configure(pcm16(44100), 0, null); sink.play(); sink.handleBuffer(frames(0, 100), 0, 1);
+        sink.configure(pcm24(44100), 0, null); assertEquals("còn dữ liệu cũ: chưa mở", 1, opened.size());
+        w0().drain(100); ByteBuffer b = ByteBuffer.allocate(60); assertTrue(sink.handleBuffer(b, 0, 1));
+        assertEquals(List.of(44100, 44100), opened); assertEquals(List.of(2, 3), openedBps); assertTrue(w0().closed); assertEquals(10, writers.get(1).accepted);
+    }
+
+    @Test public void flushFadesOutBeforeClearingAndRestoresHold() throws Exception {
+        sink.configure(pcm16(44100), 0, null); sink.play(); w0().ops.clear();
+        sink.flush(); assertEquals(List.of("hold", "flush", "release"), w0().ops);
+        sink.pause(); w0().ops.clear(); sink.flush(); assertEquals("đang pause: vẫn giữ sau flush", List.of("hold", "flush", "hold"), w0().ops);
     }
 }

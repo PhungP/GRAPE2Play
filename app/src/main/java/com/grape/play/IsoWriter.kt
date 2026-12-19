@@ -15,6 +15,8 @@ interface IsoWriter {
     fun positionFrames(): Long
     /** true = fade-out rồi giữ im lặng (pause); false = fade-in rồi phát tiếp. */
     fun setHold(hold: Boolean)
+    /** true khi đang giữ và đã mờ hẳn về im lặng (dùng để flush không gây tiếng tách). */
+    fun heldSilent(): Boolean
     /** true = im lặng là chủ ý (hết bài), không tính underrun. */
     fun setExpectSilence(v: Boolean)
     /** "" nếu ổn; khác rỗng = lý do lỗi (rút thiết bị, URB lỗi...). */
@@ -44,6 +46,7 @@ class NativeIsoWriter(private val frameBytes: Int) : IsoWriter {
     }
     override fun positionFrames(): Long = UsbIsoNative.streamPositionFrames()
     override fun setHold(hold: Boolean) = UsbIsoNative.streamHold(hold)
+    override fun heldSilent(): Boolean = UsbIsoNative.streamHeldSilent()
     override fun setExpectSilence(v: Boolean) = UsbIsoNative.streamExpectSilence(v)
     override fun error(): String = UsbIsoNative.streamError()
     override fun stats(): String = UsbIsoNative.streamStats()

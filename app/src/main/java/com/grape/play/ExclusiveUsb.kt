@@ -75,14 +75,14 @@ object ExclusiveUsb {
     }
 
     /** Mở phiên cho [rate] (44100/48000). Trả null nếu không mở được (đã ghi lý do) -> người gọi dùng AudioTrack. */
-    fun open(ctx: Context, rate: Int): IsoWriter? {
+    fun open(ctx: Context, rate: Int, bps: Int = 2): IsoWriter? {
         synchronized(lock) {
             val app = ctx.applicationContext
             session?.let { P22Log.add(app, "Còn phiên cũ -> đóng trước"); it.close(); session = null }
             whyNot(app)?.let { P22Log.add(app, "Không mở: $it"); return null }
-            val s = try { Session(app, rate) } catch (e: Exception) { P22Log.add(app, "Mở phiên thất bại: ${e.javaClass.simpleName}: ${e.message}"); return null }
+            val s = try { Session(app, rate, bps) } catch (e: Exception) { P22Log.add(app, "Mở phiên thất bại: ${e.javaClass.simpleName}: ${e.message}"); return null }
             session = s
-            val nw = NativeIsoWriter(4)
+            val nw = NativeIsoWriter(2 * bps)
             // close() của writer đóng TOÀN BỘ phiên (native + alt 0 + clock + nhả interface), không chỉ luồng native.
             return object : IsoWriter by nw {
                 override fun close(): String { synchronized(lock) { if (session === s) { s.close(); session = null } }; return "đã đóng phiên" }
@@ -95,7 +95,7 @@ object ExclusiveUsb {
 
     fun closeAll() = synchronized(lock) { session?.close(); session = null }
 
-    private class Session(val ctx: Context, val rate: Int) {
+    private class Session(val ctx: Context, val rate: Int, val bps: Int) {
         private val um = ctx.getSystemService(Context.USB_SERVICE) as UsbManager
         private val dev: UsbDevice = um.deviceList.values.first { it.vendorId == VID && it.productId == PID }
         private var conn: UsbDeviceConnection? = null
@@ -113,7 +113,7 @@ object ExclusiveUsb {
         private fun setByte(c: UsbDeviceConnection, wValue: Int, wIndex: Int, v: Int): Int = c.controlTransfer(0x21, UsbClockProbe.REQ_CUR, wValue, wIndex, byteArrayOf(v.toByte()), 1, 1000)
 
         init {
-            P22Log.add(ctx, "=== P2.2 mở phiên: $rate Hz 16-bit stereo, gain ${AudioSettings.usbExclDb} dB (native kẹp <= -20 dB; KHÔNG phải bit-perfect) ===")
+            P22Log.add(ctx, "=== P2.3 mở phiên: $rate Hz ${bps * 8}-bit stereo, gain ${AudioSettings.usbExclDb} dB (native kẹp <= -20 dB; KHÔNG phải bit-perfect) ===")
             UsbClaimProbe.markRunning(ctx)   // trước khi claim: nếu app bị kill giữa chừng, P2.1 sẽ tự phục hồi
             try {
                 val c = um.openDevice(dev) ?: error("openDevice thất bại")
@@ -122,12 +122,13 @@ object ExclusiveUsb {
                 val ifs = (0 until dev.interfaceCount).map { dev.getInterface(it) }
                 val ac = ifs.firstOrNull { it.id == 0 && it.interfaceClass == UsbConstants.USB_CLASS_AUDIO } ?: error("không thấy interface 0")
                 val s1 = ifs.firstOrNull { it.interfaceClass == UsbConstants.USB_CLASS_AUDIO && it.interfaceSubclass == 2 && it.id == 1 && it.alternateSetting == 0 } ?: error("không thấy interface 1 alt 0")
-                val alt1 = ifs.firstOrNull { it.id == 1 && it.alternateSetting == 1 } ?: error("không thấy interface 1 alt 1")
+                val altNum = if (bps == 3) 2 else 1
+                val alt1 = ifs.firstOrNull { it.id == 1 && it.alternateSetting == altNum } ?: error("không thấy interface 1 alt $altNum")
                 st1 = s1
-                val ep = (0 until alt1.endpointCount).map { alt1.getEndpoint(it) }.firstOrNull { it.type == UsbConstants.USB_ENDPOINT_XFER_ISOC && it.direction == UsbConstants.USB_DIR_OUT } ?: error("không thấy endpoint iso OUT ở alt 1")
+                val ep = (0 until alt1.endpointCount).map { alt1.getEndpoint(it) }.firstOrNull { it.type == UsbConstants.USB_ENDPOINT_XFER_ISOC && it.direction == UsbConstants.USB_DIR_OUT } ?: error("không thấy endpoint iso OUT ở alt $altNum")
                 if (!c.claimInterface(ac, true)) error("claim interface 0 thất bại") else claimed.add(ac)
                 if (!c.claimInterface(s1, true)) error("claim interface 1 thất bại") else claimed.add(s1)
-                if (!c.setInterface(alt1)) error("setInterface alt 1 thất bại")
+                if (!c.setInterface(alt1)) error("setInterface alt $altNum thất bại")
                 val ids = UsbClockProbe.findClocks(raw)
                 if (ids.size < 2) error("không tìm thấy clock")
                 acNum = ids[0]; clk = ids[1]
@@ -141,7 +142,7 @@ object ExclusiveUsb {
                 if (now != rate) error("clock không về $rate (đọc lại $now)")
                 if (prevMute == 1) P22Log.add(ctx, "Đang tắt tiếng -> bỏ tắt tiếng tạm: ${setByte(c, UsbClockProbe.wValueMute(), muteIdx, 0)}")
                 val ringFrames = rate / 2   // 0,5 s
-                val r = UsbIsoNative.streamOpen(c.fileDescriptor, ep.address, ep.maxPacketSize, rate, 2, 2, ringFrames, AudioSettings.usbExclDb.toFloat())
+                val r = UsbIsoNative.streamOpen(c.fileDescriptor, ep.address, ep.maxPacketSize, rate, 2, bps, ringFrames, AudioSettings.usbExclDb.toFloat())
                 if (r != "OK") error("streamOpen: $r")
                 nativeOpen = true
                 try { wl = (ctx.getSystemService(Context.POWER_SERVICE) as PowerManager).newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "GRAPE2Play:usb-p22").also { it.acquire(6 * 3600_000L) } } catch (e: Exception) { P22Log.add(ctx, "Không giữ được wakelock: ${e.message}") }

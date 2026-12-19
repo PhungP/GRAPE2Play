@@ -23,14 +23,15 @@ class ExclusiveAudioSink(
     private val fallback: AudioSink,
     /** null = cho phép đường độc quyền; khác null = lý do phải dùng AudioTrack (cờ tắt, không có DAC, EQ bật...). Gọi mỗi lần configure. */
     private val allowed: () -> String?,
-    /** Mở phiên USB cho tần số này; null = không mở được (đã tự ghi lý do) -> dùng AudioTrack. */
-    private val openWriter: (rate: Int) -> IsoWriter?,
+    /** Mở phiên USB cho tần số và độ sâu bit này (2 = 16-bit, 3 = 24-bit); null = không mở được (đã tự ghi lý do) -> dùng AudioTrack. */
+    private val openWriter: (rate: Int, bytesPerSample: Int) -> IsoWriter?,
     private val log: (String) -> Unit = {},
 ) : AudioSink {
     private class Seg(val startFrame: Long, val startMediaUs: Long)
-    private class Target(val rate: Int, val format: Format, val bufferSize: Int, val outCh: IntArray?)
+    private class Target(val rate: Int, val bps: Int, val format: Format, val bufferSize: Int, val outCh: IntArray?)
 
-    private val FB = 4   // 16-bit stereo
+    private var fb = 4   // byte mỗi khung (stereo: 4 = 16-bit, 6 = 24-bit)
+    private var curBps = 0
     private var listener: AudioSink.Listener? = null
     private var writer: IsoWriter? = null
     private var rate = 0
@@ -49,9 +50,9 @@ class ExclusiveAudioSink(
     // ---- chọn đường ----
     private fun choose(f: Format): Int {
         val why = when {
-            f.pcmEncoding != C.ENCODING_PCM_16BIT -> "mã hoá ${f.pcmEncoding} (P2.2 chỉ 16-bit)"
+            f.pcmEncoding != C.ENCODING_PCM_16BIT && f.pcmEncoding != C.ENCODING_PCM_24BIT -> "mã hoá ${f.pcmEncoding} (P2.3 chỉ 16/24-bit)"
             f.channelCount != 2 -> "${f.channelCount} kênh (chỉ stereo)"
-            f.sampleRate != 44100 && f.sampleRate != 48000 -> "${f.sampleRate} Hz (P2.2 chỉ 44,1/48 kHz)"
+            f.sampleRate != 44100 && f.sampleRate != 48000 && f.sampleRate != 96000 -> "${f.sampleRate} Hz (P2.3 chỉ 44,1/48/96 kHz)"
             tunneling -> "tunneling"
             fallback.playbackParameters.speed != 1f || fallback.playbackParameters.pitch != 1f -> "tốc độ/cao độ khác 1.0"
             fallback.skipSilenceEnabled -> "bỏ qua khoảng lặng đang bật"
@@ -66,7 +67,7 @@ class ExclusiveAudioSink(
         val w = writer ?: return
         writer = null
         try { log("Đóng phiên USB: " + w.close()) } catch (e: Exception) { log("Đóng phiên USB lỗi: ${e.message}") }
-        written = 0; segs.clear(); needSeg = true; inputEnded = false
+        written = 0; segs.clear(); needSeg = true; inputEnded = false; curBps = 0
     }
 
     private fun apply(t: Target) {
@@ -80,11 +81,11 @@ class ExclusiveAudioSink(
         }
         closeWriter()
         fallback.reset()   // nhả AudioTrack trước khi lấy DAC
-        val w = try { openWriter(t.rate) } catch (e: Exception) { log("Mở phiên USB lỗi: ${e.message}"); null }
+        val w = try { openWriter(t.rate, t.bps) } catch (e: Exception) { log("Mở phiên USB lỗi: ${e.message}"); null }
         if (w == null) { log("Không mở được phiên USB độc quyền -> AudioTrack"); fallback.configure(t.format, t.bufferSize, t.outCh); if (playing) fallback.play(); return }
-        writer = w; rate = t.rate; written = 0; segs.clear(); needSeg = true; inputEnded = false
+        writer = w; rate = t.rate; curBps = t.bps; fb = 2 * t.bps; written = 0; segs.clear(); needSeg = true; inputEnded = false
         w.setHold(!playing)
-        log("Phát qua USB độc quyền: ${t.rate} Hz 16-bit stereo")
+        log("Phát qua USB độc quyền: ${t.rate} Hz ${t.bps * 8}-bit stereo")
     }
 
     private fun hasPendingActive(): Boolean = if (excl) written > (writer?.positionFrames() ?: 0L) else fallback.hasPendingData()
@@ -99,11 +100,11 @@ class ExclusiveAudioSink(
 
     @Throws(AudioSink.ConfigurationException::class)
     override fun configure(inputFormat: Format, specifiedBufferSize: Int, outputChannels: IntArray?) {
-        val t = Target(choose(inputFormat), inputFormat, specifiedBufferSize, outputChannels)
+        val t = Target(choose(inputFormat), if (inputFormat.pcmEncoding == C.ENCODING_PCM_24BIT) 3 else 2, inputFormat, specifiedBufferSize, outputChannels)
         lastFormat = inputFormat
         val cur = if (excl) rate else 0
         if (t.rate == 0 && cur == 0) { pending = null; fallback.configure(inputFormat, specifiedBufferSize, outputChannels); return }   // cùng AudioTrack: để DefaultAudioSink tự lo
-        if (t.rate != 0 && t.rate == cur) { pending = null; return }                                                                     // cùng phiên USB: giữ nguyên (liền mạch)
+        if (t.rate != 0 && t.rate == cur && t.bps == curBps) { pending = null; return }                                                                     // cùng phiên USB: giữ nguyên (liền mạch)
         if (hasPendingActive()) pending = t else { pending = null; apply(t) }   // đổi đường/tần số: đợi phát nốt dữ liệu cũ (xem handleBuffer)
     }
 
@@ -131,14 +132,14 @@ class ExclusiveAudioSink(
         if (err.isNotEmpty()) { log("Phiên USB lỗi: $err"); val e = AudioSink.WriteException(-1, lastFormat ?: Format.Builder().build(), false); listener?.onAudioSinkError(e); throw e }
         if (!buffer.hasRemaining()) return true
         if (inputEnded) { inputEnded = false; w.setExpectSilence(false) }
-        val n = w.write(buffer, buffer.remaining() / FB)
+        val n = w.write(buffer, buffer.remaining() / fb)
         if (n < 0) { val e = AudioSink.WriteException(-2, lastFormat ?: Format.Builder().build(), false); listener?.onAudioSinkError(e); throw e }
         if (n > 0) {
             if (needSeg) { segs.addLast(Seg(written, presentationTimeUs)); needSeg = false }
             written += n
-            buffer.position(buffer.position() + n * FB)
+            buffer.position(buffer.position() + n * fb)
         }
-        if (buffer.remaining() in 1 until FB) buffer.position(buffer.limit())   // lẻ byte (không đủ một khung): bỏ
+        if (buffer.remaining() in 1 until fb) buffer.position(buffer.limit())   // lẻ byte (không đủ một khung): bỏ
         return !buffer.hasRemaining()
     }
 
@@ -166,7 +167,12 @@ class ExclusiveAudioSink(
     override fun flush() {
         val w = writer
         if (w != null) {
+            // Seek/flush mượt: làm mờ dần tới im lặng (hold) rồi mới xoá ring, tránh tiếng "tách" khi cắt ngang sóng.
+            w.setHold(true)
+            val end = System.nanoTime() + 120_000_000L
+            while (!w.heldSilent() && System.nanoTime() < end) { try { Thread.sleep(2) } catch (_: InterruptedException) { break } }
             if (!w.requestFlushAndWait(0)) log("Flush USB quá thời gian chờ")
+            w.setHold(!playing)
             written = 0; segs.clear(); needSeg = true; inputEnded = false; w.setExpectSilence(false)
         } else fallback.flush()
         pending?.let { pending = null; apply(it) }   // giống DefaultAudioSink: flush áp cấu hình đang chờ
