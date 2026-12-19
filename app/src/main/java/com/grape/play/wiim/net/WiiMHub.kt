@@ -392,7 +392,7 @@ object WiiMHub {
         // plain http on the private LAN only (JdkPlainHttp refuses anything else), no redirects, size-capped.
         if (!onDevice && !url.startsWith("http://")) return@withContext null
         runCatching {
-            val bytes = if (onDevice) t!!.getBytes(url, 4_000_000) else JdkPlainHttp.getBytes(url, 4000, 4_000_000)
+            val bytes = if (onDevice) t!!.getBytes(url, (16 * 1024 * 1024)) else JdkPlainHttp.getBytes(url, 8000, (16 * 1024 * 1024))
             val o = BitmapFactory.Options().apply { inJustDecodeBounds = true }
             BitmapFactory.decodeByteArray(bytes, 0, bytes.size, o)
             var s = 1; while (o.outWidth / (s * 2) >= maxPx && o.outHeight / (s * 2) >= maxPx) s *= 2
