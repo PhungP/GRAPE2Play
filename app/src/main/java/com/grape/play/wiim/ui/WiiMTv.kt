@@ -325,8 +325,8 @@ private fun SideItem(icon: ImageVector, label: String, selected: Boolean, onClic
     }
 
 @Composable
-private fun Thumb(url: String, size: Dp) {
-    val bmp by produceState<android.graphics.Bitmap?>(null, url) { value = null; value = if (url.isEmpty()) null else WiiMHub.cover(url, 160) }
+private fun Thumb(url: String, size: Dp, track: WiiMQueueTrack? = null) {
+    val bmp by produceState<android.graphics.Bitmap?>(null, url, track) { value = null; value = if (track != null) WiiMHub.queueCover(track, 160) else if (url.isEmpty()) null else WiiMHub.cover(url, 160) }
     Box(Modifier.size(size).clip(RoundedCornerShape(3.dp)).background(W.Card).border(0.5.dp, W.Hair, RoundedCornerShape(3.dp)), contentAlignment = Alignment.Center) {
         val b = bmp
         if (b != null) Image(b.asImageBitmap(), null, Modifier.fillMaxSize(), contentScale = ContentScale.Crop) else Icon(Icons.Filled.MusicNote, null, tint = W.Muted, modifier = Modifier.size(size * 0.5f))
@@ -397,7 +397,7 @@ private fun QueueItem(k: WiiMQueueTrack, current: Boolean) =
     Focusable({ WiiMHub.playQueueIndex(k.index) }, Modifier.fillMaxWidth(), RoundedCornerShape(12.dp), selected = current, ring = W.Gold, selColor = if (current) Color(0xFF2A2218) else W.CardHi) {
         Row(Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 7.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(14.dp)) {
             WT(k.index.toString(), 18, if (current) W.Gold else W.Muted, modifier = Modifier.width(52.dp))
-            Thumb(k.artUrl, 72.dp)
+            Thumb(k.artUrl, 72.dp, k)
             Column(Modifier.weight(1f)) {
                 WT(k.title.ifEmpty { s("(không tên)", "(untitled)") }, 19, if (current) Color.White else W.Text, bold = current)
                 val sub = listOf(k.artist, k.album).filter { it.isNotEmpty() }.joinToString(" · ")

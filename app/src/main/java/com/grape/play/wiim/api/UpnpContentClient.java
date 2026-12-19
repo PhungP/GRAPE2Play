@@ -56,6 +56,34 @@ public final class UpnpContentClient {
         } catch (Exception e) { return null; }
     }
 
+    /** Read-only ContentDirectory Search for audio items whose title contains [title]. Null on any failure or when the server has no match / no Search. */
+    public Page searchTitle(String title, int count) {
+        try {
+            String t = title.replace("\\", "\\\\").replace("\"", "\\\"");
+            String body = "<ContainerID>0</ContainerID><SearchCriteria>" + UpnpAvClient.esc("upnp:class derivedfrom \"object.item.audioItem\" and dc:title contains \"" + t + "\"")
+                    + "</SearchCriteria><Filter>*</Filter><StartingIndex>0</StartingIndex><RequestedCount>" + Math.max(1, Math.min(count, 50)) + "</RequestedCount><SortCriteria></SortCriteria>";
+            return parse(soap.call(type, path, "Search", body));
+        } catch (Exception e) { return null; }
+    }
+
+    /**
+     * Picks the cover for a queue track from Search results: the title must match exactly (case-insensitive); artist and album break ties.
+     * A lone title match is accepted; several equally good matches with different covers are ambiguous and give "" (the caller keeps the placeholder).
+     */
+    public static String pickArt(List<Entry> found, String title, String artist, String album) {
+        if (found == null || title == null) return "";
+        String bestArt = ""; int best = -1; boolean ambiguous = false, any = false; int n = 0;
+        for (Entry e : found) {
+            if (e.container || e.artUrl.isEmpty() || !e.title.equalsIgnoreCase(title.trim())) continue;
+            n++;
+            int sc = (artist != null && !artist.isEmpty() && e.artist.equalsIgnoreCase(artist.trim()) ? 1 : 0) + (album != null && !album.isEmpty() && e.album.equalsIgnoreCase(album.trim()) ? 1 : 0);
+            if (sc > best) { best = sc; bestArt = e.artUrl; ambiguous = false; any = true; }
+            else if (sc == best && !e.artUrl.equals(bestArt)) ambiguous = true;
+        }
+        if (!any || ambiguous) return "";
+        return (n == 1 || best >= 1) ? bestArt : "";
+    }
+
     // ---------- parsing (package-visible for tests) ----------
     static Page parse(String soapReply) {
         String didl = UpnpAvClient.unescape(UpnpAvClient.tag(soapReply, "Result"));

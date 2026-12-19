@@ -21,6 +21,7 @@ import com.grape.play.wiim.control.UpnpPlaybackController
 import com.grape.play.wiim.api.UpnpAvClient
 import com.grape.play.wiim.api.JdkPlainHttp
 import com.grape.play.wiim.api.UpnpContentClient
+import kotlinx.coroutines.sync.withPermit
 import com.grape.play.wiim.api.WiiMPresetClient
 import com.grape.play.wiim.model.WiiMPreset
 import com.grape.play.wiim.discovery.DeviceDescriptionParser
@@ -381,10 +382,40 @@ object WiiMHub {
     private val art = object : LruCache<String, Bitmap>(24 * 1024 * 1024) { override fun sizeOf(k: String, v: Bitmap) = v.byteCount }
 
     /** Cover from the selected device (https on the device itself, same pinned certificate). Cached by URL; downsampled to ~[maxPx]. Null on any failure. */
+    private fun rebaseArt(raw: String): String = registry.get(monitorUuid)?.host?.let { WiiMEndpointResolver.rebaseLoopbackArt(raw, it) } ?: raw
+
+    // Queue art whose URL is dead (the device's USB media server was re-indexed since the playlist was saved): look the track up in that server's own
+    // ContentDirectory (read-only Search) and use its current cover. Resolved results are remembered; at most two lookups run at once.
+    private val artFix = java.util.concurrent.ConcurrentHashMap<String, String>()
+    private val dirByOrigin = HashMap<String, UpnpContentClient?>()
+    private val artSlots = kotlinx.coroutines.sync.Semaphore(2)
+
+    /** Cover of a device-queue track: its own art URL, else the one found by title in the media server that hosts it. */
+    suspend fun queueCover(t: com.grape.play.wiim.model.WiiMQueueTrack, maxPx: Int = 160): Bitmap? {
+        cover(t.artUrl, maxPx)?.let { return it }
+        if (t.artUrl.isEmpty() || t.title.isEmpty()) return null
+        val key = monitorUuid + "|" + t.title + "|" + t.artist + "|" + t.album
+        val fixed = artFix[key] ?: artSlots.withPermit { artFix[key] ?: resolveArt(t)?.also { artFix[key] = it } } ?: return null
+        return if (fixed.isEmpty()) null else cover(fixed, maxPx)
+    }
+
+    /** "" = the server answered and has no usable cover; null = could not ask (offline, no ContentDirectory): not remembered. */
+    private suspend fun resolveArt(t: com.grape.play.wiim.model.WiiMQueueTrack): String? = withContext(Dispatchers.IO) {
+        val u = runCatching { java.net.URL(rebaseArt(t.artUrl)) }.getOrNull() ?: return@withContext null
+        if (u.protocol != "http" || u.port <= 0) return@withContext null
+        val origin = "http://" + u.host + ":" + u.port
+        val client = synchronized(dirByOrigin) {
+            if (dirByOrigin.containsKey(origin)) dirByOrigin[origin]
+            else runCatching { val loc = "$origin/rootDesc.xml"; UpnpContentClient.create(loc, DeviceDescriptionParser.parse(JdkPlainHttp.get(loc, 3000))!!) }.getOrNull().also { dirByOrigin[origin] = it }
+        } ?: return@withContext null
+        val page = client.searchTitle(t.title, 20) ?: return@withContext null
+        UpnpContentClient.pickArt(page.entries, t.title, t.artist, t.album)
+    }
+
     suspend fun cover(rawUrl: String, maxPx: Int = 1024): Bitmap? = withContext(Dispatchers.IO) {
         if (rawUrl.isEmpty()) return@withContext null
         // tracks from the device's own media server carry loopback art URLs (127.0.0.1:8200): point them at the device
-        val url = registry.get(monitorUuid)?.host?.let { WiiMEndpointResolver.rebaseLoopbackArt(rawUrl, it) } ?: rawUrl
+        val url = rebaseArt(rawUrl)
         val key = "$url#$maxPx"
         art.get(key)?.let { return@withContext it }
         val t = transport
