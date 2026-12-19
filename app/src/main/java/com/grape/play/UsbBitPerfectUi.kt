@@ -116,7 +116,7 @@ fun UsbDiagnosticSection() {
         Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
             GhostButton(if (excl) "P2.2: ĐANG BẬT (bấm để tắt)" else "P2.2: ĐANG TẮT (bấm để bật)") {
                 excl = !excl; AudioSettings.usbExcl = excl; ExclusiveUsb.note(ctx, "Cờ P2.2 " + (if (excl) "BẬT" else "TẮT") + "; lý do hiện tại: " + (ExclusiveUsb.whyNot(ctx) ?: "đủ điều kiện"))
-                if (excl) { ExclusiveUsb.resetLevel(); exclDb = AudioSettings.usbExclDb; ExclusiveUsb.askPermissionIfNeeded(ctx) }
+                if (excl) { ExclusiveUsb.clearDegraded(); ExclusiveUsb.resetLevel(); exclDb = AudioSettings.usbExclDb; ExclusiveUsb.askPermissionIfNeeded(ctx) }
                 if (!excl) ExclusiveUsb.closeAll()
                 runCatching { Playback.applySettings() }
                 msg = if (excl) "P2.2 BẬT: đang áp dụng; phát một bài 16-bit 44,1/48 kHz (đầu ra ưu tiên phải là USB DAC, cần quyền USB)." else "P2.2 TẮT: quay về AudioTrack."

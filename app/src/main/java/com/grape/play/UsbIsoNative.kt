@@ -16,6 +16,9 @@ object UsbIsoNative {
     // ---- P2.2: phiên phát liên tục (nhạc thật). Xem usb_stream.cpp. ----
     /** "OK" hoặc lý do lỗi. Bắt đầu ở trạng thái GIỮ (im lặng). gainDb bị kẹp <= -20 trong mã native. */
     @JvmStatic external fun streamSetGain(db: Float)
+    @JvmStatic external fun streamStallCount(): Int
+    @JvmStatic external fun streamLastStallMs(): Int
+    @JvmStatic external fun streamUnderrunEvents(): Int
     @JvmStatic external fun streamOpen(fd: Int, endpoint: Int, maxPacket: Int, rate: Int, channels: Int, bytesPerSample: Int, ringFrames: Int, gainDb: Float): String
     @JvmStatic external fun streamTid(): Int
     /** Ghi tối đa [frames] khung từ buffer TRỰC TIẾP tại [byteOffset]; trả số khung được nhận, -1 nếu không có phiên/đã lỗi. Không chặn. */

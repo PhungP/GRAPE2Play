@@ -12,6 +12,7 @@ import android.media.AudioDeviceInfo
 import android.os.Build
 import android.os.PowerManager
 import android.os.Process
+import android.os.SystemClock
 import java.io.File
 
 /**
@@ -47,6 +48,7 @@ object ExclusiveUsb {
     /** null = có thể dùng đường độc quyền ngay; khác null = lý do phải dùng AudioTrack. Không có tác dụng phụ. */
     fun whyNot(ctx: Context): String? {
         if (!AudioSettings.usbExcl) return "chế độ thử nghiệm P2.2 đang tắt"
+        degraded?.let { return "đã tự lùi về AudioTrack: $it" }
         if (Build.VERSION.SDK_INT < 31) return "Android < 12"
         if (Build.SUPPORTED_64_BIT_ABIS.isEmpty()) return "máy không phải 64-bit"
         if (!UsbIsoNative.available) return "không nạp được libgrapeusb"
@@ -61,6 +63,27 @@ object ExclusiveUsb {
         if (!um.hasPermission(dev)) return "chưa có quyền USB cho DAC"
         return null
     }
+
+    private val health = ExclusiveHealthPolicy()
+    @Volatile private var degraded: String? = null
+
+    /** Trạng thái app/hệ thống để đối chiếu mỗi lần khựng: tiến trình nền hay không, màn hình, dịch vụ nền, RAM. */
+    fun appState(ctx: Context): String = try {
+        val am = ctx.getSystemService(Context.ACTIVITY_SERVICE) as android.app.ActivityManager
+        val pi = android.app.ActivityManager.RunningAppProcessInfo(); android.app.ActivityManager.getMyMemoryState(pi)
+        val mi = android.app.ActivityManager.MemoryInfo(); am.getMemoryInfo(mi)
+        val screen = (ctx.getSystemService(Context.POWER_SERVICE) as PowerManager).isInteractive
+        "tiến trình=${if (pi.importance <= android.app.ActivityManager.RunningAppProcessInfo.IMPORTANCE_FOREGROUND) "foreground" else if (pi.importance <= android.app.ActivityManager.RunningAppProcessInfo.IMPORTANCE_FOREGROUND_SERVICE) "dịch vụ nền" else "nền(${pi.importance})"}, màn hình sáng=$screen, dịch vụ phát=${PlaybackService.running}, RAM trống=${mi.availMem / 1048576} MB, thiếu RAM=${mi.lowMemory}"
+    } catch (e: Throwable) { "(không đọc được trạng thái: ${e.message})" }
+
+    /** Lùi về AudioTrack: ghi lý do, chặn đường độc quyền cho tới khi người dùng bật lại cờ, dựng lại player (giống nút tắt P2.2). */
+    private fun degrade(ctx: Context, why: String) {
+        degraded = why
+        P22Log.add(ctx, "TỰ LÙI về AudioTrack: $why")
+        android.os.Handler(android.os.Looper.getMainLooper()).post { runCatching { Playback.applySettings() } }
+    }
+    /** Gọi khi người dùng bật cờ P2.2: xoá trạng thái tự lùi và bộ đếm. */
+    fun clearDegraded() { degraded = null; health.reset() }
 
     private var levelReset = false
     /** Mức khởi điểm mỗi lần dùng đường độc quyền = -40 dB (đổi định dạng giữa chừng KHÔNG reset). Gọi khi bật cờ và ở lần mở đầu tiên của tiến trình. */
@@ -166,12 +189,20 @@ object ExclusiveUsb {
                 try { val tid = UsbIsoNative.streamTid(); if (tid > 0) { Process.setThreadPriority(tid, Process.THREAD_PRIORITY_URGENT_AUDIO); P22Log.add(ctx, "Luồng USB tid=$tid ưu tiên=${Process.getThreadPriority(tid)}") } } catch (e: Exception) { P22Log.add(ctx, "Không đặt được ưu tiên luồng: ${e.message}") }
                 P22Log.add(ctx, "Phiên sẵn sàng (đang GIỮ im lặng tới khi bấm phát)")
                 statsRun = true
+                MediaSessionBridge.setExclusiveVolume(true)   // P2.5: phím âm lượng cứng chỉnh mức khi ở nền/tắt màn hình
                 Thread({
-                    var n = 0
+                    var n = 0; var lastStalls = 0; var lastUnder = 0
                     while (statsRun) {
                         try { Thread.sleep(1000) } catch (_: InterruptedException) {}
                         if (!statsRun) break
-                        if (++n % 30 == 0) try { P22Log.add(ctx, "Số liệu giữa phiên: " + UsbIsoNative.streamStats()) } catch (_: Throwable) {}
+                        try {
+                            val st = UsbIsoNative.streamStallCount(); val un = UsbIsoNative.streamUnderrunEvents(); val now = SystemClock.elapsedRealtime()
+                            var bad = false
+                            if (st > lastStalls) { P22Log.add(ctx, "KHỰNG luồng USB ~${UsbIsoNative.streamLastStallMs()} ms (lần ${st}) · " + appState(ctx)); repeat(st - lastStalls) { if (health.onStall(now)) bad = true }; lastStalls = st }
+                            if (un > lastUnder) { P22Log.add(ctx, "Underrun mới: ${un - lastUnder} đợt · " + appState(ctx)); if (health.onUnderrun(now, un - lastUnder)) bad = true; lastUnder = un }
+                            if (bad) { degrade(ctx, "luồng USB khựng/underrun lặp lại (>= ${ExclusiveHealthPolicy.STALLS} khựng hoặc ${ExclusiveHealthPolicy.UNDERRUNS} underrun trong 10 phút)"); break }
+                            if (++n % 30 == 0) P22Log.add(ctx, "Số liệu giữa phiên: " + UsbIsoNative.streamStats() + " · " + appState(ctx))
+                        } catch (_: Throwable) {}
                     }
                 }, "p22-stats").also { it.isDaemon = true }.start()
             } catch (e: Exception) {
@@ -182,6 +213,7 @@ object ExclusiveUsb {
 
         fun close() {
             statsRun = false
+            MediaSessionBridge.setExclusiveVolume(false)
             if (nativeOpen) { P22Log.add(ctx, "Số liệu cuối: " + UsbIsoNative.streamClose()); nativeOpen = false }
             val c = conn
             if (c != null) {
