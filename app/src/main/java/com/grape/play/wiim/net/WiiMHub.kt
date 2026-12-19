@@ -381,15 +381,17 @@ object WiiMHub {
     private val art = object : LruCache<String, Bitmap>(24 * 1024 * 1024) { override fun sizeOf(k: String, v: Bitmap) = v.byteCount }
 
     /** Cover from the selected device (https on the device itself, same pinned certificate). Cached by URL; downsampled to ~[maxPx]. Null on any failure. */
-    suspend fun cover(url: String, maxPx: Int = 1024): Bitmap? = withContext(Dispatchers.IO) {
-        if (url.isEmpty()) return@withContext null
+    suspend fun cover(rawUrl: String, maxPx: Int = 1024): Bitmap? = withContext(Dispatchers.IO) {
+        if (rawUrl.isEmpty()) return@withContext null
+        // tracks from the device's own media server carry loopback art URLs (127.0.0.1:8200): point them at the device
+        val url = registry.get(monitorUuid)?.host?.let { WiiMEndpointResolver.rebaseLoopbackArt(rawUrl, it) } ?: rawUrl
         val key = "$url#$maxPx"
         art.get(key)?.let { return@withContext it }
         val t = transport
         val host = runCatching { java.net.URL(url).host }.getOrDefault("")
-        val onDevice = t != null && host == t.host()
-        // Art hosted by the device itself goes through its pinned https transport. Queue/library art often lives on ANOTHER LAN host (NAS / media server):
-        // plain http on the private LAN only (JdkPlainHttp refuses anything else), no redirects, size-capped.
+        val onDevice = t != null && host == t.host() && url.startsWith("https://")
+        // Art hosted by the device itself (https) goes through its pinned transport. Other art (the device's media server on :8200, a NAS) is plain http on the private LAN only
+        // (JdkPlainHttp refuses anything else), no redirects, size-capped.
         if (!onDevice && !url.startsWith("http://")) return@withContext null
         runCatching {
             val bytes = if (onDevice) t!!.getBytes(url, (16 * 1024 * 1024)) else JdkPlainHttp.getBytes(url, 8000, (16 * 1024 * 1024))

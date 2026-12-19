@@ -17,6 +17,19 @@ public final class WiiMEndpointResolver {
         return "MCUKeyShortClick:" + n;
     }
 
+    /**
+     * Queue/library art of a track served by the device's OWN media server (e.g. its USB-disk DLNA server) is announced as http://127.0.0.1:8200/...:
+     * loopback from the device's point of view. Re-points such a URL at the device's LAN address; any other URL is returned unchanged.
+     */
+    public static String rebaseLoopbackArt(String url, String deviceHost) {
+        if (url == null || deviceHost == null || !isPrivateLanHost(deviceHost)) return url;
+        for (String lo : new String[] { "http://127.0.0.1", "http://localhost" }) {
+            if (url.startsWith(lo) && (url.length() == lo.length() || url.charAt(lo.length()) == ':' || url.charAt(lo.length()) == '/'))
+                return "http://" + deviceHost + url.substring(lo.length());
+        }
+        return url;
+    }
+
     /** Percent-encodes everything except unreserved characters and ':' (the API uses raw colons as separators). */
     public static String request(String command) {
         if (command == null || command.isEmpty() || command.length() > 512) throw new IllegalArgumentException("bad command");
