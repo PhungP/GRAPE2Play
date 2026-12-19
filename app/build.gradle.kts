@@ -19,8 +19,8 @@ android {
         applicationId = "com.grape.play"
         minSdk = 26          // Android 8.0
         targetSdk = 34
-        versionCode = 149
-        versionName = "3.8.6"
+        versionCode = 181
+        versionName = "3.9.0"
         ndk { abiFilters += listOf("arm64-v8a", "armeabi-v7a") }   // arm64 (USB isochronous đầy đủ) + armeabi-v7a để cài được trên TV 32-bit (vd. Sony BRAVIA 2015); đã thử bản wiim2
         buildConfigField("String", "GOOGLE_CLIENT_ID", "\"${secret("GOOGLE_CLIENT_ID")}\"")
         buildConfigField("String", "GOOGLE_CLIENT_SECRET", "\"${secret("GOOGLE_CLIENT_SECRET")}\"")
