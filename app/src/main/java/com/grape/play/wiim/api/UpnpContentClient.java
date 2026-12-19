@@ -67,21 +67,27 @@ public final class UpnpContentClient {
     }
 
     /**
-     * Picks the cover for a queue track from Search results: the title must match exactly (case-insensitive); artist and album break ties.
-     * A lone title match is accepted; several equally good matches with different covers are ambiguous and give "" (the caller keeps the placeholder).
+     * Candidate covers for a queue track from Search results: the title must match exactly (case-insensitive); artist and album rank the matches.
+     * Returns the distinct cover URLs of the best-ranked matches (a library often holds the same track twice, each with its own art URL: the caller tries them in order).
+     * A track whose only matches share no artist/album with it while several exist is too ambiguous: empty list (placeholder stays).
      */
-    public static String pickArt(List<Entry> found, String title, String artist, String album) {
-        if (found == null || title == null) return "";
-        String bestArt = ""; int best = -1; boolean ambiguous = false, any = false; int n = 0;
+    public static List<String> pickArts(List<Entry> found, String title, String artist, String album) {
+        List<String> out = new ArrayList<>();
+        if (found == null || title == null) return out;
+        int best = -1, n = 0;
         for (Entry e : found) {
             if (e.container || e.artUrl.isEmpty() || !e.title.equalsIgnoreCase(title.trim())) continue;
-            n++;
-            int sc = (artist != null && !artist.isEmpty() && e.artist.equalsIgnoreCase(artist.trim()) ? 1 : 0) + (album != null && !album.isEmpty() && e.album.equalsIgnoreCase(album.trim()) ? 1 : 0);
-            if (sc > best) { best = sc; bestArt = e.artUrl; ambiguous = false; any = true; }
-            else if (sc == best && !e.artUrl.equals(bestArt)) ambiguous = true;
+            n++; best = Math.max(best, score(e, artist, album));
         }
-        if (!any || ambiguous) return "";
-        return (n == 1 || best >= 1) ? bestArt : "";
+        if (n == 0 || (n > 1 && best < 1)) return out;
+        for (Entry e : found) {
+            if (e.container || e.artUrl.isEmpty() || !e.title.equalsIgnoreCase(title.trim()) || score(e, artist, album) != best) continue;
+            if (!out.contains(e.artUrl)) out.add(e.artUrl);
+        }
+        return out;
+    }
+    private static int score(Entry e, String artist, String album) {
+        return (artist != null && !artist.isEmpty() && e.artist.equalsIgnoreCase(artist.trim()) ? 1 : 0) + (album != null && !album.isEmpty() && e.album.equalsIgnoreCase(album.trim()) ? 1 : 0);
     }
 
     // ---------- parsing (package-visible for tests) ----------

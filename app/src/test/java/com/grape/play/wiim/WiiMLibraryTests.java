@@ -49,10 +49,15 @@ final class WiiMLibraryTests {
         UpnpContentClient.Page sp = sc.searchTitle("Tên \"lạ\" & <x>", 20);
         check(sp != null && sp.entries.size() == 3, "search: parses results");
         check(slog.get(0).startsWith("Search ") && slog.get(0).contains("dc:title contains &quot;Tên \\&quot;lạ\\&quot; &amp; &lt;x&gt;&quot;"), "search: criteria quoted + xml-escaped");
-        eq(UpnpContentClient.pickArt(sp.entries, "Huế Mù Sương", "Hương Lan", "Huế Mù Sương"), "http://10.0.0.5:8200/AlbumArt/1-1.jpg", "pickArt: artist+album tie-break, exact title only");
-        eq(UpnpContentClient.pickArt(sp.entries, "Huế Mù Sương", "Ai đó", ""), "", "pickArt: two covers, no artist match -> ambiguous -> none");
-        eq(UpnpContentClient.pickArt(sp.entries, "huế mù sương (LIVE)", "", ""), "http://10.0.0.5:8200/AlbumArt/3-3.jpg", "pickArt: lone exact title accepted");
-        eq(UpnpContentClient.pickArt(sp.entries, "Không có", "", ""), "", "pickArt: no match -> none");
+        eq(UpnpContentClient.pickArts(sp.entries, "Huế Mù Sương", "Hương Lan", "Huế Mù Sương").toString(), "[http://10.0.0.5:8200/AlbumArt/1-1.jpg]", "pickArts: artist+album rank, exact title only");
+        eq(UpnpContentClient.pickArts(sp.entries, "Huế Mù Sương", "Ai đó", "").size(), 0, "pickArts: several matches, none fits -> none");
+        eq(UpnpContentClient.pickArts(sp.entries, "huế mù sương (LIVE)", "", "").toString(), "[http://10.0.0.5:8200/AlbumArt/3-3.jpg]", "pickArts: lone exact title accepted");
+        eq(UpnpContentClient.pickArts(sp.entries, "Không có", "", "").size(), 0, "pickArts: no match -> none");
+        final String dup = "<DIDL-Lite xmlns=\"urn:schemas-upnp-org:metadata-1-0/DIDL-Lite/\" xmlns:dc=\"http://purl.org/dc/elements/1.1/\" xmlns:upnp=\"urn:schemas-upnp-org:metadata-1-0/upnp/\">"
+            + "<item id=\"a\" parentID=\"p\"><dc:title>Mẹ Gò Công</dc:title><upnp:artist>Hương Lan</upnp:artist><upnp:album>Sa Mưa Giông</upnp:album><upnp:albumArtURI>http://10.0.0.5:8200/AlbumArt/9-1.jpg</upnp:albumArtURI><res protocolInfo=\"http-get:*:audio/flac:*\">http://10.0.0.5:8200/MediaItems/1.flac</res></item>"
+            + "<item id=\"b\" parentID=\"p\"><dc:title>Mẹ Gò Công</dc:title><upnp:artist>Hương Lan</upnp:artist><upnp:album>Sa Mưa Giông</upnp:album><upnp:albumArtURI>http://10.0.0.5:8200/AlbumArt/9-2.jpg</upnp:albumArtURI><res protocolInfo=\"http-get:*:audio/flac:*\">http://10.0.0.5:8200/MediaItems/2.flac</res></item></DIDL-Lite>";
+        UpnpContentClient.Page dp = UpnpContentClient.forTest((t2, p, a, b) -> "<u:SearchResponse><Result>" + esc(dup) + "</Result><NumberReturned>2</NumberReturned><TotalMatches>2</TotalMatches></u:SearchResponse>", "x", "/c").searchTitle("Mẹ Gò Công", 20);
+        eq(UpnpContentClient.pickArts(dp.entries, "Mẹ Gò Công", "Hương Lan", "Sa Mưa Giông").size(), 2, "pickArts: duplicate track -> both covers offered in order");
         check(UpnpContentClient.forTest((t2, p, a, b) -> { throw new IOException("HTTP 401"); }, "x", "/c").searchTitle("x", 5) == null, "search: failure -> null");
         check(UpnpContentClient.forTest((t2, p, a, b) -> { throw new IOException("HTTP 500"); }, "x", "/c").browse("0", 0, 10) == null, "library: failure -> null");
         check(UpnpContentClient.forTest((t2, p, a, b) -> "garbage", "x", "/c").browse("0", 0, 10) == null, "library: garbage -> null");

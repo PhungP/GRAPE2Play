@@ -386,7 +386,7 @@ object WiiMHub {
 
     // Queue art whose URL is dead (the device's USB media server was re-indexed since the playlist was saved): look the track up in that server's own
     // ContentDirectory (read-only Search) and use its current cover. Resolved results are remembered; at most two lookups run at once.
-    private val artFix = java.util.concurrent.ConcurrentHashMap<String, String>()
+    private val artFix = java.util.concurrent.ConcurrentHashMap<String, List<String>>()
     private val dirByOrigin = HashMap<String, UpnpContentClient?>()
     private val artSlots = kotlinx.coroutines.sync.Semaphore(2)
 
@@ -396,11 +396,12 @@ object WiiMHub {
         if (t.artUrl.isEmpty() || t.title.isEmpty()) return null
         val key = monitorUuid + "|" + t.title + "|" + t.artist + "|" + t.album
         val fixed = artFix[key] ?: artSlots.withPermit { artFix[key] ?: resolveArt(t)?.also { artFix[key] = it } } ?: return null
-        return if (fixed.isEmpty()) null else cover(fixed, maxPx)
+        for (u in fixed) cover(u, maxPx)?.let { return it }
+        return null
     }
 
-    /** "" = the server answered and has no usable cover; null = could not ask (offline, no ContentDirectory): not remembered. */
-    private suspend fun resolveArt(t: com.grape.play.wiim.model.WiiMQueueTrack): String? = withContext(Dispatchers.IO) {
+    /** Empty = the server answered and has no usable cover; null = could not ask (offline, no ContentDirectory): not remembered. */
+    private suspend fun resolveArt(t: com.grape.play.wiim.model.WiiMQueueTrack): List<String>? = withContext(Dispatchers.IO) {
         val u = runCatching { java.net.URL(rebaseArt(t.artUrl)) }.getOrNull() ?: return@withContext null
         if (u.protocol != "http" || u.port <= 0) return@withContext null
         val origin = "http://" + u.host + ":" + u.port
@@ -409,7 +410,7 @@ object WiiMHub {
             else runCatching { val loc = "$origin/rootDesc.xml"; UpnpContentClient.create(loc, DeviceDescriptionParser.parse(JdkPlainHttp.get(loc, 3000))!!) }.getOrNull().also { dirByOrigin[origin] = it }
         } ?: return@withContext null
         val page = client.searchTitle(t.title, 20) ?: return@withContext null
-        UpnpContentClient.pickArt(page.entries, t.title, t.artist, t.album)
+        UpnpContentClient.pickArts(page.entries, t.title, t.artist, t.album)
     }
 
     suspend fun cover(rawUrl: String, maxPx: Int = 1024): Bitmap? = withContext(Dispatchers.IO) {
