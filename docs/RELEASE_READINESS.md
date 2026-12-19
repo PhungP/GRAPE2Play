@@ -1,6 +1,6 @@
 # GRAPE2Play — Tình trạng phát hành
 
-Bản Stable mới nhất (Latest): **v3.9.0** (versionCode 181). Bản thử nghiệm (Pre-release, `Updater` không tự đề xuất): xem [GitHub Releases](https://github.com/PhungP/GRAPE2Play/releases). Các số SHA-256 và nhánh phát hành của từng bản nằm ở trang Release tương ứng; dòng trước đây ghi v3.8.0 (versionCode 143) đã lỗi thời.
+Bản Stable mới nhất (Latest): **v3.9.1** (versionCode 182). Bản thử nghiệm (Pre-release, `Updater` không tự đề xuất): xem [GitHub Releases](https://github.com/PhungP/GRAPE2Play/releases). Các số SHA-256 và nhánh phát hành của từng bản nằm ở trang Release tương ứng; dòng trước đây ghi v3.8.0 (versionCode 143) đã lỗi thời.
 
 `Updater` đọc tag của release "latest" trên GitHub (bỏ tiền tố `v`/`V`), so từng số với `versionName` đang chạy (`Versions.isNewer`) và cần đúng **một** tệp `.apk` đính kèm; không có số phiên bản nào được ghi cứng trong mã. Tag, `versionName` và nội dung `RELEASE_NOTES.md` phải khớp nhau mỗi lần phát hành.
 
