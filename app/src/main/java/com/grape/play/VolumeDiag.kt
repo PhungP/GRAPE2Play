@@ -31,8 +31,9 @@ object VolumeDiag {
         val stale = sp.getInt(KEY, -1)   // >= 0: lần trước app bị giết giữa phiên, giá trị cũ thật của người dùng
         val cur = am.getStreamVolume(AudioManager.STREAM_MUSIC)
         orig = if (stale >= 0) stale else cur
-        sp.edit().putInt(KEY, orig).commit()
-        mid = (am.getStreamMaxVolume(AudioManager.STREAM_MUSIC) / 2).coerceAtLeast(1)
+        val max = am.getStreamMaxVolume(AudioManager.STREAM_MUSIC)
+        mid = SystemVolumePark.park(orig, max)   // đỗ đúng mức cũ khi được: không cần trả lại (kể cả khi rút DAC)
+        if (SystemVolumePark.needsRestore(orig, max)) sp.edit().putInt(KEY, orig).commit() else sp.edit().remove(KEY).commit()
         val r = object : BroadcastReceiver() {
             override fun onReceive(c: Context, i: Intent) {
                 if (i.getIntExtra("android.media.EXTRA_VOLUME_STREAM_TYPE", -1) != AudioManager.STREAM_MUSIC) return
@@ -55,7 +56,7 @@ object VolumeDiag {
             rcv = r
             lastSet = SystemClock.elapsedRealtime()
             try { am.setStreamVolume(AudioManager.STREAM_MUSIC, mid, 0) } catch (_: Throwable) {}
-            ExclusiveUsb.note(app, "P2.9: phím âm lượng nền -> mức nghe. Âm lượng hệ thống cũ=$orig, đặt tạm=$mid (sẽ trả lại khi đóng phiên)")
+            ExclusiveUsb.note(app, "P2.9: phím âm lượng nền -> mức nghe. Âm lượng hệ thống cũ=$orig, đỗ=$mid (${if (SystemVolumePark.needsRestore(orig, max)) "sẽ trả lại khi đóng phiên" else "không cần trả lại"})")
         } catch (e: Throwable) { ExclusiveUsb.note(app, "P2.9 lỗi đăng ký nhận âm lượng hệ thống: ${e.message}"); sp.edit().remove(KEY).commit() }
     }
 
@@ -64,14 +65,16 @@ object VolumeDiag {
         rcv = null
         val app = ctx.applicationContext
         try { app.unregisterReceiver(r) } catch (_: Throwable) {}
+        var done = true
         try {
             val am = app.getSystemService(Context.AUDIO_SERVICE) as AudioManager
-            // Âm lượng hệ thống tính theo từng thiết bị ra: chỉ trả lại khi vẫn đang ở mức giữa do mình đặt (nếu đã đổi sang loa/Bluetooth thì không đụng).
             val cur = am.getStreamVolume(AudioManager.STREAM_MUSIC)
-            if (orig >= 0 && cur == mid) { am.setStreamVolume(AudioManager.STREAM_MUSIC, orig, 0); ExclusiveUsb.note(app, "P2.9: đã trả âm lượng hệ thống về $orig") }
-            else ExclusiveUsb.note(app, "P2.9: không trả âm lượng hệ thống (đang $cur, khác mức giữa $mid; có thể đã đổi thiết bị ra)")
+            if (orig >= 0 && mid == orig) ExclusiveUsb.note(app, "P2.9: âm lượng hệ thống đã được đỗ đúng mức cũ $orig, không cần trả lại")
+            // Âm lượng hệ thống tính theo từng thiết bị ra: chỉ trả lại khi vẫn đang ở mức đỗ do mình đặt (nếu đã đổi sang loa/Bluetooth thì không đụng, giữ lại để trả lần sau).
+            else if (orig >= 0 && cur == mid) { am.setStreamVolume(AudioManager.STREAM_MUSIC, orig, 0); ExclusiveUsb.note(app, "P2.9: đã trả âm lượng hệ thống về $orig") }
+            else if (orig >= 0) { done = false; ExclusiveUsb.note(app, "P2.9: CHƯA trả âm lượng hệ thống về $orig (đang $cur, khác mức đỗ $mid; có thể đã đổi thiết bị ra), giữ lại để trả lần sau") }
         } catch (_: Throwable) {}
-        app.getSharedPreferences(PREF, Context.MODE_PRIVATE).edit().remove(KEY).commit()
+        if (done) app.getSharedPreferences(PREF, Context.MODE_PRIVATE).edit().remove(KEY).commit()
         orig = -1
     }
 }
