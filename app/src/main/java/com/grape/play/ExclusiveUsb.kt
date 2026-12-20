@@ -91,13 +91,13 @@ object ExclusiveUsb {
     private const val START_DB = -40
 
     /** P2.4: đổi mức nghe theo bước dB (phím âm lượng/nút UI), kẹp -50..-20 dB. Có phiên đang mở thì áp dụng ngay (lõi làm mượt). Trả mức mới. */
-    fun stepLevel(ctx: Context, deltaDb: Int): Int = synchronized(lock) {
+    fun stepLevel(ctx: Context, deltaDb: Int, src: String = "?"): Int = synchronized(lock) {
         val old = AudioSettings.usbExclDb
         val n = (old + deltaDb).coerceIn(-50, -20)
         if (n == old) return@synchronized n   // đã chạm trần/sàn: không ghi log, không gọi native (giữ phím không làm đầy log)
         AudioSettings.usbExclDb = n
         if (session != null) try { UsbIsoNative.streamSetGain(n.toFloat()) } catch (_: Throwable) {}
-        note(ctx, "Mức nghe $n dB" + (if (session != null) " (áp dụng ngay)" else " (áp dụng từ phiên sau)"))
+        note(ctx, "Mức nghe $n dB" + (if (session != null) " (áp dụng ngay)" else " (áp dụng từ phiên sau)") + " · nguồn=$src · " + appState(ctx))
         n
     }
 
@@ -191,6 +191,7 @@ object ExclusiveUsb {
                 statsRun = true
                 MediaSessionBridge.setExclusiveVolume(true)   // P2.5: phím âm lượng cứng chỉnh mức khi ở nền/tắt màn hình
                 SilentKeepTrack.start(ctx)   // P2.7
+                VolumeDiag.start(ctx)   // P2.6 chẩn đoán
                 Thread({
                     var n = 0; var lastStalls = 0; var lastUnder = 0
                     while (statsRun) {
@@ -216,6 +217,7 @@ object ExclusiveUsb {
             statsRun = false
             MediaSessionBridge.setExclusiveVolume(false)
             SilentKeepTrack.stop(ctx)
+            VolumeDiag.stop(ctx)
             if (nativeOpen) { P22Log.add(ctx, "Số liệu cuối: " + UsbIsoNative.streamClose()); nativeOpen = false }
             val c = conn
             if (c != null) {

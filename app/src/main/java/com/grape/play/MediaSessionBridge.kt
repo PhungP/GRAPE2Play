@@ -47,14 +47,16 @@ object MediaSessionBridge {
      */
     fun setExclusiveVolume(on: Boolean) {
         android.os.Handler(android.os.Looper.getMainLooper()).post {
-            val s = session ?: return@post
+            val s = session
+            if (s == null) { ExclusiveUsb.note(app, "setExclusiveVolume($on): CHƯA có MediaSession -> không đặt được VolumeProvider"); return@post }
             runCatching {
                 if (on) {
                     val p = object : android.media.VolumeProvider(VOLUME_CONTROL_ABSOLUTE, 15, (AudioSettings.usbExclDb + 50) / 2) {
-                        override fun onAdjustVolume(direction: Int) { if (direction != 0) { ExclusiveUsb.stepLevel(app, if (direction > 0) 2 else -2); currentVolume = (AudioSettings.usbExclDb + 50) / 2 } }
-                        override fun onSetVolumeTo(volume: Int) { ExclusiveUsb.stepLevel(app, (-50 + 2 * volume.coerceIn(0, 15)) - AudioSettings.usbExclDb); currentVolume = (AudioSettings.usbExclDb + 50) / 2 }
+                        override fun onAdjustVolume(direction: Int) { ExclusiveUsb.note(app, "VolumeProvider nhận onAdjustVolume($direction)"); if (direction != 0) { ExclusiveUsb.stepLevel(app, if (direction > 0) 2 else -2, "VolumeProvider"); currentVolume = (AudioSettings.usbExclDb + 50) / 2 } }
+                        override fun onSetVolumeTo(volume: Int) { ExclusiveUsb.note(app, "VolumeProvider nhận onSetVolumeTo($volume)"); ExclusiveUsb.stepLevel(app, (-50 + 2 * volume.coerceIn(0, 15)) - AudioSettings.usbExclDb, "VolumeProvider"); currentVolume = (AudioSettings.usbExclDb + 50) / 2 }
                     }
                     s.setPlaybackToRemote(p)
+                    ExclusiveUsb.note(app, "Đã đặt VolumeProvider (remote) cho MediaSession; session.isActive=${s.isActive}")
                 } else {
                     s.setPlaybackToLocal(android.media.AudioAttributes.Builder().setUsage(android.media.AudioAttributes.USAGE_MEDIA).setContentType(android.media.AudioAttributes.CONTENT_TYPE_MUSIC).build())
                 }
