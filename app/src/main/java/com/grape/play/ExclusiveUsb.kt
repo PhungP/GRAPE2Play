@@ -190,6 +190,7 @@ object ExclusiveUsb {
                 P22Log.add(ctx, "Phiên sẵn sàng (đang GIỮ im lặng tới khi bấm phát)")
                 statsRun = true
                 MediaSessionBridge.setExclusiveVolume(true)   // P2.5: phím âm lượng cứng chỉnh mức khi ở nền/tắt màn hình
+                SilentKeepTrack.start(ctx)   // P2.7
                 Thread({
                     var n = 0; var lastStalls = 0; var lastUnder = 0
                     while (statsRun) {
@@ -214,6 +215,7 @@ object ExclusiveUsb {
         fun close() {
             statsRun = false
             MediaSessionBridge.setExclusiveVolume(false)
+            SilentKeepTrack.stop(ctx)
             if (nativeOpen) { P22Log.add(ctx, "Số liệu cuối: " + UsbIsoNative.streamClose()); nativeOpen = false }
             val c = conn
             if (c != null) {
