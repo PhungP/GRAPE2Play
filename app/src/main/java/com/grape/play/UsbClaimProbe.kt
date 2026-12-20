@@ -23,9 +23,13 @@ import java.io.File
  * Ghi nhật ký ra file sau MỖI bước (phòng khi tiến trình bị hệ thống dừng giữa chừng).
  */
 object UsbClaimProbe {
-    private const val ACTION = "com.grape.play.USB_S1_PERMISSION"
+    internal const val ACTION = "com.grape.play.USB_S1_PERMISSION"
     private const val WATCH_MS = 15_000L
     @Volatile private var running = false
+    internal val busy: Boolean get() = running
+    @Volatile internal var lastRecoverOk = false
+    private var autoAttempts = 0
+    private var autoAsked = false
 
     /** Lịch sử các lần bấm (kể cả bị từ chối), ghi nối tiếp, kèm giờ thật. Chỉ để chẩn đoán. */
     private fun attempt(ctx: Context, s3: Boolean, what: String): String {
@@ -77,6 +81,10 @@ object UsbClaimProbe {
 
     private fun flagFile(ctx: Context) = File(File(ctx.cacheDir, "logs").apply { mkdirs() }, "s3-running.flag")
 
+    /** P2.2: đánh dấu/bỏ đánh dấu "đang chạy USB" để P2.1 tự phục hồi được nếu app bị kill giữa chừng khi phát nhạc. */
+    internal fun markRunning(ctx: Context) { try { flagFile(ctx).writeText("p22") } catch (_: Exception) {} }
+    internal fun clearRunning(ctx: Context) { try { flagFile(ctx).delete() } catch (_: Exception) {} }
+
     /** Cờ còn tồn tại khi không có S3 nào đang chạy = lần S3 trước bị ngắt đột ngột (kill app, máy tắt...). */
     fun s3Interrupted(ctx: Context): Boolean = !running && flagFile(ctx).exists()
 
@@ -105,9 +113,45 @@ object UsbClaimProbe {
         return "Đang phục hồi DAC (vài giây). Đừng rút DAC. Xong thì phát nhạc thường và báo có tiếng không."
     }
 
-    private fun executeRecover(ctx: Context, um: UsbManager, am: AudioManager, dev: UsbDevice): String {
+    /**
+     * P2.1: tự phục hồi lúc khởi động app hoặc khi DAC được cắm lại, nếu lần chạy USB trước bị ngắt (cờ còn). Không đụng gì khi không có cờ
+     * (người dùng thường không bao giờ bị ảnh hưởng). Trả mô tả hành động để ghi log; chạy nền.
+     */
+    fun autoRecover(ctx: Context, why: String): String {
+        val app = ctx.applicationContext
+        val um = app.getSystemService(Context.USB_SERVICE) as UsbManager
+        val am = app.getSystemService(Context.AUDIO_SERVICE) as AudioManager
+        val flag = flagFile(app).exists()
+        val dev = um.deviceList.values.firstOrNull { d -> (0 until d.interfaceCount).any { d.getInterface(it).interfaceClass == UsbConstants.USB_CLASS_AUDIO } }
+        val act = UsbRecoveryPolicy.decide(flag, running || ExclusiveUsb.isActive(), dev != null, dev != null && um.hasPermission(dev), am.isMusicActive, autoAsked, autoAttempts)
+        if (act == UsbRecoveryPolicy.Action.NONE && !flag) return "không có gì để phục hồi"
+        attempt(app, true, "AUTO ($why): cờ=$flag, DAC=${dev != null}, quyền=${dev != null && um.hasPermission(dev)}, nhạc=${am.isMusicActive}, lần thử=$autoAttempts → $act")
+        when (act) {
+            UsbRecoveryPolicy.Action.ASK_PERMISSION -> {
+                autoAsked = true
+                val pi = PendingIntent.getBroadcast(app, 0, Intent(ACTION).setPackage(app.packageName), PendingIntent.FLAG_MUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
+                um.requestPermission(dev!!, pi)
+            }
+            UsbRecoveryPolicy.Action.RUN -> {
+                autoAttempts++
+                running = true
+                attempt(app, true, "BẮT ĐẦU phục hồi tự động (lần $autoAttempts)")
+                Thread({
+                    val result = try { executeRecover(app, um, am, dev!!, auto = true) } catch (e: Throwable) { "Phục hồi tự động lỗi: ${e.javaClass.simpleName}: ${e.message}" }
+                    running = false
+                    attempt(app, true, "KẾT THÚC phục hồi tự động: ok=$lastRecoverOk · " + result.take(100))
+                    AppLog.i("UsbRecover", "Phục hồi DAC tự động: ok=$lastRecoverOk")
+                }, "usb-auto-recover").start()
+            }
+            else -> {}
+        }
+        return act.name
+    }
+
+    private fun executeRecover(ctx: Context, um: UsbManager, am: AudioManager, dev: UsbDevice, auto: Boolean = false): String {
+        var ok = false; lastRecoverOk = false
         val log = Log(File(File(ctx.cacheDir, "logs").apply { mkdirs() }, "GRAPE2Play-usb-s3c.txt"))
-        log.add("GRAPE2Play – S3c phục hồi DAC sau khi S3 bị ngắt (KHÔNG gửi âm thanh): claim 0/1, đọc alt hiện tại, về alt 0, đặt clock 48000 nếu khác, nhả")
+        log.add("GRAPE2Play – ${if (auto) "P2.1 TỰ ĐỘNG" else "S3c"} phục hồi DAC sau khi lần chạy USB trước bị ngắt (KHÔNG gửi âm thanh): claim 0/1, đọc alt hiện tại, về alt 0, đặt clock 48000 nếu khác, nhả")
         log.add("Cờ S3 chạy dở: ${flagFile(ctx).exists()}")
         log.add("Trước: đầu ra USB = ${usbOut(am)}; isMusicActive=${am.isMusicActive}")
         val conn = um.openDevice(dev) ?: run { log.add("openDevice thất bại. Dừng."); return "openDevice thất bại" }
@@ -134,11 +178,12 @@ object UsbClaimProbe {
                 val fu = UsbClockProbe.featureUnits(raw).let { l -> l.firstOrNull { it[1] == 1 } ?: l.firstOrNull() }
                 if (fu != null) log.add("Feature unit ${fu[0]} MUTE = ${getByte(UsbClockProbe.wValueMute(), (fu[0] shl 8) or acNum)}")
                 log.add("Clock $clk trước: ${cur()} Hz; CLOCK_VALID=${getByte(UsbClockProbe.wValueClockValid(), idx)}")
-                if (claimed.contains(st1)) { log.add("setInterface(1, alt 0) = ${conn.setInterface(st1)}"); log.add("GET_INTERFACE(1) sau = ${altNow()}") }
+                if (claimed.contains(st1)) { val sw = conn.setInterface(st1); ok = sw; log.add("setInterface(1, alt 0) = $sw"); log.add("GET_INTERFACE(1) sau = ${altNow()}") }
                 val before = cur()
                 if (before != 48000) {
                     val b = byteArrayOf(48000.toByte(), (48000 shr 8).toByte(), 0, 0)
                     log.add("SET_CUR clock $clk = 48000 → kết quả ${conn.controlTransfer(0x21, UsbClockProbe.REQ_CUR, UsbClockProbe.wValue(), idx, b, 4, 1000)}; GET_CUR=${cur()}")
+                    ok = ok && cur() == 48000
                 } else log.add("Clock đã là 48000 Hz → không đặt.")
             } else log.add("Không claim được interface 0 hoặc không có clock → bỏ bước clock.")
         } finally {
@@ -146,9 +191,11 @@ object UsbClaimProbe {
             conn.close()
             log.add("Đã close kết nối.")
         }
-        SystemClock.sleep(2500)
+        SystemClock.sleep(if (auto) 500 else 2500)
         log.add("Sau: đầu ra USB = ${usbOut(am)}; UsbManager còn thấy thiết bị: ${um.deviceList.values.any { it.deviceName == dev.deviceName }}")
-        try { flagFile(ctx).delete() } catch (_: Exception) {}
+        // P2.1: chỉ xoá cờ khi thật sự đã về alt 0 và clock 48000; nếu không, giữ cờ để lần sau/nút tay thử lại.
+        if (ok || !auto) { try { flagFile(ctx).delete() } catch (_: Exception) {} } else log.add("CHƯA xác nhận phục hồi → giữ cờ để thử lại.")
+        lastRecoverOk = ok
         log.add("Xong. Hãy phát nhạc thường và báo có tiếng không; nếu vẫn câm thì rút/cắm DAC và báo lại.")
         return "Phục hồi xong. Hãy phát nhạc thường: có tiếng không? Nếu vẫn câm, rút/cắm DAC rồi thử lại, và GỬI LOG S3."
     }
@@ -168,7 +215,7 @@ object UsbClaimProbe {
         val now = fmt.format(java.util.Date())
         val head = if (f.exists()) "Log S3 sửa lần cuối: ${fmt.format(java.util.Date(f.lastModified()))}, ${f.length()} byte (bây giờ: $now)" else "Chưa có file log S3 (bây giờ: $now)"
         val out = File(dir, "GRAPE2Play-usb-s3-share.txt")
-        out.writeText("== $head ==\n== Lịch sử các lần bấm S3 (giờ thật) ==\n" + (if (att.exists()) att.readText() else "(trống)\n") + "== Nội dung log S3 ==\n" + (if (f.exists()) f.readText() else "(không có)\n") + File(dir, "GRAPE2Play-usb-s4.txt").let { c -> if (c.exists()) "== Log S4 (sửa lần cuối ${fmt.format(java.util.Date(c.lastModified()))}) ==\n" + c.readText() else "" } + File(dir, "GRAPE2Play-usb-s3c.txt").let { c -> if (c.exists()) "== Log phục hồi S3c (sửa lần cuối ${fmt.format(java.util.Date(c.lastModified()))}) ==\n" + c.readText() else "" })
+        out.writeText("== $head ==\n== Lịch sử các lần bấm S3 (giờ thật) ==\n" + (if (att.exists()) att.readText() else "(trống)\n") + "== Nội dung log S3 ==\n" + (if (f.exists()) f.readText() else "(không có)\n") + File(dir, "GRAPE2Play-usb-s4.txt").let { c -> if (c.exists()) "== Log S4 (sửa lần cuối ${fmt.format(java.util.Date(c.lastModified()))}) ==\n" + c.readText() else "" } + File(dir, "GRAPE2Play-usb-s3c.txt").let { c -> if (c.exists()) "== Log phục hồi S3c (sửa lần cuối ${fmt.format(java.util.Date(c.lastModified()))}) ==\n" + c.readText() else "" } + File(dir, "GRAPE2Play-usb-p22.txt").let { c -> if (c.exists()) "== Log P2.2 phát nhạc độc quyền (sửa lần cuối ${fmt.format(java.util.Date(c.lastModified()))}) ==\n" + c.readText() else "" })
         val uri = FileProvider.getUriForFile(ctx, ctx.packageName + ".fileprovider", out)
         val send = Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_STREAM, uri).addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
         ctx.startActivity(Intent.createChooser(send, "USB S3").addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
