@@ -45,7 +45,6 @@ object VolumeDiag {
                 synchronized(this@VolumeDiag) {
                     if (rcv == null) return
                     val n = ExclusiveUsb.stepLevel(app, if (v > pv) 2 else -2, "âm lượng hệ thống $pv->$v")
-                    if (now - lastLog > 300) { lastLog = now; ExclusiveUsb.note(app, "Phím âm lượng nền -> mức nghe $n dB · " + ExclusiveUsb.appState(app)) }
                     try { lastSet = now; am.setStreamVolume(AudioManager.STREAM_MUSIC, mid, 0) } catch (_: Throwable) {}
                 }
             }

@@ -52,8 +52,8 @@ object MediaSessionBridge {
             runCatching {
                 if (on) {
                     val p = object : android.media.VolumeProvider(VOLUME_CONTROL_ABSOLUTE, 15, (AudioSettings.usbExclDb + 50) / 2) {
-                        override fun onAdjustVolume(direction: Int) { ExclusiveUsb.note(app, "VolumeProvider nhận onAdjustVolume($direction)"); if (direction != 0) { ExclusiveUsb.stepLevel(app, if (direction > 0) 2 else -2, "VolumeProvider"); currentVolume = (AudioSettings.usbExclDb + 50) / 2 } }
-                        override fun onSetVolumeTo(volume: Int) { ExclusiveUsb.note(app, "VolumeProvider nhận onSetVolumeTo($volume)"); ExclusiveUsb.stepLevel(app, (-50 + 2 * volume.coerceIn(0, 15)) - AudioSettings.usbExclDb, "VolumeProvider"); currentVolume = (AudioSettings.usbExclDb + 50) / 2 }
+                        override fun onAdjustVolume(direction: Int) { if (direction != 0) { ExclusiveUsb.stepLevel(app, if (direction > 0) 2 else -2, "VolumeProvider"); currentVolume = (AudioSettings.usbExclDb + 50) / 2 } }
+                        override fun onSetVolumeTo(volume: Int) { ExclusiveUsb.stepLevel(app, (-50 + 2 * volume.coerceIn(0, 15)) - AudioSettings.usbExclDb, "VolumeProvider"); currentVolume = (AudioSettings.usbExclDb + 50) / 2 }
                     }
                     s.setPlaybackToRemote(p)
                     ExclusiveUsb.note(app, "Đã đặt VolumeProvider (remote) cho MediaSession; session.isActive=${s.isActive}")

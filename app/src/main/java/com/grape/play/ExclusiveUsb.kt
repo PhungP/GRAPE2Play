@@ -2,6 +2,7 @@ package com.grape.play
 
 import android.app.UiModeManager
 import android.content.Context
+import android.content.Intent
 import android.content.res.Configuration
 import android.hardware.usb.UsbConstants
 import android.hardware.usb.UsbDevice
@@ -68,6 +69,15 @@ object ExclusiveUsb {
     @Volatile private var degraded: String? = null
 
     /** Trạng thái app/hệ thống để đối chiếu mỗi lần khựng: tiến trình nền hay không, màn hình, dịch vụ nền, RAM. */
+    /** Nhiệt độ pin và trạng thái sạc (để báo cáo nóng máy có số đo). Không tốn tải đáng kể: đọc broadcast dính, 1 lần mỗi 2 phút. */
+    fun batteryState(ctx: Context): String = try {
+        val i = ctx.registerReceiver(null, android.content.IntentFilter(Intent.ACTION_BATTERY_CHANGED))
+        val t = (i?.getIntExtra(android.os.BatteryManager.EXTRA_TEMPERATURE, -1) ?: -1) / 10.0
+        val lv = i?.getIntExtra(android.os.BatteryManager.EXTRA_LEVEL, -1) ?: -1
+        val pl = i?.getIntExtra(android.os.BatteryManager.EXTRA_PLUGGED, 0) ?: 0
+        "pin=${lv}%, nhiệt pin=${"%.1f".format(t)}°C, ${if (pl != 0) "đang sạc" else "không sạc"}"
+    } catch (e: Throwable) { "(không đọc được pin: ${e.message})" }
+
     fun appState(ctx: Context): String = try {
         val am = ctx.getSystemService(Context.ACTIVITY_SERVICE) as android.app.ActivityManager
         val pi = android.app.ActivityManager.RunningAppProcessInfo(); android.app.ActivityManager.getMyMemoryState(pi)
@@ -219,7 +229,7 @@ object ExclusiveUsb {
                             if (st > lastStalls) { P22Log.add(ctx, "KHỰNG luồng USB ~${UsbIsoNative.streamLastStallMs()} ms (lần ${st}) · " + appState(ctx)); repeat(st - lastStalls) { if (health.onStall(now)) bad = true }; lastStalls = st }
                             if (un > lastUnder) { P22Log.add(ctx, "Underrun mới: ${un - lastUnder} đợt · " + appState(ctx)); if (health.onUnderrun(now, un - lastUnder)) bad = true; lastUnder = un }
                             if (bad) { degrade(ctx, "luồng USB khựng/underrun lặp lại (>= ${ExclusiveHealthPolicy.STALLS} khựng hoặc ${ExclusiveHealthPolicy.UNDERRUNS} underrun trong 10 phút)"); break }
-                            if (++n % 30 == 0) P22Log.add(ctx, "Số liệu giữa phiên: " + UsbIsoNative.streamStats() + " · " + appState(ctx))
+                            if (++n % 120 == 0) P22Log.add(ctx, "Số liệu giữa phiên: " + UsbIsoNative.streamStats() + " · " + appState(ctx) + " · " + batteryState(ctx))
                         } catch (_: Throwable) {}
                     }
                 }, "p22-stats").also { it.isDaemon = true }.start()
