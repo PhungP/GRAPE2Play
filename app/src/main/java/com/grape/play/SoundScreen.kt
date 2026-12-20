@@ -466,6 +466,12 @@ private fun AboutBody(modifier: Modifier, big: Boolean) {
             Box(Modifier.fillMaxWidth().height(1.dp).background(C.Line))
             AboutRow("BẢN QUYỀN", "© 2026 Phan Kim Phụng. All rights reserved.", big)
         }
+        T("CẢM ƠN", f(13).coerceAtLeast(10), C.PlumSoft, spaced = true, bold = true)
+        Column(verticalArrangement = Arrangement.spacedBy(if (big) 8.dp else 6.dp)) {
+            T("Cảm ơn anh Tuấn đã hỗ trợ test và phát triển tính năng USB exclusive backend, cũng như hoàn thiện giao diện trên điện thoại.", f(16).coerceAtLeast(11), C.Text, lines = 4)
+            T("Cảm ơn anh Nho đã hỗ trợ thiết bị và gửi yêu cầu để hoàn thiện tính năng nghe nhạc trên TV Android.", f(16).coerceAtLeast(11), C.Text, lines = 4)
+            T("Cảm ơn cộng đồng đã giúp kiểm tra và hoàn thiện các tính năng của app.", f(16).coerceAtLeast(11), C.Text, lines = 3)
+        }
     }
 }
 
