@@ -261,7 +261,7 @@ class MainActivity : ComponentActivity() {
         if ((keyCode == KeyEvent.KEYCODE_VOLUME_UP || keyCode == KeyEvent.KEYCODE_VOLUME_DOWN) && ExclusiveUsb.isActive()) {
             val n = ExclusiveUsb.stepLevel(this, if (keyCode == KeyEvent.KEYCODE_VOLUME_UP) 2 else -2, "phím trong app")
             volToast?.cancel()   // Toast xếp hàng làm số hiện chậm/nhảy cóc khi bấm nhanh: huỷ cái cũ, chỉ hiện số mới nhất
-            volToast = android.widget.Toast.makeText(this, "Mức USB độc quyền: $n dB" + (if (n == -20) " (tối đa)" else if (n == -50) " (tối thiểu)" else ""), android.widget.Toast.LENGTH_SHORT).also { it.show() }
+            volToast = android.widget.Toast.makeText(this, "Mức USB độc quyền: $n dB" + (if (n == 0) " (BIT-PERFECT: bấm giảm để thoát)" else if (n == -20) " (tối đa)" else if (n == -50) " (tối thiểu)" else ""), android.widget.Toast.LENGTH_SHORT).also { it.show() }
             return true
         }
         if (HidMediaKeys.handle(this, event)) return true   // HID của USB DAC: chưa làm gì khi nhấn (phím kẹt không được thành lệnh)

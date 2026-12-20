@@ -78,6 +78,7 @@ object ExclusiveUsb {
 
     /** Lùi về AudioTrack: ghi lý do, chặn đường độc quyền cho tới khi người dùng bật lại cờ, dựng lại player (giống nút tắt P2.2). */
     private fun degrade(ctx: Context, why: String) {
+        exitBitPerfect(ctx, "tự lùi về AudioTrack")
         degraded = why
         P22Log.add(ctx, "TỰ LÙI về AudioTrack: $why")
         android.os.Handler(android.os.Looper.getMainLooper()).post { runCatching { Playback.applySettings() } }
@@ -92,6 +93,10 @@ object ExclusiveUsb {
 
     /** P2.4: đổi mức nghe theo bước dB (phím âm lượng/nút UI), kẹp -50..-20 dB. Có phiên đang mở thì áp dụng ngay (lõi làm mượt). Trả mức mới. */
     fun stepLevel(ctx: Context, deltaDb: Int, src: String = "?"): Int = synchronized(lock) {
+        if (AudioSettings.usbExclBp) {   // P2.11: trong chế độ 0 dB không có chỉnh mức: phím giảm = thoát về -40 dB, phím tăng không làm gì
+            if (deltaDb < 0) { exitBitPerfect(ctx, "bấm giảm âm lượng (nguồn=$src)"); return@synchronized START_DB }
+            return@synchronized 0
+        }
         val old = AudioSettings.usbExclDb
         val n = (old + deltaDb).coerceIn(-50, -20)
         if (n == old) return@synchronized n   // đã chạm trần/sàn: không ghi log, không gọi native (giữ phím không làm đầy log)
@@ -133,7 +138,16 @@ object ExclusiveUsb {
     /** true khi đang có phiên USB độc quyền (P2.1 không được phục hồi đè lên phiên đang chạy). */
     fun isActive(): Boolean = synchronized(lock) { session != null }
 
-    fun closeAll() = synchronized(lock) { session?.close(); session = null }
+    fun closeAll() = synchronized(lock) { AudioSettings.usbExclBp = false; session?.close(); session = null }
+
+    /** P2.11: thoát chế độ 0 dB, về mức khởi điểm -40 dB (native tự làm mượt, <= ~0,3 s). An toàn khi gọi lúc không bật. */
+    fun exitBitPerfect(ctx: Context, why: String) {
+        if (!AudioSettings.usbExclBp) return
+        AudioSettings.usbExclBp = false
+        AudioSettings.usbExclDb = START_DB
+        if (session != null) try { UsbIsoNative.streamSetBitPerfect(false, START_DB.toFloat()) } catch (_: Throwable) {}
+        note(ctx, "Thoát chế độ 0 dB (BIT-PERFECT) -> $START_DB dB: $why")
+    }
 
     private class Session(val ctx: Context, val rate: Int, val bps: Int) {
         private val um = ctx.getSystemService(Context.USB_SERVICE) as UsbManager
@@ -153,7 +167,8 @@ object ExclusiveUsb {
         private fun setByte(c: UsbDeviceConnection, wValue: Int, wIndex: Int, v: Int): Int = c.controlTransfer(0x21, UsbClockProbe.REQ_CUR, wValue, wIndex, byteArrayOf(v.toByte()), 1, 1000)
 
         init {
-            P22Log.add(ctx, "=== P2.3 mở phiên: $rate Hz ${bps * 8}-bit stereo, gain ${AudioSettings.usbExclDb} dB (native kẹp <= -20 dB; KHÔNG phải bit-perfect) ===")
+            if (AudioSettings.usbExclBp) P22Log.add(ctx, "=== P2.11 mở phiên: $rate Hz ${bps * 8}-bit stereo, MỨC 0 dB (BIT-PERFECT phía app; CHƯA kiểm chứng ở DAC; KHÔNG có chỉnh âm lượng) ===")
+            else P22Log.add(ctx, "=== P2.3 mở phiên: $rate Hz ${bps * 8}-bit stereo, gain ${AudioSettings.usbExclDb} dB (native kẹp <= -20 dB; KHÔNG phải bit-perfect) ===")
             UsbClaimProbe.markRunning(ctx)   // trước khi claim: nếu app bị kill giữa chừng, P2.1 sẽ tự phục hồi
             try {
                 val c = um.openDevice(dev) ?: error("openDevice thất bại")
@@ -185,6 +200,7 @@ object ExclusiveUsb {
                 val r = UsbIsoNative.streamOpen(c.fileDescriptor, ep.address, ep.maxPacketSize, rate, 2, bps, ringFrames, AudioSettings.usbExclDb.toFloat())
                 if (r != "OK") error("streamOpen: $r")
                 nativeOpen = true
+                if (AudioSettings.usbExclBp) { UsbIsoNative.streamSetBitPerfect(true, 0f); P22Log.add(ctx, "Chế độ 0 dB đã bật cho phiên này (gain = 1,0; phiên đang GIỮ im lặng tới khi bấm phát)") }
                 try { wl = (ctx.getSystemService(Context.POWER_SERVICE) as PowerManager).newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "GRAPE2Play:usb-p22").also { it.acquire(6 * 3600_000L) } } catch (e: Exception) { P22Log.add(ctx, "Không giữ được wakelock: ${e.message}") }
                 try { val tid = UsbIsoNative.streamTid(); if (tid > 0) { Process.setThreadPriority(tid, Process.THREAD_PRIORITY_URGENT_AUDIO); P22Log.add(ctx, "Luồng USB tid=$tid ưu tiên=${Process.getThreadPriority(tid)}") } } catch (e: Exception) { P22Log.add(ctx, "Không đặt được ưu tiên luồng: ${e.message}") }
                 P22Log.add(ctx, "Phiên sẵn sàng (đang GIỮ im lặng tới khi bấm phát)")
@@ -218,6 +234,7 @@ object ExclusiveUsb {
             MediaSessionBridge.setExclusiveVolume(false)
             SilentKeepTrack.stop(ctx)
             VolumeDiag.stop(ctx)
+            if (nativeOpen && AudioSettings.usbExclBp) { try { if (UsbIsoNative.streamError().isNotEmpty()) { AudioSettings.usbExclBp = false; AudioSettings.usbExclDb = START_DB; P22Log.add(ctx, "Phiên lỗi/rút DAC: TẮT chế độ 0 dB, về -40 dB") } } catch (_: Throwable) {} }
             if (nativeOpen) { P22Log.add(ctx, "Số liệu cuối: " + UsbIsoNative.streamClose()); nativeOpen = false }
             val c = conn
             if (c != null) {

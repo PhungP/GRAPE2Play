@@ -19,6 +19,13 @@ App ghi âm thanh trực tiếp tới USB DAC (usbfs, bỏ qua AudioTrack) cho n
 3. Phím âm lượng chỉnh mức nghe 2 dB mỗi nấc (cả khi tắt màn hình/chạy nền); âm lượng nhạc hệ thống được giữ nguyên mức cũ trong lúc chạy.
 4. Tắt "P2.2" để quay về AudioTrack bất cứ lúc nào.
 
+## Chế độ 0 dB (bit-perfect phía app) — nút riêng, có cảnh báo
+- Chỉ hiện khi P2.2 đang bật. Bấm nút sẽ hiện hộp cảnh báo âm lượng; nút BẬT chỉ bấm được sau 4 giây.
+- Ở chế độ này gain = 1,0: sau fade-in 50 ms, dữ liệu gửi tới DAC giống từng bit với dữ liệu app nhận (có test tự động trên máy tính; log có bộ đếm nguyênVẹn/quaGain). Fade vẫn dùng khi bắt đầu, tua, tạm dừng.
+- **Rất to**: lớn hơn mức mặc định -40 dB tới 40 dB. **Bỏ tai nghe ra khỏi tai**, thử bằng loa nhỏ hoặc ampli có núm chỉnh âm lượng.
+- Không có chỉnh âm lượng: phím giảm thoát ngay về -40 dB, phím tăng không có tác dụng. Chế độ tự tắt khi khởi động lại app, tắt P2.2, rút DAC, hoặc tự lùi về AudioTrack.
+- **Chưa Hardware Verified**: chưa ai đo bit-exact tại DAC; phần giải mã phía trước app chưa được kiểm chứng.
+
 ## Tự lùi về AudioTrack
 Nếu luồng USB khựng lặp lại (≥ 3 lần khựng hoặc ≥ 5 đợt underrun trong 10 phút) app tự đóng phiên, trả DAC về hệ thống và phát tiếp bằng AudioTrack. Log ghi dòng "TỰ LÙI về AudioTrack".
 
