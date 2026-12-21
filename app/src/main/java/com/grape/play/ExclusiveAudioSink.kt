@@ -44,8 +44,12 @@ class ExclusiveAudioSink(
     private var tunneling = false
     private var lastFormat: Format? = null
     private var lastReason = ""
+    /** Đã chọn đường độc quyền nhưng CHƯA mở phiên USB vì chưa bấm phát: DAC giữ ở trạng thái nghỉ (alt 0), dữ liệu tới đệm tạm ở [holdBuf] (<= 1 s). */
+    private var deferred: Target? = null
+    private var holdBuf = ByteArray(0)
+    private var holdLen = 0
 
-    private val excl get() = writer != null
+    private val excl get() = writer != null || deferred != null
 
     // ---- chọn đường ----
     private fun choose(f: Format): Int {
@@ -64,6 +68,7 @@ class ExclusiveAudioSink(
     }
 
     private fun closeWriter() {
+        deferred = null; holdLen = 0
         val w = writer ?: return
         writer = null
         try { log("Đóng phiên USB: " + w.close()) } catch (e: Exception) { log("Đóng phiên USB lỗi: ${e.message}") }
@@ -81,11 +86,43 @@ class ExclusiveAudioSink(
         }
         closeWriter()
         fallback.reset()   // nhả AudioTrack trước khi lấy DAC
+        if (!playing) {
+            // Mở chậm: chưa bấm phát thì KHÔNG mở phiên USB (DAC giữ nghỉ, không stream gói im lặng); dữ liệu đệm tạm tối đa 1 s, phiên mở ở play().
+            rate = t.rate; curBps = t.bps; fb = 2 * t.bps; written = 0; segs.clear(); needSeg = true; inputEnded = false; holdLen = 0
+            val cap = t.rate * fb
+            if (holdBuf.size < cap) holdBuf = ByteArray(cap)
+            deferred = t
+            log("Chờ bấm phát: chưa mở phiên USB ${t.rate} Hz ${t.bps * 8}-bit (DAC giữ nghỉ)")
+            return
+        }
+        openNow(t)
+    }
+
+    /** Mở phiên USB thật cho [t] (đang phát). Lỗi -> AudioTrack. */
+    private fun openNow(t: Target) {
+        val keep = deferredOpen; deferredOpen = false   // keep = mở từ trạng thái hoãn: giữ dữ liệu/mốc vị trí đã đệm
         val w = try { openWriter(t.rate, t.bps) } catch (e: Exception) { log("Mở phiên USB lỗi: ${e.message}"); null }
-        if (w == null) { log("Không mở được phiên USB độc quyền -> AudioTrack"); fallback.configure(t.format, t.bufferSize, t.outCh); if (playing) fallback.play(); return }
-        writer = w; rate = t.rate; curBps = t.bps; fb = 2 * t.bps; written = 0; segs.clear(); needSeg = true; inputEnded = false
+        if (w == null) { log("Không mở được phiên USB độc quyền -> AudioTrack"); holdLen = 0; written = 0; segs.clear(); curBps = 0; rate = 0; fallback.configure(t.format, t.bufferSize, t.outCh); if (playing) fallback.play(); return }
+        writer = w; rate = t.rate; curBps = t.bps; fb = 2 * t.bps
+        if (!keep) { written = 0; segs.clear(); needSeg = true; inputEnded = false }
         w.setHold(!playing)
+        if (inputEnded) w.setExpectSilence(true)
         log("Phát qua USB độc quyền: ${t.rate} Hz ${t.bps * 8}-bit stereo")
+        drainHold()
+    }
+    private var deferredOpen = false
+
+    /** Mở phiên đã hoãn (gọi ở play()); giữ nguyên dữ liệu và mốc vị trí đã đệm. */
+    private fun openDeferred() { val t = deferred ?: return; deferred = null; deferredOpen = true; openNow(t) }
+
+    /** Đẩy dữ liệu đệm tạm vào writer (phần writer nhận được); phần còn lại ở lại cho lần sau. */
+    private fun drainHold() {
+        val w = writer ?: return
+        if (holdLen < fb) return
+        val n = w.write(ByteBuffer.wrap(holdBuf, 0, holdLen), holdLen / fb)
+        if (n <= 0) return
+        val b = n * fb
+        System.arraycopy(holdBuf, b, holdBuf, 0, holdLen - b); holdLen -= b
     }
 
     private fun hasPendingActive(): Boolean = if (excl) written > (writer?.positionFrames() ?: 0L) else fallback.hasPendingData()
@@ -109,6 +146,7 @@ class ExclusiveAudioSink(
     }
 
     override fun getCurrentPositionUs(sourceEnded: Boolean): Long {
+        if (deferred != null) return if (segs.isEmpty()) AudioSink.CURRENT_POSITION_NOT_SET else segs.first().startMediaUs   // chưa phát: vị trí đứng ở mốc bắt đầu
         val w = writer ?: return fallback.getCurrentPositionUs(sourceEnded)
         if (segs.isEmpty()) return AudioSink.CURRENT_POSITION_NOT_SET
         val played = minOf(w.positionFrames(), written)
@@ -117,8 +155,13 @@ class ExclusiveAudioSink(
         return s.startMediaUs + maxOf(0L, played - s.startFrame) * 1_000_000L / rate
     }
 
-    override fun play() { playing = true; val w = writer; if (w != null) { w.setHold(false); ExclusiveUsb.notePlaying(true) } else fallback.play() }
-    override fun pause() { playing = false; val w = writer; if (w != null) { w.setHold(true); ExclusiveUsb.notePlaying(false) } else fallback.pause() }
+    override fun play() {
+        playing = true
+        if (deferred != null) openDeferred()   // bấm phát: lúc này mới mở phiên USB
+        val w = writer
+        if (w != null) { w.setHold(false); ExclusiveUsb.notePlaying(true) } else if (!excl) fallback.play()
+    }
+    override fun pause() { playing = false; val w = writer; if (w != null) { w.setHold(true); ExclusiveUsb.notePlaying(false) } else if (!excl) fallback.pause() }
     override fun handleDiscontinuity() { if (excl) needSeg = true else fallback.handleDiscontinuity() }
 
     @Throws(AudioSink.InitializationException::class, AudioSink.WriteException::class)
@@ -127,9 +170,22 @@ class ExclusiveAudioSink(
             if (playing && hasPendingActive()) return false   // đang phát nốt dữ liệu cũ
             pending = null; apply(p)
         }
+        if (deferred != null) {   // chưa mở phiên: đệm tạm (<= 1 s), ExoPlayer vẫn thấy "có dữ liệu" nên vào READY được
+            if (!buffer.hasRemaining()) return true
+            if (inputEnded) inputEnded = false
+            val n = minOf((holdBuf.size - holdLen) / fb, buffer.remaining() / fb)
+            if (n > 0) {
+                buffer.duplicate().get(holdBuf, holdLen, n * fb); holdLen += n * fb
+                if (needSeg) { segs.addLast(Seg(written, presentationTimeUs)); needSeg = false }
+                written += n; buffer.position(buffer.position() + n * fb)
+            }
+            if (buffer.remaining() in 1 until fb) buffer.position(buffer.limit())
+            return !buffer.hasRemaining()
+        }
         val w = writer ?: return fallback.handleBuffer(buffer, presentationTimeUs, encodedAccessUnitCount)
         val err = w.error()
         if (err.isNotEmpty()) { log("Phiên USB lỗi: $err"); val e = AudioSink.WriteException(-1, lastFormat ?: Format.Builder().build(), false); listener?.onAudioSinkError(e); throw e }
+        if (holdLen > 0) { drainHold(); if (holdLen > 0) return false }   // dữ liệu đệm từ lúc chờ phát phải vào trước
         if (!buffer.hasRemaining()) return true
         if (inputEnded) { inputEnded = false; w.setExpectSilence(false) }
         val n = w.write(buffer, buffer.remaining() / fb)
@@ -144,8 +200,8 @@ class ExclusiveAudioSink(
     }
 
     @Throws(AudioSink.WriteException::class)
-    override fun playToEndOfStream() { val w = writer; if (w != null) { inputEnded = true; w.setExpectSilence(true) } else fallback.playToEndOfStream() }
-    override fun isEnded(): Boolean { val w = writer ?: return fallback.isEnded(); return inputEnded && w.positionFrames() >= written }
+    override fun playToEndOfStream() { val w = writer; if (w != null) { inputEnded = true; w.setExpectSilence(true) } else if (deferred != null) inputEnded = true else fallback.playToEndOfStream() }
+    override fun isEnded(): Boolean { if (deferred != null) return false; val w = writer ?: return fallback.isEnded(); return inputEnded && w.positionFrames() >= written }
     override fun hasPendingData(): Boolean = pending != null || hasPendingActive()
 
     override fun setPlaybackParameters(playbackParameters: PlaybackParameters) { fallback.playbackParameters = playbackParameters }
@@ -173,8 +229,9 @@ class ExclusiveAudioSink(
             while (!w.heldSilent() && System.nanoTime() < end) { try { Thread.sleep(2) } catch (_: InterruptedException) { break } }
             if (!w.requestFlushAndWait(0)) log("Flush USB quá thời gian chờ")
             w.setHold(!playing)
-            written = 0; segs.clear(); needSeg = true; inputEnded = false; w.setExpectSilence(false)
-        } else fallback.flush()
+            holdLen = 0; written = 0; segs.clear(); needSeg = true; inputEnded = false; w.setExpectSilence(false)
+        } else if (deferred != null) { holdLen = 0; written = 0; segs.clear(); needSeg = true; inputEnded = false }
+        else fallback.flush()
         pending?.let { pending = null; apply(it) }   // giống DefaultAudioSink: flush áp cấu hình đang chờ
     }
 

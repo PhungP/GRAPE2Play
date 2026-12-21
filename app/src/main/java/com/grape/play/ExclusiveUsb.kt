@@ -146,7 +146,23 @@ object ExclusiveUsb {
     fun closeAll() = synchronized(lock) { session?.close(); session = null }
 
     /** Gọi từ ExclusiveAudioSink.play()/pause(): ghi nhận giai đoạn STREAMING (đang phát) / READY (giữ im lặng, luồng URB vẫn chạy). Không có tác dụng phụ lên phần cứng. */
-    fun notePlaying(playing: Boolean) = synchronized(lock) { session?.phase(if (playing) UsbSessionState.S.STREAMING else UsbSessionState.S.READY) }
+    fun notePlaying(playing: Boolean) = synchronized(lock) {
+        val s = session
+        s?.phase(if (playing) UsbSessionState.S.STREAMING else UsbSessionState.S.READY)
+        if (s == null) return@synchronized
+        idleHandler.removeCallbacks(idleRelease)
+        if (!playing) { idleCtx = s.ctx; idleHandler.postDelayed(idleRelease, IDLE_RELEASE_MS) }
+    }
+
+    /** Tạm dừng quá [IDLE_RELEASE_MS] thì NHẢ DAC (alt 0, trả clock, nhả interface): dựng lại player ở trạng thái tạm dừng, đúng vị trí; phiên USB chỉ mở lại khi bấm phát (mở chậm trong sink). */
+    internal const val IDLE_RELEASE_MS = 30_000L
+    private val idleHandler by lazy { android.os.Handler(android.os.Looper.getMainLooper()) }   // lazy: test JVM không có Looper; chỉ tạo khi có phiên thật
+    @Volatile private var idleCtx: Context? = null
+    private val idleRelease = Runnable {
+        val c = idleCtx ?: return@Runnable
+        val still = synchronized(lock) { session != null }
+        if (still) { P22Log.add(c, "Tạm dừng > ${IDLE_RELEASE_MS / 1000} s: nhả DAC (phiên USB đóng, mở lại khi bấm phát)"); runCatching { Playback.applySettings() } }
+    }
 
     private class Session(val ctx: Context, val rate: Int, val bps: Int) {
         private val state = UsbSessionState(SystemClock.elapsedRealtime())
@@ -243,6 +259,7 @@ object ExclusiveUsb {
 
         fun close() {
             statsRun = false
+            idleHandler.removeCallbacks(idleRelease)
             phase(UsbSessionState.S.STOPPING)
             MediaSessionBridge.setExclusiveVolume(false)
             SilentKeepTrack.stop(ctx)

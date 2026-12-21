@@ -69,7 +69,7 @@ public class ExclusiveAudioSinkTests {
     boolean fbHas(String m) { return fb.contains(m); }
 
     @Test public void usesExclusiveFor16bit44k48k() throws Exception {
-        sink.configure(pcm16(44100), 0, null);
+        sink.play(); sink.configure(pcm16(44100), 0, null);
         assertEquals(List.of(44100), opened); assertFalse(fbHas("configure"));
         sink.configure(pcm16(44100), 0, null); assertEquals("cùng định dạng giữ phiên", 1, opened.size());
     }
@@ -84,7 +84,7 @@ public class ExclusiveAudioSinkTests {
 
     @Test public void fallsBackWhenSpeedChangedOrOpenFails() throws Exception {
         speed = new PlaybackParameters(1.5f); sink.configure(pcm16(44100), 0, null); assertTrue(opened.isEmpty());
-        speed = PlaybackParameters.DEFAULT; failOpen = true; fb.clear(); sink.configure(pcm16(48000), 0, null);
+        speed = PlaybackParameters.DEFAULT; failOpen = true; fb.clear(); sink.play(); sink.configure(pcm16(48000), 0, null);
         assertTrue("mở lỗi -> AudioTrack", fbHas("configure"));
     }
 
@@ -99,7 +99,7 @@ public class ExclusiveAudioSinkTests {
     }
 
     @Test public void oddTrailingBytesAreDropped() throws Exception {
-        sink.configure(pcm16(44100), 0, null); ByteBuffer b = ByteBuffer.allocate(6); b.putInt(7); b.putShort((short) 9); b.flip();
+        sink.play(); sink.configure(pcm16(44100), 0, null); ByteBuffer b = ByteBuffer.allocate(6); b.putInt(7); b.putShort((short) 9); b.flip();
         assertTrue(sink.handleBuffer(b, 0, 1)); assertEquals(1, w0().accepted);
     }
 
@@ -115,8 +115,8 @@ public class ExclusiveAudioSinkTests {
     }
 
     @Test public void pausePlayControlsHold() throws Exception {
-        sink.configure(pcm16(48000), 0, null); assertTrue("mới mở: giữ im lặng", w0().hold);
-        sink.play(); assertFalse(w0().hold); sink.pause(); assertTrue(w0().hold); assertFalse("không đụng AudioTrack khi đang độc quyền", fbHas("play") || fbHas("pause"));
+        sink.configure(pcm16(48000), 0, null); sink.play(); assertFalse(w0().hold);
+        sink.pause(); assertTrue(w0().hold); assertFalse("không đụng AudioTrack khi đang độc quyền", fbHas("play") || fbHas("pause"));
     }
 
     @Test public void flushResetsEverything() throws Exception {
@@ -142,13 +142,13 @@ public class ExclusiveAudioSinkTests {
     }
 
     @Test public void idleSwitchToFallbackClosesWriter() throws Exception {
-        sink.configure(pcm16(44100), 0, null); sink.configure(fmt(C.ENCODING_PCM_24BIT, 2, 192000), 0, null);
+        sink.play(); sink.configure(pcm16(44100), 0, null); sink.configure(fmt(C.ENCODING_PCM_24BIT, 2, 192000), 0, null);
         assertTrue(w0().closed); assertTrue(fbHas("configure"));
     }
 
     @Test public void resetAndReleaseCloseWriter() throws Exception {
-        sink.configure(pcm16(44100), 0, null); sink.reset(); assertTrue(w0().closed); assertTrue(fbHas("reset"));
-        sink.configure(pcm16(44100), 0, null); sink.release(); assertTrue(writers.get(1).closed); assertTrue(fbHas("release"));
+        sink.play(); sink.configure(pcm16(44100), 0, null); sink.reset(); assertTrue(w0().closed); assertTrue(fbHas("reset"));
+        sink.play(); sink.configure(pcm16(44100), 0, null); sink.release(); assertTrue(writers.get(1).closed); assertTrue(fbHas("release"));
     }
 
     @Test public void writerErrorBecomesWriteException() throws Exception {
@@ -165,7 +165,7 @@ public class ExclusiveAudioSinkTests {
     static Format pcm24(int rate) { return fmt(C.ENCODING_PCM_24BIT, 2, rate); }
 
     @Test public void uses24bitAnd96k() throws Exception {
-        sink.configure(pcm24(96000), 0, null);
+        sink.play(); sink.configure(pcm24(96000), 0, null);
         assertEquals(List.of(96000), opened); assertEquals(List.of(3), openedBps); assertFalse(fbHas("configure"));
         sink.configure(pcm24(96000), 0, null); assertEquals("cùng định dạng giữ phiên", 1, opened.size());
     }
@@ -189,5 +189,74 @@ public class ExclusiveAudioSinkTests {
         sink.configure(pcm16(44100), 0, null); sink.play(); w0().ops.clear();
         sink.flush(); assertEquals(List.of("hold", "flush", "release"), w0().ops);
         sink.pause(); w0().ops.clear(); sink.flush(); assertEquals("đang pause: vẫn giữ sau flush", List.of("hold", "flush", "hold"), w0().ops);
+    }
+
+    // ---- P2.2 mở chậm: chưa bấm phát thì KHÔNG mở phiên USB ----
+    @Test public void configureWhilePausedDoesNotOpenUsb() throws Exception {
+        sink.configure(pcm16(44100), 0, null);
+        assertTrue("chưa bấm phát: không mở phiên", opened.isEmpty()); assertFalse("cũng không cấu hình AudioTrack", fbHas("configure"));
+        assertTrue(sink.handleBuffer(frames(0, 300), 7_000_000L, 1));
+        assertTrue("vẫn chưa mở khi chỉ đệm dữ liệu", opened.isEmpty());
+        assertTrue("ExoPlayer thấy có dữ liệu -> vào READY được", sink.hasPendingData());
+        assertEquals("vị trí đứng ở mốc bắt đầu", 7_000_000L, sink.getCurrentPositionUs(false));
+        assertFalse("không đụng AudioTrack khi đang chờ", fbHas("play") || fbHas("pause") || fbHas("handleBuffer"));
+    }
+
+    @Test public void playOpensSessionAndDeliversBufferedDataInOrder() throws Exception {
+        writerCap = 100000; sink.configure(pcm16(44100), 0, null);
+        ByteBuffer a = frames(0, 300); ByteBuffer copy = a.duplicate(); assertTrue(sink.handleBuffer(a, 5_000_000L, 1));
+        sink.play();
+        assertEquals(List.of(44100), opened); assertFalse("mở xong thì thả giữ im lặng", w0().hold);
+        byte[] exp = new byte[300 * 4]; copy.get(exp); assertArrayEquals("dữ liệu đệm vào writer đủ, đúng thứ tự", exp, w0().bytes.toByteArray());
+        assertEquals("mốc vị trí được giữ", 5_000_000L, sink.getCurrentPositionUs(false));
+        assertTrue(sink.handleBuffer(frames(300, 10), 0, 1)); assertEquals(310, w0().accepted);
+        sink.pause(); sink.play(); assertEquals("pause/play sau đó KHÔNG mở lại phiên", 1, opened.size());
+    }
+
+    @Test public void bufferedDataBeyondWriterCapacityKeepsBackpressureAndOrder() throws Exception {
+        writerCap = 100; sink.configure(pcm16(44100), 0, null);
+        ByteBuffer a = frames(0, 250); ByteBuffer copy = a.duplicate(); assertTrue(sink.handleBuffer(a, 0, 1));
+        sink.play(); assertEquals(100, w0().accepted);
+        ByteBuffer b = frames(250, 50); int guard = 0;
+        while (!sink.handleBuffer(b, 0, 1)) { w0().drain(80); if (++guard > 20) fail("không tiến triển"); }
+        byte[] exp = new byte[300 * 4]; copy.get(exp, 0, 250 * 4); frames(250, 50).get(exp, 250 * 4, 50 * 4);
+        assertArrayEquals(exp, w0().bytes.toByteArray());
+    }
+
+    @Test public void pausedHoldingBufferIsBoundedAndAppliesBackpressure() throws Exception {
+        sink.configure(pcm16(44100), 0, null);
+        ByteBuffer big = frames(0, 60000);
+        assertFalse("đệm tạm tối đa 1 s (44100 khung): phần dư ExoPlayer phải giữ lại", sink.handleBuffer(big, 0, 1));
+        assertEquals(60000 * 4 - 44100 * 4, big.remaining()); assertTrue(opened.isEmpty());
+    }
+
+    @Test public void flushWhileDeferredClearsHoldingAndNeverOpens() throws Exception {
+        sink.configure(pcm16(44100), 0, null); sink.handleBuffer(frames(0, 200), 100L, 1);
+        sink.flush(); assertFalse(sink.hasPendingData()); assertEquals(AudioSink.CURRENT_POSITION_NOT_SET, sink.getCurrentPositionUs(false));
+        assertTrue(opened.isEmpty()); sink.handleBuffer(frames(0, 50), 900L, 1); assertEquals(900L, sink.getCurrentPositionUs(false));
+        sink.play(); assertEquals(1, opened.size()); assertEquals(50, w0().accepted);
+    }
+
+    @Test public void openFailureAtPlayFallsBackToAudioTrack() throws Exception {
+        failOpen = true; sink.configure(pcm16(44100), 0, null); sink.handleBuffer(frames(0, 10), 0, 1);
+        sink.play(); assertTrue(fbHas("configure")); assertTrue(fbHas("play")); assertTrue(opened.isEmpty());
+    }
+
+    @Test public void formatChangeWhilePausedReplacesDeferredWithoutOpening() throws Exception {
+        sink.configure(pcm16(44100), 0, null); sink.handleBuffer(frames(0, 20), 0, 1);
+        sink.configure(pcm16(48000), 0, null); sink.handleBuffer(frames(0, 20), 0, 1);
+        assertTrue(opened.isEmpty()); sink.play(); assertEquals(List.of(48000), opened);
+    }
+
+    @Test public void resetWhileDeferredNeverOpens() throws Exception {
+        sink.configure(pcm16(44100), 0, null); sink.handleBuffer(frames(0, 20), 0, 1);
+        sink.reset(); assertTrue(opened.isEmpty()); assertFalse(sink.hasPendingData()); sink.play(); assertTrue(opened.isEmpty());
+    }
+
+    @Test public void endOfStreamWhileDeferredWaitsUntilPlayedOut() throws Exception {
+        sink.configure(pcm16(44100), 0, null); sink.handleBuffer(frames(0, 20), 0, 1);
+        sink.playToEndOfStream(); assertFalse(sink.isEnded());
+        sink.play(); assertTrue("kết thúc chủ ý được truyền cho writer", w0().expectSilence); assertFalse(sink.isEnded());
+        w0().drain(20); assertTrue(sink.isEnded());
     }
 }
