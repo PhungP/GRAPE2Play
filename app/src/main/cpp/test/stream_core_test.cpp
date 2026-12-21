@@ -112,29 +112,5 @@ int main() {
       f.setGainDb(+10.0); for (int u = 0; u < 8; u++) f.fillUrb(out.data(), 40, pb); CHECK(last() >= 999 && last() <= 1001, "gain: +10 dB bi kep -20 dB -> ~1000");
       f.setGainDb(-100.0); for (int u = 0; u < 40; u++) f.fillUrb(out.data(), 40, pb); CHECK(last() >= 9 && last() <= 11, "gain: -100 dB bi kep -60 dB -> ~10"); }
     { stream::Ring r(8, 10); stream::Feeder f(r, 48000); f.enableGain(2, 2, -30.0); CHECK(!f.gainEnabled(), "gain: tu choi khi kich thuoc khung khong khop (8 byte)"); }
-    // 10) P2.11: chế độ 0 dB (bit-perfect phía app): sau fade-in 50 ms mọi byte gửi đi == byte trong ring (16 và 24-bit, dữ liệu ngẫu nhiên đủ cả hai cực); thoát về mức dB mượt, bị kẹp -20 dB.
-    for (uint32_t bps : {2u, 3u}) {
-        const uint32_t fb = 2 * bps, N = 48000 * 4;   // 4 giây
-        std::mt19937 rg(bps); std::vector<uint8_t> src(size_t(N) * fb); for (auto& x : src) x = uint8_t(rg());
-        for (uint32_t i = 0; i < 40; i++) { for (uint32_t c = 0; c < 2; c++) { uint8_t* q = &src[size_t(i) * fb + c * bps]; if (bps == 2) { q[0] = 0x00; q[1] = 0x80; } else { q[0] = 0xff; q[1] = 0xff; q[2] = 0x7f; } } }   // cực trị: -32768 / +8388607
-        stream::Ring r(fb, N + 10); stream::Feeder f(r, 48000); f.enableGain(2, bps, -40.0); f.enableBitPerfect(); CHECK(f.bitPerfect(), "bp: da bat"); f.setHold(false);
-        r.write(src.data(), N); std::vector<uint8_t> out(size_t(40) * fb * 8), all; uint32_t pb[40]; uint64_t got = 0;
-        while (got < N) { auto q = f.fillUrb(out.data(), 40, pb); f.onUrbCompleted(q); size_t nbytes = size_t(q.realFrames) * fb; all.insert(all.end(), out.begin(), out.begin() + nbytes); got += q.realFrames; if (!q.realFrames) break; }
-        const uint32_t fade = 2400 + 400;   // 50 ms + du
-        bool exact = all.size() == src.size() && std::memcmp(all.data() + size_t(fade) * fb, src.data() + size_t(fade) * fb, (all.size() - size_t(fade) * fb)) == 0;
-        CHECK(exact, bps == 2 ? "bp 16-bit: sau fade-in moi byte == nguon" : "bp 24-bit: sau fade-in moi byte == nguon");
-        CHECK(f.untouchedFrames() >= N - 2500 && f.touchedFrames() <= 2500, "bp: dem khung nguyen ven / qua gain hop ly (fade-in <= 50 ms)");
-        // thoát: về -40 dB, mượt (<= ~0,3 s), kẹp -20 dB
-        stream::Ring r2(fb, N + 10); stream::Feeder g(r2, 48000); g.enableGain(2, bps, -40.0); g.enableBitPerfect(); g.setHold(false);
-        std::vector<uint8_t> flat(size_t(N) * fb); for (size_t i = 0; i < flat.size(); i += bps) { if (bps == 2) { int16_t v = 10000; std::memcpy(&flat[i], &v, 2); } else { flat[i] = 0x10; flat[i + 1] = 0x27; flat[i + 2] = 0; } }
-        r2.write(flat.data(), N); for (int u = 0; u < 30; u++) g.fillUrb(out.data(), 40, pb);
-        g.disableBitPerfect(-40.0); CHECK(!g.bitPerfect(), "bp: da tat");
-        for (int u = 0; u < 400; u++) g.fillUrb(out.data(), 40, pb);
-        int vv = bps == 2 ? int(((const int16_t*)out.data())[0]) : int(out[0] | (out[1] << 8) | (out[2] << 16));
-        CHECK(bps == 2 ? (vv >= 99 && vv <= 101) : (vv >= 99 && vv <= 101), "bp: thoat ve -40 dB dung dich (10000 -> ~100)");
-        g.setGainDb(+10.0); for (int u = 0; u < 60; u++) g.fillUrb(out.data(), 40, pb);
-        int cl = bps == 2 ? int(((const int16_t*)out.data())[0]) : int(out[0] | (out[1] << 8) | (out[2] << 16)); CHECK(cl >= 999 && cl <= 1001, "bp: sau khi thoat, +10 dB lai bi kep -20 dB (~1000)");
-    }
-    { stream::Ring r(4, 100); stream::Feeder f(r, 48000); f.enableBitPerfect(); CHECK(!f.bitPerfect(), "bp: khong bat duoc khi chua enableGain"); }
     printf(fails ? "CO LOI: %d\n" : "TAT CA DAT\n", fails); return fails ? 1 : 0;
 }

@@ -125,12 +125,11 @@ void runLoop(Sess* s) {
 }
 
 std::string stats(Sess* s) {
-    char b[512];
-    snprintf(b, sizeof b, "URB=%ld lỗiURB=%ld lỗiGói=%ld trễMax=%.1fms >20ms=%ld >40ms=%ld >80ms=%ld treoMin=%d underrun(đợt=%u khung=%llu) thật=%llu lặng=%llu vịtrí=%llu 0dB(%s nguyênVẹn=%llu quaGain=%llu)",
+    char b[400];
+    snprintf(b, sizeof b, "URB=%ld lỗiURB=%ld lỗiGói=%ld trễMax=%.1fms >20ms=%ld >40ms=%ld >80ms=%ld treoMin=%d underrun(đợt=%u khung=%llu) thật=%llu lặng=%llu vịtrí=%llu",
              s->urbs.load(), s->urbErr.load(), s->pktErr.load(), s->gapMaxUs.load() / 1000.0, s->gap20.load(), s->gap40.load(), s->gap80.load(),
              s->minOut.load() == 1000 ? -1 : s->minOut.load(), s->underEv.load(), (unsigned long long)s->underFr.load(),
-             (unsigned long long)s->real.load(), (unsigned long long)s->silence.load(), (unsigned long long)s->feeder.positionFrames(), s->feeder.bitPerfect() ? "BẬT" : "tắt",
-             (unsigned long long)s->feeder.untouchedFrames(), (unsigned long long)s->feeder.touchedFrames());
+             (unsigned long long)s->real.load(), (unsigned long long)s->silence.load(), (unsigned long long)s->feeder.positionFrames());
     return b;
 }
 }  // namespace
@@ -177,9 +176,6 @@ JNIEXPORT jint JNICALL Java_com_grape_play_UsbIsoNative_streamLastStallMs(JNIEnv
 JNIEXPORT jint JNICALL Java_com_grape_play_UsbIsoNative_streamUnderrunEvents(JNIEnv*, jclass) { std::lock_guard<std::mutex> l(gMu); return g ? (jint)g->underEv.load() : 0; }
 // P2.4: đổi mức (dB) khi đang phát; native kẹp [-60, -20] dB và làm mượt.
 JNIEXPORT void JNICALL Java_com_grape_play_UsbIsoNative_streamSetGain(JNIEnv*, jclass, jfloat db) { std::lock_guard<std::mutex> l(gMu); if (g) g->feeder.setGainDb((double)db); }
-// P2.11: chế độ 0 dB. Bật: gọi ngay sau streamOpen (trước khi phát). Tắt: về mức dB (kẹp [-60,-20]).
-JNIEXPORT void JNICALL Java_com_grape_play_UsbIsoNative_streamSetBitPerfect(JNIEnv*, jclass, jboolean on, jfloat db) { std::lock_guard<std::mutex> l(gMu); if (!g) return; if (on) g->feeder.enableBitPerfect(); else g->feeder.disableBitPerfect((double)db); }
-JNIEXPORT jboolean JNICALL Java_com_grape_play_UsbIsoNative_streamBitPerfect(JNIEnv*, jclass) { std::lock_guard<std::mutex> l(gMu); return g ? (jboolean)g->feeder.bitPerfect() : (jboolean)0; }
 JNIEXPORT jboolean JNICALL Java_com_grape_play_UsbIsoNative_streamHeldSilent(JNIEnv*, jclass) { std::lock_guard<std::mutex> l(gMu); return g ? (jboolean)g->feeder.heldSilent() : (jboolean)1; }
 JNIEXPORT void JNICALL Java_com_grape_play_UsbIsoNative_streamExpectSilence(JNIEnv*, jclass, jboolean v) { std::lock_guard<std::mutex> l(gMu); if (g) g->feeder.setExpectSilence(v != 0); }
 // "" nếu ổn; khác rỗng = lý do lỗi (rút thiết bị, SUBMIT/REAP lỗi...).

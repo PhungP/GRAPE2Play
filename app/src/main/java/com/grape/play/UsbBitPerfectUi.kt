@@ -112,14 +112,12 @@ fun UsbDiagnosticSection() {
         // P2.2: phát nhạc thật 16-bit 44,1/48 kHz thẳng tới DAC (thử nghiệm ẩn). Mặc định TẮT.
         var excl by remember { mutableStateOf(AudioSettings.usbExcl) }
         var exclDb by remember { mutableStateOf(AudioSettings.usbExclDb) }
-        var bp by remember { mutableStateOf(AudioSettings.usbExclBp) }
-        var showBpWarn by remember { mutableStateOf(false) }
-        T(s("P2.2 (THỬ NGHIỆM, chỉ DAC 06cb:1594): phát NHẠC THẬT 16/24-bit 44,1/48/96 kHz thẳng tới DAC, bỏ qua AudioTrack. Âm lượng hệ thống KHÔNG có tác dụng lên đường này: phím âm lượng (cả khi tắt màn hình/chạy nền) chỉnh mức riêng, mỗi bước 2 dB, từ -50 đến -20 dB, mặc định -40 dB; trong lúc chạy, âm lượng nhạc hệ thống được giữ nguyên mức cũ. BỎ TAI NGHE RA KHỎI TAI khi bật/đổi bài đầu tiên. Không dùng EQ (bật EQ sẽ tự về AudioTrack). Không phải bit-perfect (có gain). Định dạng khác, DAC khác hoặc khi luồng USB khựng/lỗi lặp lại: tự dùng AudioTrack. Máy có thể nóng hơn bình thường: nếu thấy nóng, hãy tắt. Khi gặp lỗi: bấm GỬI LOG S3 rồi gửi file log kèm giờ và mô tả. Đầu ra ưu tiên phải là USB DAC và cần cấp quyền USB.", "P2.2 (EXPERIMENTAL, only the 06cb:1594 DAC): plays REAL MUSIC 16/24-bit 44.1/48/96 kHz straight to the DAC, bypassing AudioTrack. System volume has NO effect on this path: the volume keys (also with the screen off or in the background) change a separate level in 2 dB steps from -50 to -20 dB, default -40 dB; while it runs, the system music volume is kept at its old level. TAKE HEADPHONES OFF YOUR EARS when enabling/changing the first track. No EQ (turning EQ on falls back to AudioTrack). Not bit-perfect (has gain). Other formats, other DACs or repeated USB stalls/errors: AudioTrack is used automatically. The phone may run warmer than usual: turn it off if it gets hot. On problems: tap SEND S3 LOG and send the log file with the time and a description. The preferred output must be the USB DAC and USB permission is required."), 14, C.Gold, lines = 12)
+        T(s("P2.2 (THỬ NGHIỆM, chỉ DAC 06cb:1594): phát NHẠC THẬT 16/24-bit 44,1/48/96 kHz thẳng tới DAC, bỏ qua AudioTrack. Âm lượng hệ thống KHÔNG có tác dụng lên đường này: phím âm lượng (cả khi tắt màn hình/chạy nền) chỉnh mức riêng, mỗi bước 2 dB, từ -50 đến -20 dB, mặc định -40 dB; trong lúc chạy, âm lượng nhạc hệ thống được giữ nguyên mức cũ. BỎ TAI NGHE RA KHỎI TAI khi bật/đổi bài đầu tiên. Không dùng EQ (bật EQ sẽ tự về AudioTrack). Không phải bit-perfect (có gain). Định dạng khác, DAC khác hoặc khi luồng USB khựng/lỗi lặp lại: tự dùng AudioTrack. CẢNH BÁO: đã có báo cáo DAC rất nóng và hỏng thiết bị khi thử tính năng này. Nếu DAC hoặc máy nóng, RÚT DAC NGAY và tắt P2.2; chỉ dùng mức nhỏ, không dùng tai nghe trở kháng thấp. Khi gặp lỗi: bấm GỬI LOG S3 rồi gửi file log kèm giờ và mô tả. Đầu ra ưu tiên phải là USB DAC và cần cấp quyền USB.", "P2.2 (EXPERIMENTAL, only the 06cb:1594 DAC): plays REAL MUSIC 16/24-bit 44.1/48/96 kHz straight to the DAC, bypassing AudioTrack. System volume has NO effect on this path: the volume keys (also with the screen off or in the background) change a separate level in 2 dB steps from -50 to -20 dB, default -40 dB; while it runs, the system music volume is kept at its old level. TAKE HEADPHONES OFF YOUR EARS when enabling/changing the first track. No EQ (turning EQ on falls back to AudioTrack). Not bit-perfect (has gain). Other formats, other DACs or repeated USB stalls/errors: AudioTrack is used automatically. WARNING: a very hot DAC and damaged equipment have been reported with this feature. If the DAC or phone gets hot, UNPLUG THE DAC AT ONCE and turn P2.2 off; use low levels only and avoid low-impedance earphones. On problems: tap SEND S3 LOG and send the log file with the time and a description. The preferred output must be the USB DAC and USB permission is required."), 14, C.Gold, lines = 12)
         Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
             GhostButton(if (excl) "P2.2: ĐANG BẬT (bấm để tắt)" else "P2.2: ĐANG TẮT (bấm để bật)") {
                 excl = !excl; AudioSettings.usbExcl = excl; ExclusiveUsb.note(ctx, "Cờ P2.2 " + (if (excl) "BẬT" else "TẮT") + "; lý do hiện tại: " + (ExclusiveUsb.whyNot(ctx) ?: "đủ điều kiện"))
                 if (excl) { ExclusiveUsb.clearDegraded(); ExclusiveUsb.resetLevel(); exclDb = AudioSettings.usbExclDb; ExclusiveUsb.askPermissionIfNeeded(ctx) }
-                if (!excl) { ExclusiveUsb.closeAll(); bp = false }
+                if (!excl) ExclusiveUsb.closeAll()
                 runCatching { Playback.applySettings() }
                 msg = if (excl) "P2.2 BẬT: đang áp dụng; phát một bài 16-bit 44,1/48 kHz (đầu ra ưu tiên phải là USB DAC, cần quyền USB)." else "P2.2 TẮT: quay về AudioTrack."
             }
@@ -129,24 +127,8 @@ fun UsbDiagnosticSection() {
             GhostButton("MỨC + (lớn hơn)") {
                 exclDb = ExclusiveUsb.stepLevel(ctx, +2); msg = "Mức nghe: ${exclDb} dB" + (if (exclDb == -20) " (tối đa)." else ".") + " Cẩn thận với tai nghe."
             }
-            T(if (bp) "0 dB" else "${exclDb} dB", 14, C.Gold)
+            T("${exclDb} dB", 14, C.Gold)
         }
-        // P2.11: chế độ 0 dB (bit-perfect phía app) - phải qua hộp cảnh báo; tự tắt khi khởi động lại app.
-        if (excl) Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-            GhostButton(if (bp) "BIT-PERFECT 0 dB: ĐANG BẬT (bấm để tắt)" else "BIT-PERFECT 0 dB: ĐANG TẮT (bấm để bật, có cảnh báo)") {
-                if (bp) { ExclusiveUsb.resetLevel(); ExclusiveUsb.closeAll(); bp = false; exclDb = AudioSettings.usbExclDb; runCatching { Playback.applySettings() }; msg = "Đã tắt chế độ 0 dB, về -40 dB." }
-                else showBpWarn = true
-            }
-        }
-        if (showBpWarn) BitPerfectWarningDialog(
-            onConfirm = {
-                showBpWarn = false
-                ExclusiveUsb.closeAll(); AudioSettings.usbExclBp = true; bp = true; ExclusiveUsb.note(ctx, "Cờ 0 dB (BIT-PERFECT) BẬT sau hộp cảnh báo")
-                runCatching { Playback.applySettings() }
-                msg = "0 dB BẬT: BỎ TAI NGHE RA KHỎI TAI. Phát một bài 16/24-bit. Bấm giảm âm lượng để thoát."
-            },
-            onCancel = { showBpWarn = false },
-        )
         // S3c: phục hồi DAC sau khi S3 bị ngắt đột ngột (kill app). Không gửi âm thanh.
         if (UsbClaimProbe.s3Interrupted(ctx)) T(s("Phát hiện lần chạy USB trước bị ngắt đột ngột. App sẽ tự phục hồi DAC khi thấy DAC (có thể hiện hộp thoại quyền USB, hãy cho phép). Nếu nhạc thường vẫn không có tiếng, bấm PHỤC HỒI DAC (S3c).", "The previous USB run was cut off. The app will recover the DAC automatically when it sees it (a USB permission dialog may appear, allow it). If normal playback is still silent, press RECOVER DAC (S3c)."), 14, C.Gold, lines = 3)
         Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {

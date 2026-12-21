@@ -98,11 +98,7 @@ public:
             uint32_t want = n;
             if (holdReq) want = ramp_ <= 0.0 ? 0 : std::min<uint32_t>(n, uint32_t(std::ceil(ramp_ / step_)));   // giữ: chỉ tiêu đúng đoạn fade-out rồi dừng đọc ring
             uint32_t got = want ? ring_.read(dst + off, want) : 0;
-            if (gainOn_ && got) {
-                // P2.11 chế độ 0 dB: ở trạng thái ổn định (gain = 1,0, không fade, không giữ) KHÔNG nhân/làm tròn gì cả: mẫu ra == mẫu vào từng bit.
-                if (bp_.load(std::memory_order_relaxed) && !holdReq && ramp_ == 1.0 && gain_ == 1.0 && gainTarget_.load(std::memory_order_relaxed) == 1.0f) untouchedFrames_ += got;
-                else { applyGain(dst + off, got, holdReq); touchedFrames_ += got; }
-            }
+            if (gainOn_ && got) applyGain(dst + off, got, holdReq);
             if (got < n) {
                 std::memset(dst + off + size_t(got) * fb_, 0, size_t(n - got) * fb_);
                 f.silenceFrames += n - got;
@@ -132,13 +128,6 @@ public:
         gainOn_ = channels >= 1 && (bytesPerSample == 2 || bytesPerSample == 3) && fb_ == channels * bytesPerSample;
     }
     bool gainEnabled() const { return gainOn_; }
-    // P2.11: chế độ 0 dB ("bit-perfect phía app"). enableBitPerfect() gọi ngay sau enableGain khi mở phiên: gain = 1,0 NGAY (phiên bắt đầu ở trạng thái GIỮ im lặng nên
-    // không có bước nhảy nghe được); disableBitPerfect(dB) thoát về mức dB (đã kẹp [-60,-20]) và lõi tự làm mượt (<= ~0,3 s từ 0 dB xuống). Chỉ bước này được vượt kMaxMusicGainDb.
-    void enableBitPerfect() { if (!gainOn_) return; gain_ = 1.0; gainTarget_.store(1.0f, std::memory_order_relaxed); bp_.store(true, std::memory_order_relaxed); }
-    void disableBitPerfect(double db) { bp_.store(false, std::memory_order_relaxed); setGainDb(db); }
-    bool bitPerfect() const { return bp_.load(std::memory_order_relaxed); }
-    uint64_t untouchedFrames() const { return untouchedFrames_; }   // khung gửi đi nguyên vẹn (bit-exact so với ring)
-    uint64_t touchedFrames() const { return touchedFrames_; }       // khung đã qua gain/fade
     // P2.4: đổi mức khi đang phát (gọi từ luồng bất kỳ). Luôn bị kẹp vào [kMinMusicGainDb, kMaxMusicGainDb]; lõi tự làm mượt.
     void setGainDb(double db) {
         if (!(db == db)) db = kMinMusicGainDb;
@@ -187,8 +176,6 @@ private:
     std::atomic<uint64_t> pos_{0};
     bool gainOn_ = false; uint32_t chan_ = 0, bps_ = 0; double gain_ = 0.0, gstep_ = 0.0, step_ = 1.0, ramp_ = 0.0;
     std::atomic<float> gainTarget_{0.0f};
-    std::atomic<bool> bp_{false};
-    uint64_t untouchedFrames_ = 0, touchedFrames_ = 0;
     std::atomic<bool> hold_{false}, heldSilent_{false};
 };
 

@@ -20,8 +20,6 @@ object AudioSettings {
         get() = ::sp.isInitialized && sp.getBoolean("usbExcl", false)
         set(v) { sp.edit().putBoolean("usbExcl", v).apply() }
     /** P2.2: mức gain cố định (dB) của đường độc quyền, kẹp -50..-20 (native cũng kẹp <= -20). Mặc định -30. */
-    /** P2.11: chế độ 0 dB (bit-perfect phía app) của đường USB độc quyền. CHỈ TRONG BỘ NHỚ: không lưu, tự tắt khi khởi động lại app. */
-    @Volatile var usbExclBp: Boolean = false
     var usbExclDb: Int
         get() = if (::sp.isInitialized) sp.getInt("usbExclDb", -40).coerceIn(-50, -20) else -40
         set(v) { sp.edit().putInt("usbExclDb", v.coerceIn(-50, -20)).apply() }
