@@ -145,7 +145,18 @@ object ExclusiveUsb {
 
     fun closeAll() = synchronized(lock) { session?.close(); session = null }
 
+    /** Gọi từ ExclusiveAudioSink.play()/pause(): ghi nhận giai đoạn STREAMING (đang phát) / READY (giữ im lặng, luồng URB vẫn chạy). Không có tác dụng phụ lên phần cứng. */
+    fun notePlaying(playing: Boolean) = synchronized(lock) { session?.phase(if (playing) UsbSessionState.S.STREAMING else UsbSessionState.S.READY) }
+
     private class Session(val ctx: Context, val rate: Int, val bps: Int) {
+        private val state = UsbSessionState(SystemClock.elapsedRealtime())
+        /** Chuyển giai đoạn + ghi log (kèm tổng thời gian im lặng/đang phát). Chuyển bất hợp lệ được ghi lại nhưng không chặn. */
+        fun phase(to: UsbSessionState.S) {
+            val now = SystemClock.elapsedRealtime(); val from = state.current()
+            if (from == to) return
+            if (state.to(to, now)) P22Log.add(ctx, "[GIAI ĐOẠN] $from -> $to · im lặng(DAC vẫn nhận gói)=${state.silentMs(now) / 1000} s, đang phát=${state.streamingMs(now) / 1000} s")
+            else P22Log.add(ctx, "[GIAI ĐOẠN] BẤT HỢP LỆ $from -> $to (bỏ qua)")
+        }
         private val um = ctx.getSystemService(Context.USB_SERVICE) as UsbManager
         private val dev: UsbDevice = um.deviceList.values.first { it.vendorId == VID && it.productId == PID }
         private var conn: UsbDeviceConnection? = null
@@ -166,8 +177,10 @@ object ExclusiveUsb {
             P22Log.add(ctx, "=== P2.3 mở phiên: $rate Hz ${bps * 8}-bit stereo, gain ${AudioSettings.usbExclDb} dB (native kẹp <= -20 dB; KHÔNG phải bit-perfect) ===")
             UsbClaimProbe.markRunning(ctx)   // trước khi claim: nếu app bị kill giữa chừng, P2.1 sẽ tự phục hồi
             try {
+                phase(UsbSessionState.S.DEVICE_DETECTED)
                 val c = um.openDevice(dev) ?: error("openDevice thất bại")
                 conn = c
+                phase(UsbSessionState.S.USB_PERMISSION_GRANTED)
                 val raw = c.rawDescriptors
                 val ifs = (0 until dev.interfaceCount).map { dev.getInterface(it) }
                 val ac = ifs.firstOrNull { it.id == 0 && it.interfaceClass == UsbConstants.USB_CLASS_AUDIO } ?: error("không thấy interface 0")
@@ -175,10 +188,12 @@ object ExclusiveUsb {
                 val altNum = if (bps == 3) 2 else 1
                 val alt1 = ifs.firstOrNull { it.id == 1 && it.alternateSetting == altNum } ?: error("không thấy interface 1 alt $altNum")
                 st1 = s1
+                phase(UsbSessionState.S.DESCRIPTORS_PARSED)
                 val ep = (0 until alt1.endpointCount).map { alt1.getEndpoint(it) }.firstOrNull { it.type == UsbConstants.USB_ENDPOINT_XFER_ISOC && it.direction == UsbConstants.USB_DIR_OUT } ?: error("không thấy endpoint iso OUT ở alt $altNum")
                 if (!c.claimInterface(ac, true)) error("claim interface 0 thất bại") else claimed.add(ac)
                 if (!c.claimInterface(s1, true)) error("claim interface 1 thất bại") else claimed.add(s1)
                 if (!c.setInterface(alt1)) error("setInterface alt $altNum thất bại")
+                phase(UsbSessionState.S.INTERFACE_CLAIMED)
                 val ids = UsbClockProbe.findClocks(raw)
                 if (ids.size < 2) error("không tìm thấy clock")
                 acNum = ids[0]; clk = ids[1]
@@ -190,6 +205,7 @@ object ExclusiveUsb {
                 P22Log.add(ctx, "SET_CUR clock $clk=$rate -> ${setRate(c, rate)}")
                 val now = cur(c)
                 if (now != rate) error("clock không về $rate (đọc lại $now)")
+                phase(UsbSessionState.S.CLOCK_CONFIGURED)
                 if (prevMute == 1) P22Log.add(ctx, "Đang tắt tiếng -> bỏ tắt tiếng tạm: ${setByte(c, UsbClockProbe.wValueMute(), muteIdx, 0)}")
                 val ringFrames = rate   // 1 s (P2.6: hàng đợi URB 320 ms rút từ ring)
                 val r = UsbIsoNative.streamOpen(c.fileDescriptor, ep.address, ep.maxPacketSize, rate, 2, bps, ringFrames, AudioSettings.usbExclDb.toFloat())
@@ -198,6 +214,7 @@ object ExclusiveUsb {
                 try { wl = (ctx.getSystemService(Context.POWER_SERVICE) as PowerManager).newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "GRAPE2Play:usb-p22").also { it.acquire(6 * 3600_000L) } } catch (e: Exception) { P22Log.add(ctx, "Không giữ được wakelock: ${e.message}") }
                 try { val tid = UsbIsoNative.streamTid(); if (tid > 0) { Process.setThreadPriority(tid, Process.THREAD_PRIORITY_URGENT_AUDIO); P22Log.add(ctx, "Luồng USB tid=$tid ưu tiên=${Process.getThreadPriority(tid)}") } } catch (e: Exception) { P22Log.add(ctx, "Không đặt được ưu tiên luồng: ${e.message}") }
                 P22Log.add(ctx, "Phiên sẵn sàng (đang GIỮ im lặng tới khi bấm phát)")
+                phase(UsbSessionState.S.READY)
                 statsRun = true
                 MediaSessionBridge.setExclusiveVolume(true)   // P2.5: phím âm lượng cứng chỉnh mức khi ở nền/tắt màn hình
                 SilentKeepTrack.start(ctx)   // P2.7
@@ -213,18 +230,20 @@ object ExclusiveUsb {
                             if (st > lastStalls) { P22Log.add(ctx, "KHỰNG luồng USB ~${UsbIsoNative.streamLastStallMs()} ms (lần ${st}) · " + appState(ctx)); repeat(st - lastStalls) { if (health.onStall(now)) bad = true }; lastStalls = st }
                             if (un > lastUnder) { P22Log.add(ctx, "Underrun mới: ${un - lastUnder} đợt · " + appState(ctx)); if (health.onUnderrun(now, un - lastUnder)) bad = true; lastUnder = un }
                             if (bad) { degrade(ctx, "luồng USB khựng/underrun lặp lại (>= ${ExclusiveHealthPolicy.STALLS} khựng hoặc ${ExclusiveHealthPolicy.UNDERRUNS} underrun trong 10 phút)"); break }
-                            if (++n % 120 == 0) P22Log.add(ctx, "Số liệu giữa phiên: " + UsbIsoNative.streamStats() + " · " + appState(ctx) + " · " + batteryState(ctx))
+                            if (++n % (if (n < 600) 30 else 120) == 0) P22Log.add(ctx, "Số liệu giữa phiên: " + UsbIsoNative.streamStats() + " · " + appState(ctx) + " · " + batteryState(ctx))
                         } catch (_: Throwable) {}
                     }
                 }, "p22-stats").also { it.isDaemon = true }.start()
             } catch (e: Exception) {
                 P22Log.add(ctx, "Mở thất bại: ${e.message} -> dọn dẹp")
+                phase(UsbSessionState.S.ERROR)
                 close(); throw e
             }
         }
 
         fun close() {
             statsRun = false
+            phase(UsbSessionState.S.STOPPING)
             MediaSessionBridge.setExclusiveVolume(false)
             SilentKeepTrack.stop(ctx)
             VolumeDiag.stop(ctx)
@@ -240,6 +259,7 @@ object ExclusiveUsb {
             conn = null; claimed.clear()
             try { if (wl?.isHeld == true) wl?.release() } catch (_: Exception) {}
             UsbClaimProbe.clearRunning(ctx)
+            phase(UsbSessionState.S.RELEASED)
             P22Log.add(ctx, "Đã đóng phiên USB, nhả DAC cho hệ thống")
         }
     }

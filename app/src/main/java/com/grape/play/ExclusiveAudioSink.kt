@@ -117,8 +117,8 @@ class ExclusiveAudioSink(
         return s.startMediaUs + maxOf(0L, played - s.startFrame) * 1_000_000L / rate
     }
 
-    override fun play() { playing = true; val w = writer; if (w != null) w.setHold(false) else fallback.play() }
-    override fun pause() { playing = false; val w = writer; if (w != null) w.setHold(true) else fallback.pause() }
+    override fun play() { playing = true; val w = writer; if (w != null) { w.setHold(false); ExclusiveUsb.notePlaying(true) } else fallback.play() }
+    override fun pause() { playing = false; val w = writer; if (w != null) { w.setHold(true); ExclusiveUsb.notePlaying(false) } else fallback.pause() }
     override fun handleDiscontinuity() { if (excl) needSeg = true else fallback.handleDiscontinuity() }
 
     @Throws(AudioSink.InitializationException::class, AudioSink.WriteException::class)
