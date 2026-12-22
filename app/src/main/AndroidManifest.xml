@@ -27,12 +27,13 @@
     <application
         android:allowBackup="false"
         android:usesCleartextTraffic="true"
-        android:label="GRAPE2Play"
+        android:label="@string/chooser_label"
         android:icon="@drawable/ic_launcher"
         android:banner="@drawable/banner"
         android:theme="@style/Theme.GRAPEPlay">
         <activity
             android:name=".MainActivity"
+            android:label="GRAPE2Play"
             android:exported="true"
             android:launchMode="singleTask"
             android:configChanges="orientation|screenSize|keyboard|keyboardHidden|navigation|uiMode|density">

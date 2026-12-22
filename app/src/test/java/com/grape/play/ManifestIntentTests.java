@@ -40,14 +40,17 @@ public class ManifestIntentTests {
         assertTrue(attrs(f, "category", "android:name").contains("android.intent.category.LAUNCHER"));
         assertTrue(attrs(f, "data", "android:mimeType").isEmpty());
     }
-    @Test public void chooserLabelBreaksButAppLabelStaysSearchable() throws Exception {
+    @Test public void chooserLabelBreaksButLauncherStaysSearchable() throws Exception {
         for (String a : new String[]{"android.intent.action.VIEW", "android.intent.action.SEND"})
             assertEquals("@string/chooser_label", filter(a).getAttribute("android:label"));
         File m = new File("src/main/AndroidManifest.xml");
         File f = new File("src/main/res/values/strings.xml");
         if (!m.exists()) { m = new File("app/src/main/AndroidManifest.xml"); f = new File("app/src/main/res/values/strings.xml"); }
         Element app = (Element) DocumentBuilderFactory.newInstance().newDocumentBuilder().parse(m).getElementsByTagName("application").item(0);
-        assertEquals("GRAPE2Play", app.getAttribute("android:label"));
+        assertEquals("@string/chooser_label", app.getAttribute("android:label"));
+        // Launcher và tìm kiếm lấy nhãn của activity: phải là chuỗi sạch.
+        Element act = (Element) app.getElementsByTagName("activity").item(0);
+        assertEquals("GRAPE2Play", act.getAttribute("android:label"));
         String v = DocumentBuilderFactory.newInstance().newDocumentBuilder().parse(f).getElementsByTagName("string").item(0).getTextContent();
         assertEquals("GRAPE\\u200B2Play", v);
     }
