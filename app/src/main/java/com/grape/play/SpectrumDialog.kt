@@ -256,7 +256,7 @@ fun ExitDialog(onStay: () -> Unit, onExit: () -> Unit) {
             Modifier.dlgFrac(0.3f).clip(RoundedCornerShape(14.dp)).background(C.Dlg).border(1.dp, C.Line, RoundedCornerShape(14.dp)).dlgPad(24, 16),
             verticalArrangement = Arrangement.spacedBy(8.dp),
         ) {
-            T("Thoát GRAPEPlay?", 20, serif = true)
+            T("Thoát GRAPE2Play?", 20, serif = true)
             T("Nhạc đang phát sẽ dừng và app sẽ đóng.", 13, C.Muted, lines = 2)
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp, Alignment.End)) {
                 Focusable(onExit, ring = Color(0xFFE5575A)) { T("Thoát", 14, Color(0xFFE5575A), Modifier.padding(18.dp, 7.dp), bold = true) }

@@ -180,12 +180,12 @@ private fun TvHomeCard() {
     Card {
         T("TRANG CHỦ TV", 13, C.Muted, spaced = true)
         T("Hiện nhanh trên màn hình chính của TV", 22)
-        T("Thêm hàng “GRAPEPlay” lên màn hình chính Android TV: bài yêu thích và nhạc phát gần đây kèm ảnh bìa, bấm vào là phát ngay.", 15, C.Muted, lines = 3)
+        T("Thêm hàng “GRAPE2Play” lên màn hình chính Android TV: bài yêu thích và nhạc phát gần đây kèm ảnh bìa, bấm vào là phát ngay.", 15, C.Muted, lines = 3)
         FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
             Opt("Bật", on) { scope.launch { TvHome.enable(ctx); ctx.findActivity()?.let { TvHome.requestBrowsable(it) } } }
             Opt("Tắt", !on) { scope.launch { TvHome.disable(ctx) } }
         }
-        T("Nếu chưa thấy hàng này, vào Tuỳ chỉnh kênh trên màn hình chính của TV rồi bật “GRAPEPlay”.", 14, C.Muted, lines = 2)
+        T("Nếu chưa thấy hàng này, vào Tuỳ chỉnh kênh trên màn hình chính của TV rồi bật “GRAPE2Play”.", 14, C.Muted, lines = 2)
     }
 }
 

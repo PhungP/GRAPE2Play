@@ -111,7 +111,7 @@ fun LibraryScreen(hasPerm: Boolean, askPerm: () -> Unit, onNav: (Screen) -> Unit
             Box(Modifier.weight(1f).fillMaxWidth()) {
                 when {
                     !hasPerm && rawTracks.isEmpty() -> Column(verticalArrangement = Arrangement.spacedBy(16.dp)) {
-                        T("GRAPEPlay cần quyền đọc bộ nhớ để tìm nhạc trên TV/USB.", 26)
+                        T("GRAPE2Play cần quyền đọc bộ nhớ để tìm nhạc trên TV/USB.", 26)
                         Focusable(askPerm, Modifier.width(300.dp)) { T("Cấp quyền", 22, C.Gold, Modifier.padding(18.dp, 12.dp)) }
                         T("Hoặc thêm nguồn NAS ở menu “Nguồn nhạc”.", 18, C.Muted)
                     }

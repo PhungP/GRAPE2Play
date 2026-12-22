@@ -78,7 +78,7 @@ class MainActivity : ComponentActivity() {
         finishAndRemoveTask()
     }
 
-    /** Bấm một bài trên hàng GRAPEPlay ở trang chủ TV: phát bài đó (trong danh sách yêu thích / phát gần đây). */
+    /** Bấm một bài trên hàng GRAPE2Play ở trang chủ TV: phát bài đó (trong danh sách yêu thích / phát gần đây). */
     /** Launcher gửi extra "grape_open" = "library": mở màn thư viện (gọi cả ở onCreate và onNewIntent khi app đang chạy sẵn). */
     private fun handleOpen(i: Intent?) {
         if (i?.getStringExtra("grape_open") == "library") { i.removeExtra("grape_open"); openLib = true }

@@ -261,7 +261,7 @@ private fun MobileLibrary(hasPerm: Boolean, askPerm: () -> Unit, onNav: (Screen)
         Box(Modifier.weight(1f).fillMaxWidth()) {
             when {
                 !hasPerm && allTracks.isEmpty() -> Column(verticalArrangement = Arrangement.spacedBy(14.dp)) {
-                    T("GRAPEPlay cần quyền đọc nhạc trên máy để tìm bài hát.", 20, lines = 3)
+                    T("GRAPE2Play cần quyền đọc nhạc trên máy để tìm bài hát.", 20, lines = 3)
                     MButton("Cấp quyền", onClick = askPerm)
                     T("Hoặc bấm dấu + để dùng nhạc từ NAS / đám mây.", 15, C.Muted, lines = 2)
                 }

@@ -109,13 +109,13 @@ object Lang {
         "Phân tích phổ tần số" to "Spectrum analyzer", "Dải hiển thị" to "Range", "Toàn dải" to "Full range", "Giữ đỉnh" to "Peak hold",
         "Chưa có bài nào đang phát — hãy phát một bài để xem phổ." to "Nothing is playing — start a track to see the spectrum.",
         "Đang stream ra thiết bị khác nên app không có dữ liệu âm thanh để phân tích." to "Streaming to another device, so the app has no audio data to analyze.",
-        "Thoát GRAPEPlay?" to "Exit GRAPEPlay?", "Nhạc đang phát sẽ dừng và app sẽ đóng." to "Playback will stop and the app will close.", "Ở lại" to "Stay",
+        "Thoát GRAPE2Play?" to "Exit GRAPE2Play?", "Nhạc đang phát sẽ dừng và app sẽ đóng." to "Playback will stop and the app will close.", "Ở lại" to "Stay",
         "ĐANG PHÁT" to "NOW PLAYING", "NGUỒN NHẠC" to "SOURCES",
         // thư viện
         "Album" to "Albums", "Nghệ sĩ" to "Artists", "Thể loại" to "Genres", "Thư mục" to "Folders", "Bài hát" to "Songs",
         "+ Thêm nguồn" to "+ Add source", "Đầu ra âm thanh" to "Audio output", "Dừng quét" to "Stop scan", "Đang quét…" to "Scanning…",
         "Xem thư viện đã quét" to "View scanned library", "Duyệt thiết bị" to "Browse device",
-        "GRAPEPlay cần quyền đọc bộ nhớ để tìm nhạc trên TV/USB." to "GRAPE2Play needs storage permission to find music on the TV/USB.",
+        "GRAPE2Play cần quyền đọc bộ nhớ để tìm nhạc trên TV/USB." to "GRAPE2Play needs storage permission to find music on the TV/USB.",
         "Cấp quyền" to "Grant permission", "Hoặc bấm “+ Thêm nguồn” để dùng nhạc từ NAS." to "Or press “+ Add source” to use music from a NAS.",
         "Đang quét nhạc…" to "Scanning music…",
         "Không tìm thấy nhạc. Cắm USB rồi bấm “Quét lại”, hoặc thêm nguồn NAS." to "No music found. Plug in a USB drive and press “Rescan”, or add a NAS source.",
@@ -209,15 +209,15 @@ object Lang {
         // chạy ngầm
         "CHẠY NGẦM" to "BACKGROUND", "✓ Đã cho phép chạy ngầm" to "✓ Background playback allowed", "Chưa cho phép chạy ngầm" to "Background playback not allowed",
         "Cho phép để nhạc không bị TV ngắt khi bạn thoát ra màn hình chính hoặc dùng app khác." to "Allow so the TV does not cut the music when you go to the home screen or use another app.",
-        "Cấp quyền chạy ngầm" to "Allow background playback", "Cho phép GRAPEPlay chạy ngầm" to "Allow GRAPEPlay to run in the background",
+        "Cấp quyền chạy ngầm" to "Allow background playback", "Cho phép GRAPE2Play chạy ngầm" to "Allow GRAPE2Play to run in the background",
         "Để nhạc không bị ngắt khi bạn thoát ra màn hình chính, chuyển sang app khác hoặc khi TV dọn bộ nhớ, app cần quyền chạy ngầm. TV sẽ hiện hộp thoại xác nhận — hãy chọn “Cho phép” (Allow)." to "To keep the music going when you leave to the home screen, switch apps or the TV frees memory, the app needs background permission. The TV will show a confirmation dialog — choose “Allow”.",
         "Có thể đổi lại bất cứ lúc nào ở Cài đặt ▸ Chạy ngầm." to "You can change this any time in Settings ▸ Background.",
         "Để sau" to "Later", "Cho phép" to "Allow",
         // trang chủ TV
         "TRANG CHỦ TV" to "TV HOME", "Hiện nhanh trên màn hình chính của TV" to "Quick view on the TV home screen",
-        "Thêm hàng “GRAPEPlay” lên màn hình chính Android TV: bài yêu thích và nhạc phát gần đây kèm ảnh bìa, bấm vào là phát ngay." to "Adds a “GRAPEPlay” row to the Android TV home screen: favorite tracks and recently played music with cover art; select one to play right away.",
+        "Thêm hàng “GRAPE2Play” lên màn hình chính Android TV: bài yêu thích và nhạc phát gần đây kèm ảnh bìa, bấm vào là phát ngay." to "Adds a “GRAPE2Play” row to the Android TV home screen: favorite tracks and recently played music with cover art; select one to play right away.",
         "Bật" to "On", "Tắt" to "Off",
-        "Nếu chưa thấy hàng này, vào Tuỳ chỉnh kênh trên màn hình chính của TV rồi bật “GRAPEPlay”." to "If you do not see the row, open Customize channels on the TV home screen and turn on “GRAPEPlay”.",
+        "Nếu chưa thấy hàng này, vào Tuỳ chỉnh kênh trên màn hình chính của TV rồi bật “GRAPE2Play”." to "If you do not see the row, open Customize channels on the TV home screen and turn on “GRAPE2Play”.",
         // đầu ra mặc định
         "ĐẦU RA MẶC ĐỊNH KHI MỞ APP" to "DEFAULT OUTPUT AT APP START", "Giữ lựa chọn lần dùng trước" to "Keep the last used output",
         "Luôn bắt đầu bằng Mặc định hệ thống" to "Always start with System default",
@@ -243,9 +243,9 @@ object Lang {
         "Đã tải xong, sẵn sàng cài đặt." to "Downloaded, ready to install.", "Kiểm tra cập nhật" to "Check for updates",
         "Tải và cài đặt" to "Download and install", "Cài đặt ngay" to "Install now",
         "Chưa có file cập nhật, hãy tải lại." to "No update file yet, please download again.",
-        "Hãy bật “Cho phép từ nguồn này” cho GRAPEPlay, quay lại rồi bấm Cài đặt ngay." to "Turn on “Allow from this source” for GRAPEPlay, come back and tap Install now.",
-        "TV chưa cho phép cài từ nguồn ngoài. Vào Cài đặt TV ▸ Bảo mật và hạn chế ▸ Nguồn không xác định, bật cho GRAPEPlay." to "The TV does not allow installs from outside sources. Go to TV Settings ▸ Security & restrictions ▸ Unknown sources and enable GRAPEPlay.",
-        "Cập nhật được tải từ trang phát hành GitHub của GRAPEPlay. Bản mới sẽ cài đè, không mất nguồn nhạc và cài đặt." to "Updates are downloaded from the GRAPEPlay GitHub releases page. The new version installs over the old one and keeps your sources and settings.",
+        "Hãy bật “Cho phép từ nguồn này” cho GRAPE2Play, quay lại rồi bấm Cài đặt ngay." to "Turn on “Allow from this source” for GRAPE2Play, come back and tap Install now.",
+        "TV chưa cho phép cài từ nguồn ngoài. Vào Cài đặt TV ▸ Bảo mật và hạn chế ▸ Nguồn không xác định, bật cho GRAPE2Play." to "The TV does not allow installs from outside sources. Go to TV Settings ▸ Security & restrictions ▸ Unknown sources and enable GRAPE2Play.",
+        "Cập nhật được tải từ trang phát hành GitHub của GRAPE2Play. Bản mới sẽ cài đè, không mất nguồn nhạc và cài đặt." to "Updates are downloaded from the GRAPE2Play GitHub releases page. The new version installs over the old one and keeps your sources and settings.",
     )
 
     private val RULES: List<Pair<Regex, String>> = listOf(

@@ -25,7 +25,7 @@ import java.io.File
 import java.io.FileNotFoundException
 
 /**
- * Hàng "GRAPEPlay" trên màn hình chính Android TV (kênh xem trước / preview channel):
+ * Hàng "GRAPE2Play" trên màn hình chính Android TV (kênh xem trước / preview channel):
  * bài yêu thích + phát gần đây kèm ảnh bìa; bấm vào là phát ngay trong app.
  */
 object TvHome {
@@ -84,10 +84,17 @@ object TvHome {
 
     private fun ensureChannel(ctx: Context): Long? {
         val saved = channelId()
-        if (saved > 0 && channelExists(ctx, saved)) return saved
+        if (saved > 0 && channelExists(ctx, saved)) {
+            // Kênh tạo từ bản cũ còn mang tên "GRAPEPlay": đổi tên tại chỗ (không tạo kênh mới để giữ lựa chọn của người dùng trên TV)
+            if (!sp.getBoolean("chNamed", false)) runCatching {
+                ctx.contentResolver.update(TvContractCompat.buildChannelUri(saved), android.content.ContentValues().apply { put(TvContractCompat.Channels.COLUMN_DISPLAY_NAME, "GRAPE2Play") }, null, null)
+                sp.edit().putBoolean("chNamed", true).apply()
+            }
+            return saved
+        }
         val b = Channel.Builder()
         b.setType(TvContractCompat.Channels.TYPE_PREVIEW)
-        b.setDisplayName("GRAPEPlay")
+        b.setDisplayName("GRAPE2Play")
         b.setAppLinkIntent(Intent(ctx, MainActivity::class.java))
         val uri = ctx.contentResolver.insert(TvContractCompat.Channels.CONTENT_URI, b.build().toContentValues()) ?: return null
         val id = ContentUris.parseId(uri)

@@ -137,7 +137,7 @@ class PlaybackService : Service() {
             MediaSessionBridge.token?.let { style.setMediaSession(it) }
             return Notification.Builder(ctx, CHANNEL)
                 .setSmallIcon(android.R.drawable.ic_media_play)
-                .setContentTitle(t?.title ?: "GRAPEPlay")
+                .setContentTitle(t?.title ?: "GRAPE2Play")
                 .setContentText(t?.artist ?: "Đang chạy ngầm")
                 .setOngoing(true)
                 .setContentIntent(open)
@@ -227,7 +227,7 @@ fun BackgroundDialog(onAllow: () -> Unit, onLater: () -> Unit) {
             Modifier.dlgW(1000).dlgH(900).clip(RoundedCornerShape(16.dp)).background(C.Dlg).border(1.dp, C.Line, RoundedCornerShape(16.dp)).verticalScroll(rememberScrollState()).dlgPad(48, 36),
             verticalArrangement = Arrangement.spacedBy(16.dp),
         ) {
-            T("Cho phép GRAPEPlay chạy ngầm", 38, serif = true)
+            T("Cho phép GRAPE2Play chạy ngầm", 38, serif = true)
             if (LocalCompact.current) T("Để nhạc không bị ngắt khi bạn tắt màn hình, chuyển sang app khác hoặc hệ thống dọn bộ nhớ, app cần quyền chạy ngầm. Hệ thống sẽ hiện hộp thoại xác nhận — hãy chọn “Cho phép” (Allow).", 20, C.Muted, lines = 6)
             else T("Để nhạc không bị ngắt khi bạn thoát ra màn hình chính, chuyển sang app khác hoặc khi TV dọn bộ nhớ, app cần quyền chạy ngầm. TV sẽ hiện hộp thoại xác nhận — hãy chọn “Cho phép” (Allow).", 20, C.Muted, lines = 4)
             T("Có thể đổi lại bất cứ lúc nào ở Cài đặt ▸ Chạy ngầm.", 16, C.Muted)
