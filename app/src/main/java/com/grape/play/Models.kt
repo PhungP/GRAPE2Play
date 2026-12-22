@@ -19,7 +19,7 @@ data class Track(
 ) {
     val folder: String get() = if (dir.isNotEmpty()) "$src|$dir" else path.substringBeforeLast('/')
     val ext: String get() = if (format.isNotEmpty()) format else path.substringAfterLast('.', "").lowercase().let { if (it.length in 1..5) it else "" }
-    val sourceName: String get() = if (src == "local") (if (path.startsWith("/storage/emulated") || path.startsWith("/sdcard")) (if (Device.tv) "Bộ nhớ TV" else "Bộ nhớ máy") else "USB") else SourceStore.name(src)
+    val sourceName: String get() = if (src == "ext") "Tệp ngoài" else if (src == "local") (if (path.startsWith("/storage/emulated") || path.startsWith("/sdcard")) (if (Device.tv) "Bộ nhớ TV" else "Bộ nhớ máy") else "USB") else SourceStore.name(src)
 }
 
 data class AudioInfo(val sampleRate: Int, val bits: Int, val channels: Int, val bitrateKbps: Int, val enc: Int = ENC_UNKNOWN) {

@@ -107,6 +107,8 @@ class PlaybackService : Service() {
 
     companion object {
         const val ACTION_STOP = "com.grape.play.STOP"
+        /** Chỉ để giữ quyền đọc URI do app khác cấp (kèm clipData); không điều khiển phát. */
+        const val ACTION_HOLD = "com.grape.play.HOLD"
         const val ACTION_TOGGLE = "com.grape.play.TOGGLE"
         const val ACTION_NEXT = "com.grape.play.NEXT"
         const val ACTION_PREV = "com.grape.play.PREV"

@@ -48,7 +48,7 @@ object ExclusiveUsb {
 
     /** null = có thể dùng đường độc quyền ngay; khác null = lý do phải dùng AudioTrack. Không có tác dụng phụ. */
     fun whyNot(ctx: Context): String? {
-        if (!AudioSettings.usbExcl) return "chế độ thử nghiệm P2.2 đang tắt"
+        if (!AudioSettings.usbExcl || !TesterMode.unlocked) return "chế độ thử nghiệm P2.2 đang tắt"
         degraded?.let { return "đã tự lùi về AudioTrack: $it" }
         if (Build.VERSION.SDK_INT < 31) return "Android < 12"
         if (Build.SUPPORTED_64_BIT_ABIS.isEmpty()) return "máy không phải 64-bit"

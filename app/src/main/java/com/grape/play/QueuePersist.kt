@@ -20,6 +20,8 @@ object QueuePersist {
     private var dir: File? = null
     private var started = false
     private val session = QueueSession()
+    /** Hoàn tất khi bước khôi phục lúc khởi động đã xong (dù có hay không có gì để khôi phục). */
+    val restored = CompletableDeferred<Unit>()
     private val seeks = MutableSharedFlow<Unit>(extraBufferCapacity = 1, onBufferOverflow = BufferOverflow.DROP_OLDEST)
     private fun queueFile() = File(dir, "queue.grq")
     private fun stateFile() = File(dir, "queue_state.grs")
@@ -39,7 +41,7 @@ object QueuePersist {
         if (started) return
         started = true
         dir = ctx.applicationContext.filesDir
-        scope.launch { restore() }
+        scope.launch { try { restore() } finally { restored.complete(Unit) } }
         scope.launch {
             combine(Playback.queue, Playback.index, Playback.shuffle, Playback.repeat, Playback.playing) { q, _, _, _, _ -> session.observe(q.isNotEmpty()) }
                 .debounce(400).collect { save() }
@@ -54,6 +56,8 @@ object QueuePersist {
     /** Chụp trạng thái trên luồng chính, ghi ở luồng nền. */
     private fun save() {
         val q = Playback.queue.value
+        // Đang nghe tệp mở từ app khác (quyền đọc chỉ tạm thời): giữ nguyên bản đã lưu của hàng đợi thư viện.
+        if (q.getOrNull(Playback.index.value)?.src == EXT_SRC) return
         val plan = session.plan(q, q.size, Playback.index.value)
         if (plan.action == QueueSession.Action.SKIP) return
         if (plan.action == QueueSession.Action.WRITE_EMPTY) {

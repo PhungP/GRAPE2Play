@@ -84,6 +84,18 @@ class MainActivity : ComponentActivity() {
         if (i?.getStringExtra("grape_open") == "library") { i.removeExtra("grape_open"); openLib = true }
     }
 
+    private var scanDeferred = false
+    private var startedOnce = false
+
+    /** Mở/chia sẻ file âm thanh từ ứng dụng khác. Đánh dấu đã xử lý để mở lại từ danh sách gần đây không phát lại. */
+    private fun handleExternal(i: Intent?) {
+        if (!ExternalAudio.isExternal(i) || i == null) return
+        if (i.flags and Intent.FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY != 0) return
+        val uris = ExternalAudio.uris(i)
+        setIntent(Intent(this, MainActivity::class.java))
+        lifecycleScope.launch { if (ExternalAudio.open(this@MainActivity, uris)) openNow = true }
+    }
+
     private fun handleLaunch(i: Intent?) {
         val path = i?.getStringExtra(TvHome.EXTRA_PATH) ?: return
         val list = i.getStringExtra(TvHome.EXTRA_LIST) ?: ""
@@ -104,6 +116,7 @@ class MainActivity : ComponentActivity() {
         setIntent(intent)
         handleOpen(intent)
         handleLaunch(intent)
+        handleExternal(intent)
     }
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -125,7 +138,10 @@ class MainActivity : ComponentActivity() {
         handleOpen(intent)
         handleLaunch(intent)
         Library.restoreCacheAsync(applicationContext, perm)       // thư viện NAS/đám mây hiện ngay từ bản đã lưu, kể cả khi chưa/không có quyền bộ nhớ
-        if (perm) Library.startupScanAsync(applicationContext)    // luôn kiểm tra nhu cầu quét khi khởi động (một lần/tiến trình), không phụ thuộc cache đã nạp trước hay chưa
+        // Khởi động do mở file từ app khác: phát ngay, không hỏi quyền bộ nhớ và chưa quét thư viện (quét ở lần quay lại app sau).
+        val external = savedInstanceState == null && ExternalAudio.isExternal(intent) && intent.flags and Intent.FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY == 0
+        if (external) { scanDeferred = true; handleExternal(intent) }
+        else if (perm) Library.startupScanAsync(applicationContext)    // luôn kiểm tra nhu cầu quét khi khởi động (một lần/tiến trình), không phụ thuộc cache đã nạp trước hay chưa
         else req.launch(storagePerm)
         val dm = resources.displayMetrics
         // Mi Box và nhiều box Android TV chạy giao diện 1080p dù xuất ra TV 4K: hệ thống báo cho app chỉ 1920×1080.
@@ -144,7 +160,7 @@ class MainActivity : ComponentActivity() {
             CompositionLocalProvider(LocalDensity provides density, LocalCompact provides !tv, LocalTextScale provides textScale, LocalCanvasW provides (if (tv) cw else 1560f)) {
                 MaterialTheme(colorScheme = darkColorScheme()) {
                     var screen by remember { mutableStateOf(Screen.LIB) }
-                    var askBg by remember { mutableStateOf(!BackgroundAccess.asked && !BackgroundAccess.ignoringBattery(applicationContext)) }
+                    var askBg by remember { mutableStateOf(!scanDeferred && !BackgroundAccess.asked && !BackgroundAccess.ignoringBattery(applicationContext)) }
                     LaunchedEffect(openLib) { if (openLib) { screen = Screen.LIB; openLib = false } }
                     LaunchedEffect(openNow) { if (openNow) { screen = Screen.NOW; openNow = false } }
                     Box(Modifier.fillMaxSize().background(C.Bg).then(if (Themes.style.value == 5) Modifier.sfBackdrop() else if (GlassTheme.on) Modifier.glassBackdrop() else if (Themes.style.value in 6..15) Modifier.brandFace() else Modifier)) { BurnIn.Guard {
@@ -201,7 +217,11 @@ class MainActivity : ComponentActivity() {
 
     // ---- Theo dõi vòng đời để chẩn đoán nhạc phát tới thiết bị UPnP/Cast bị ngắt khi rời app ----
     private fun playingRemote() = Playback.remote.value != null && Playback.playing.value
-    override fun onStart() { super.onStart(); Playback.uiVisible = true; Playback.hiddenAt = 0L }
+    override fun onStart() {
+        super.onStart(); Playback.uiVisible = true; Playback.hiddenAt = 0L
+        if (scanDeferred && startedOnce) { scanDeferred = false; if (perm) Library.startupScanAsync(applicationContext) else req.launch(storagePerm) }
+        startedOnce = true
+    }
     override fun onUserLeaveHint() {
         super.onUserLeaveHint()
         if (playingRemote()) Keepalive.ensure(this)   // chắc chắn dịch vụ nền đang chạy trước khi rời app

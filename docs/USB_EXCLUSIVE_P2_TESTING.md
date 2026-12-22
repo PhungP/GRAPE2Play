@@ -1,5 +1,7 @@
 # GRAPE2Play — Thử nghiệm cộng đồng: USB độc quyền P2.2 (3.9.1-usb)
 
+> Phát triển USB độc quyền đang **tạm dừng**. Các nút thử được ẩn: Đầu ra âm thanh → "Dành cho người thử nghiệm" → nhập mã do tác giả cấp trực tiếp.
+
 Đây là **bản thử nghiệm**, không phải bản ổn định. Tính năng **tắt sẵn**, mặc định app vẫn phát bằng AudioTrack như trước.
 
 > **CẢNH BÁO (2026-12-21):** một tester báo DAC nóng bỏng tay rồi cháy và tai nghe hỏng khi dùng bản `3.9.1-usb2` (chế độ 0 dB đã bị GỠ khỏi các bản sau đó). Nguyên nhân chưa được xác định. Nếu DAC hoặc máy nóng, **rút DAC ngay** và tắt P2.2. Dùng mức nhỏ; tránh tai nghe trở kháng thấp.
