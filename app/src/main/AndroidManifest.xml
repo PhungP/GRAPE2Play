@@ -42,7 +42,7 @@
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
             <!-- Mở file âm thanh từ trình quản lý file / ứng dụng khác. Chỉ khai báo định dạng bộ phát giải mã được. -->
-            <intent-filter>
+            <intent-filter android:label="@string/chooser_label">
                 <action android:name="android.intent.action.VIEW" />
                 <category android:name="android.intent.category.DEFAULT" />
                 <category android:name="android.intent.category.BROWSABLE" />
@@ -70,7 +70,7 @@
                 <data android:mimeType="audio/x-dff" />
             </intent-filter>
             <!-- Chia sẻ một hoặc nhiều file âm thanh tới GRAPE2Play -->
-            <intent-filter>
+            <intent-filter android:label="@string/chooser_label">
                 <action android:name="android.intent.action.SEND" />
                 <action android:name="android.intent.action.SEND_MULTIPLE" />
                 <category android:name="android.intent.category.DEFAULT" />
