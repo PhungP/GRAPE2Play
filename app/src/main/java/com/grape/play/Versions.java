@@ -24,7 +24,11 @@ public final class Versions {
             int p = i < x.length ? x[i] : 0, q = i < y.length ? y[i] : 0;
             if (p != q) return p > q ? 1 : -1;
         }
+        // Cùng số: bản chính thức "3.9.2" mới hơn bản thử "3.9.2-rc1" (để người thử được báo khi có bản chính thức).
+        boolean preA = isPre(a), preB = isPre(b);
+        if (preA != preB) return preA ? -1 : 1;
         return 0;
     }
+    private static boolean isPre(String v) { return v != null && v.matches("(?i).*\\d-rc\\d*\\s*"); }
     public static boolean isNewer(String remote, String local) { return compare(remote, local) > 0; }
 }
