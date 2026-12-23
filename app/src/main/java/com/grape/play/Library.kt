@@ -429,7 +429,8 @@ object Library {
                                         if (n.ver == 0 && n.durationMs == 0L) { if (metaFails.incrementAndGet() >= 8 && breaker.compareAndSet(false, true)) AppLog.i("Library", "quét ${s.name}: ≥8 file liên tiếp không đọc được nội dung — ngừng đọc thẻ nhạc, giữ danh sách file (kiểm tra quyền tải/hạn mức của Google Drive)") } else metaFails.set(0)
                                         (o?.takeIf { n.durationMs == 0L && it.durationMs > 0 } ?: n).copy(size = cf.size, mtime = cf.mtime)
                                     }
-                                    acc.add(t); view.offer(t)
+                                    val named = t.copy(file = cf.name)
+                                    acc.add(named); view.offer(named)
                                     val d = done.incrementAndGet()
                                     if (d % 20 == 0) status.value = "Đọc thẻ nhạc ${s.name}: $d/${files.size}"
                                     tick()
@@ -707,7 +708,9 @@ object Library {
             val direct = cached(srcId).filter { (it.path.startsWith("gd://") || it.path.startsWith("od://")) && cloudDirKey(it) == key }
             val album = key.substringAfterLast('/').ifEmpty { s.name }
             val diff = LazyCloud.reconcile(direct, lst.files) { f -> placeholderTrack(f.path, srcId, f.size, f.mtime).copy(album = album, dir = key, format = Cloud.extOf(f.name).ifEmpty { f.name.substringAfterLast('.', "").lowercase() }, title = f.name.substringBeforeLast('.')) }
-            commitFolder(ctx, srcId, diff.tracks.associateBy { it.path }, diff.tracks, diff.removed, true)
+            val names = lst.files.associate { it.path to it.name }
+            val tracks = diff.tracks.map { t -> names[t.path]?.let { t.copy(file = it) } ?: t }
+            commitFolder(ctx, srcId, tracks.associateBy { it.path }, tracks, diff.removed, true)
             tree.addAll(srcId, lst.childIds)
             val pending = FolderReconcile.pending(diff.tracks, META_VER).size
             if (sourceExists(srcId)) store.update(srcId) { FolderIndex.settle(it, key, System.currentTimeMillis(), diff.tracks.size, lst.subdirs.size, pending, FolderIndex.signatureOf(lst.files.map { f -> TreeEntry(f.path, f.size, f.mtime, true) }), true, false, lst.subdirs) }
@@ -760,7 +763,7 @@ object Library {
                             sem.withPermit {
                                 if (!stopped() && consec.get() < 8) {
                                     val n = readCloudMeta(CloudFile(o.path, o.title + (if (o.format.isNotEmpty()) "." + o.format else ""), o.dir, o.size, o.mtime), srcId)
-                                    if (n.ver == 0 && n.durationMs == 0L) consec.incrementAndGet() else { consec.set(0); out[o.path] = n.copy(size = o.size, mtime = o.mtime) }
+                                    if (n.ver == 0 && n.durationMs == 0L) consec.incrementAndGet() else { consec.set(0); out[o.path] = n.copy(size = o.size, mtime = o.mtime, file = o.file) }
                                     val d = done.incrementAndGet()
                                     if (d % 10 == 0 || d == todo.size) status.value = "Đọc thẻ nhạc ${s.name}/$dir: $d/${todo.size}"
                                 }
@@ -851,7 +854,10 @@ object Library {
             format = fn.substringAfterLast('.', "").lowercase(), size = size, mtime = mtime, ver = 0)
     }
 
-    fun readMeta(path: String, src: String, dispDir: String = "", fileName: String? = null): Track {
+    fun readMeta(path: String, src: String, dispDir: String = "", fileName: String? = null): Track =
+        readTags(path, src, dispDir, fileName).copy(file = fileName.orEmpty())
+
+    private fun readTags(path: String, src: String, dispDir: String, fileName: String?): Track {
         val name = (fileName ?: path.substringAfterLast('/')).substringBeforeLast('.')
         val album = dispDir.substringAfterLast('/').ifEmpty { dirLabel(path.substringBeforeLast('/')) }
         val low = (fileName ?: path).lowercase()
@@ -878,7 +884,7 @@ object Library {
         val a = JSONArray()
         l.forEach { a.put(JSONObject().put("p", it.path).put("t", it.title).put("a", it.artist).put("b", it.album).put("g", it.genre).put("d", it.durationMs).put("n", it.no)
             .put("s", it.src).put("f", it.format).put("r", it.art).put("dr", it.dir).put("sr", it.sr).put("bt", it.bits).put("ch", it.ch).put("kb", it.kbps).put("mi", it.mime).put("sz", it.size).put("mt", it.mtime)
-            .put("yr", it.year).put("dc", it.disc).put("aa", it.albumArtist).put("cp", it.composer).put("v", it.ver)) }
+            .put("yr", it.year).put("dc", it.disc).put("aa", it.albumArtist).put("cp", it.composer).put("v", it.ver).put("fn", it.file)) }
         return a.toString()
     }
     /** Đọc từng bản ghi riêng: bản ghi hỏng bị bỏ qua (có log) chứ không làm mất cả cache. Khóa mới đều tùy chọn → cache cũ đọc bình thường. */
@@ -894,7 +900,7 @@ object Library {
                     o.optLong("d"), o.optInt("n"),
                     o.optString("s", "local"), o.optString("f"), o.optString("r"), o.optString("dr"), o.optInt("sr"), o.optInt("bt"), o.optInt("ch"), o.optInt("kb"),
                     o.optString("mi"), o.optLong("sz"), o.optLong("mt"),
-                    o.optInt("yr"), o.optInt("dc"), o.optString("aa"), o.optString("cp"), o.optInt("v"))
+                    o.optInt("yr"), o.optInt("dc"), o.optString("aa"), o.optString("cp"), o.optInt("v"), o.optString("fn"))
             }.getOrNull()
             if (t != null) out += t else bad++
         }

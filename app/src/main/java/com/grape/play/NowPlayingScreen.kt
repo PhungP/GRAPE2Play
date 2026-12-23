@@ -130,9 +130,8 @@ private fun NowPlayingBody(onNav: (Screen) -> Unit, onAdd: () -> Unit, onOut: ()
                             }
                         }
                         Spacer(Modifier.height(6.dp))
-                        TM(t.title, 34, sk.text, Modifier.fillMaxWidth(), serif = true)
-                        T(t.artist, 22, sk.acc)
-                        T("Album: ${t.album}", 16, sk.muted, lines = 1)
+                        TM(t.nowTitle, 34, sk.text, Modifier.fillMaxWidth(), serif = true)
+                        T(t.nowSub, 20, sk.acc, lines = 2)
                         Spacer(Modifier.height(8.dp))
                         Box(Modifier.fillMaxWidth().height(1.dp).background(sk.line))
                         Spacer(Modifier.height(8.dp))

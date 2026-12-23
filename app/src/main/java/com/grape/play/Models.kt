@@ -16,7 +16,12 @@ data class Track(
     val year: Int = 0, val disc: Int = 0, val albumArtist: String = "", val composer: String = "",
     /** Phiên bản lược đồ metadata lúc đọc; bản ghi cũ hơn [Library.META_VER] sẽ được đọc lại. */
     val ver: Int = 0,
+    /** Tên file (kèm đuôi) khi [path] không chứa nó (đám mây, content://). Rỗng = lấy từ đường dẫn hoặc chưa biết. */
+    val file: String = "",
 ) {
+    /** Dòng lớn và dòng nhỏ ở màn Đang phát. */
+    val nowTitle: String get() = NowText.big(path, file, title)
+    val nowSub: String get() = NowText.sub(nowTitle, title, artist, album)
     val folder: String get() = if (dir.isNotEmpty()) "$src|$dir" else path.substringBeforeLast('/')
     val ext: String get() = if (format.isNotEmpty()) format else path.substringAfterLast('.', "").lowercase().let { if (it.length in 1..5) it else "" }
     val sourceName: String get() = if (src == "ext") "Tệp ngoài" else if (src == "local") (if (path.startsWith("/storage/emulated") || path.startsWith("/sdcard")) (if (Device.tv) "Bộ nhớ TV" else "Bộ nhớ máy") else "USB") else SourceStore.name(src)

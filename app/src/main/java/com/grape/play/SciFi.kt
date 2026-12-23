@@ -265,9 +265,8 @@ internal fun SfInfo(t: Track?, modifier: Modifier, compact: Boolean) {
                 Icon(if (isFav) Icons.Filled.Favorite else Icons.Filled.FavoriteBorder, "Yêu thích", tint = if (isFav) C.Gold else C.Text, modifier = Modifier.align(Alignment.Center).size(22.dp))
             }
         }
-        TM(t.title, if (compact) 20 else 23, C.Text, Modifier.fillMaxWidth(), bold = true)
-        S("▸ " + t.artist, if (compact) 14 else 17, Grade.GREEN.color, lines = 1)
-        S("ALBUM // " + t.album, 12, C.Muted, lines = 1, caps = true)
+        TM(t.nowTitle, if (compact) 20 else 23, C.Text, Modifier.fillMaxWidth(), bold = true)
+        S(t.nowSub, if (compact) 14 else 17, Grade.GREEN.color, lines = 2)
         Spacer(Modifier.height(2.dp))
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
             SfCell("Định dạng", if (isDsd) dsdLabel(i?.sampleRate ?: t.sr) else t.ext.uppercase(), Modifier.weight(1f))
