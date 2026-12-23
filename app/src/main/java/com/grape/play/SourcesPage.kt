@@ -158,6 +158,11 @@ fun SourcesPage(onNav: (Screen) -> Unit) {
                     if (s.type == "ftp") Focusable({ confirmFull = if (confirmFull == s.id) null else s.id }) { T(if (confirmFull == s.id) "Đóng" else "Làm mới toàn bộ", 16, C.Gold, Modifier.padding(12.dp, 8.dp)) }
                     Focusable({ Library.removeSource(ctx, s.id) }) { T("Xoá", 16, C.Text, Modifier.padding(12.dp, 8.dp)) }
                 }
+                if (s.lazyScan) {
+                    Library.folderBusy.collectAsState().value   // vẽ lại khi việc liệt kê xong
+                    LazyCloud.hint(true, all.count { it.src == s.id }, Library.folderStore(ctx).get(s.id)[""]?.dirs ?: 0, Lang.en.value)
+                        ?.let { T(it, 15, C.Gold, Modifier.padding(horizontal = 12.dp), lines = 3) }
+                }
                 // Đổi chế độ quét NGAY khi đang đăng nhập: chỉ ghi lại chế độ, giữ token / thư mục gốc / cache — không phải đăng xuất hay đăng nhập lại
                 if (Cloud.isCloud(s.type)) Focusable({
                     if (s.lazyScan) confirmOffLazy = if (confirmOffLazy == s.id) null else s.id

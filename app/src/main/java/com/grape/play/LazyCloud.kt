@@ -10,6 +10,13 @@ import java.net.URLEncoder
  * Standard Scan (Library.scanSourceExclusive) không dùng gì ở đây.
  */
 object LazyCloud {
+    /** Lời nhắc ở màn Nguồn nhạc: Quét lười mới chỉ thấy thư mục, chưa có bài nào. null = không cần nhắc. */
+    fun hint(lazy: Boolean, loaded: Int, folders: Int, en: Boolean): String? = when {
+        !lazy || loaded > 0 || folders <= 0 -> null
+        en -> "Found $folders folders, no songs loaded yet. Open Library › Folders and enter a folder to see its music."
+        else -> "Đã thấy $folders thư mục, chưa tải bài nào. Vào Thư viện › Thư mục rồi mở thư mục để xem nhạc."
+    }
+
     const val MODE = "lazy"
 
     /**
