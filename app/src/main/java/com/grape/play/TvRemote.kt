@@ -196,7 +196,7 @@ object TvLink {
         sp.edit().apply { if (tv == null) clear() else putString("host", tv.host).putString("name", tv.name).putInt("port", tv.port).putString("pin", p) }.apply()
     }
 
-    /** Dò các TV đang chạy GRAPEPlay: gửi broadcast tới mọi card mạng rồi nghe phản hồi ~2,5 giây. */
+    /** Dò các TV đang chạy GRAPE2Play: gửi broadcast tới mọi card mạng rồi nghe phản hồi ~2,5 giây. */
     suspend fun discover(ctx: Context): List<TvInfo> = withContext(Dispatchers.IO) {
         val wifi = ctx.applicationContext.getSystemService(Context.WIFI_SERVICE) as? android.net.wifi.WifiManager
         val lock = runCatching { wifi?.createMulticastLock("grape-tv")?.also { it.setReferenceCounted(false); it.acquire() } }.getOrNull()
@@ -256,7 +256,7 @@ fun TvRemoteDialog(onClose: () -> Unit) {
     var seeking by remember { mutableStateOf<Float?>(null) }
     var connected by remember { mutableStateOf(false) }
 
-    fun scan() { if (scanning) return; scanning = true; scope.launch { tvs = TvLink.discover(ctx); scanning = false; if (tvs.isEmpty()) status = "Không thấy TV nào. Kiểm tra TV đang mở GRAPEPlay và cùng Wi-Fi, hoặc nhập địa chỉ IP của TV." } }
+    fun scan() { if (scanning) return; scanning = true; scope.launch { tvs = TvLink.discover(ctx); scanning = false; if (tvs.isEmpty()) status = "Không thấy TV nào. Kiểm tra TV đang mở GRAPE2Play và cùng Wi-Fi, hoặc nhập địa chỉ IP của TV." } }
     LaunchedEffect(Unit) { if (tv == null) scan() }
 
     // Đọc trạng thái TV mỗi giây
@@ -285,7 +285,7 @@ fun TvRemoteDialog(onClose: () -> Unit) {
                 Focusable(onClose) { T("Đóng", 14, C.Gold, Modifier.padding(12.dp, 8.dp), bold = true) }
             }
             if (tv == null) {
-                T("Mở GRAPEPlay trên TV → Cài đặt → “Điều khiển từ điện thoại” để lấy mã PIN 6 số, nhập vào ô bên dưới rồi chọn TV.", 14, C.Muted, lines = 4)
+                T("Mở GRAPE2Play trên TV → Cài đặt → “Điều khiển từ điện thoại” để lấy mã PIN 6 số, nhập vào ô bên dưới rồi chọn TV.", 14, C.Muted, lines = 4)
                 Box(Modifier.fillMaxWidth().clip(RoundedCornerShape(8.dp)).background(C.Bg).padding(12.dp)) {
                     BasicTextField(pinIn, { pinIn = it.filter { c -> c.isDigit() }.take(6) }, textStyle = TextStyle(color = C.Text, fontSize = 22.sp, letterSpacing = 6.sp),
                         cursorBrush = SolidColor(C.Gold), singleLine = true, keyboardOptions = androidx.compose.foundation.text.KeyboardOptions(keyboardType = KeyboardType.NumberPassword),
@@ -362,7 +362,7 @@ fun RemoteHostCard() {
     Card {
         T("ĐIỀU KHIỂN TỪ ĐIỆN THOẠI", 13, C.Muted, spaced = true)
         T("Mã PIN: $pin", 22, C.Gold, bold = true)
-        T("Trên điện thoại (cùng Wi-Fi) mở GRAPEPlay → biểu tượng TV → nhập mã này để điều khiển app trên TV.", 14, C.Muted, lines = 3)
+        T("Trên điện thoại (cùng Wi-Fi) mở GRAPE2Play → biểu tượng TV → nhập mã này để điều khiển app trên TV.", 14, C.Muted, lines = 3)
         Focusable({ RemoteHost.newPin() }, Modifier.fillMaxWidth(), RoundedCornerShape(8.dp)) { T("Đổi mã PIN", 16, C.Gold, Modifier.padding(14.dp, 9.dp), bold = true) }
     }
 }

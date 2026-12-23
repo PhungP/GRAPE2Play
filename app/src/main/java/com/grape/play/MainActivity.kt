@@ -78,10 +78,22 @@ class MainActivity : ComponentActivity() {
         finishAndRemoveTask()
     }
 
-    /** Bấm một bài trên hàng GRAPEPlay ở trang chủ TV: phát bài đó (trong danh sách yêu thích / phát gần đây). */
+    /** Bấm một bài trên hàng GRAPE2Play ở trang chủ TV: phát bài đó (trong danh sách yêu thích / phát gần đây). */
     /** Launcher gửi extra "grape_open" = "library": mở màn thư viện (gọi cả ở onCreate và onNewIntent khi app đang chạy sẵn). */
     private fun handleOpen(i: Intent?) {
         if (i?.getStringExtra("grape_open") == "library") { i.removeExtra("grape_open"); openLib = true }
+    }
+
+    private var scanDeferred = false
+    private var startedOnce = false
+
+    /** Mở/chia sẻ file âm thanh từ ứng dụng khác. Đánh dấu đã xử lý để mở lại từ danh sách gần đây không phát lại. */
+    private fun handleExternal(i: Intent?) {
+        if (!ExternalAudio.isExternal(i) || i == null) return
+        if (i.flags and Intent.FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY != 0) return
+        val uris = ExternalAudio.uris(i)
+        setIntent(Intent(this, MainActivity::class.java))
+        lifecycleScope.launch { if (ExternalAudio.open(this@MainActivity, uris)) openNow = true }
     }
 
     private fun handleLaunch(i: Intent?) {
@@ -104,6 +116,7 @@ class MainActivity : ComponentActivity() {
         setIntent(intent)
         handleOpen(intent)
         handleLaunch(intent)
+        handleExternal(intent)
     }
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -116,6 +129,7 @@ class MainActivity : ComponentActivity() {
         Playback.init(applicationContext)
         DeviceProfiles.init(applicationContext)
         DeviceCatalogStore.init(applicationContext)
+        UsbAutoRecover.init(applicationContext)       // P2.1: chỉ hoạt động khi còn cờ lần chạy USB bị ngắt; không có cờ thì không chạm USB
         MediaSessionBridge.init(applicationContext)   // phiên media cho launcher (tên bài, ảnh bìa, hàng đợi, điều khiển)
         watchSystem()
         perm = ContextCompat.checkSelfPermission(this, storagePerm) == PackageManager.PERMISSION_GRANTED
@@ -124,7 +138,10 @@ class MainActivity : ComponentActivity() {
         handleOpen(intent)
         handleLaunch(intent)
         Library.restoreCacheAsync(applicationContext, perm)       // thư viện NAS/đám mây hiện ngay từ bản đã lưu, kể cả khi chưa/không có quyền bộ nhớ
-        if (perm) Library.startupScanAsync(applicationContext)    // luôn kiểm tra nhu cầu quét khi khởi động (một lần/tiến trình), không phụ thuộc cache đã nạp trước hay chưa
+        // Khởi động do mở file từ app khác: phát ngay, không hỏi quyền bộ nhớ và chưa quét thư viện (quét ở lần quay lại app sau).
+        val external = savedInstanceState == null && ExternalAudio.isExternal(intent) && intent.flags and Intent.FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY == 0
+        if (external) { scanDeferred = true; handleExternal(intent) }
+        else if (perm) Library.startupScanAsync(applicationContext)    // luôn kiểm tra nhu cầu quét khi khởi động (một lần/tiến trình), không phụ thuộc cache đã nạp trước hay chưa
         else req.launch(storagePerm)
         val dm = resources.displayMetrics
         // Mi Box và nhiều box Android TV chạy giao diện 1080p dù xuất ra TV 4K: hệ thống báo cho app chỉ 1920×1080.
@@ -143,7 +160,7 @@ class MainActivity : ComponentActivity() {
             CompositionLocalProvider(LocalDensity provides density, LocalCompact provides !tv, LocalTextScale provides textScale, LocalCanvasW provides (if (tv) cw else 1560f)) {
                 MaterialTheme(colorScheme = darkColorScheme()) {
                     var screen by remember { mutableStateOf(Screen.LIB) }
-                    var askBg by remember { mutableStateOf(!BackgroundAccess.asked && !BackgroundAccess.ignoringBattery(applicationContext)) }
+                    var askBg by remember { mutableStateOf(!scanDeferred && !BackgroundAccess.asked && !BackgroundAccess.ignoringBattery(applicationContext)) }
                     LaunchedEffect(openLib) { if (openLib) { screen = Screen.LIB; openLib = false } }
                     LaunchedEffect(openNow) { if (openNow) { screen = Screen.NOW; openNow = false } }
                     Box(Modifier.fillMaxSize().background(C.Bg).then(if (Themes.style.value == 5) Modifier.sfBackdrop() else if (GlassTheme.on) Modifier.glassBackdrop() else if (Themes.style.value in 6..15) Modifier.brandFace() else Modifier)) { BurnIn.Guard {
@@ -200,7 +217,11 @@ class MainActivity : ComponentActivity() {
 
     // ---- Theo dõi vòng đời để chẩn đoán nhạc phát tới thiết bị UPnP/Cast bị ngắt khi rời app ----
     private fun playingRemote() = Playback.remote.value != null && Playback.playing.value
-    override fun onStart() { super.onStart(); Playback.uiVisible = true; Playback.hiddenAt = 0L }
+    override fun onStart() {
+        super.onStart(); Playback.uiVisible = true; Playback.hiddenAt = 0L
+        if (scanDeferred && startedOnce) { scanDeferred = false; if (perm) Library.startupScanAsync(applicationContext) else req.launch(storagePerm) }
+        startedOnce = true
+    }
     override fun onUserLeaveHint() {
         super.onUserLeaveHint()
         if (playingRemote()) Keepalive.ensure(this)   // chắc chắn dịch vụ nền đang chạy trước khi rời app
@@ -249,11 +270,20 @@ class MainActivity : ComponentActivity() {
         BurnIn.touch(); return super.dispatchTouchEvent(ev)
     }
 
+    private var volToast: android.widget.Toast? = null
     override fun onKeyUp(keyCode: Int, event: KeyEvent): Boolean {
+        if ((keyCode == KeyEvent.KEYCODE_VOLUME_UP || keyCode == KeyEvent.KEYCODE_VOLUME_DOWN) && ExclusiveUsb.isActive()) return true
         if (HidMediaKeys.handle(this, event)) return true   // HID của USB DAC: nhận cú bấm ngắn khi nhả phím
         return super.onKeyUp(keyCode, event)
     }
     override fun onKeyDown(keyCode: Int, event: KeyEvent): Boolean {
+        // P2.4: đang phát qua USB độc quyền thì phím âm lượng chỉnh mức phần mềm (âm lượng hệ thống không tác dụng trên đường này). Mỗi bước 2 dB, trần -20 dB.
+        if ((keyCode == KeyEvent.KEYCODE_VOLUME_UP || keyCode == KeyEvent.KEYCODE_VOLUME_DOWN) && ExclusiveUsb.isActive()) {
+            val n = ExclusiveUsb.stepLevel(this, if (keyCode == KeyEvent.KEYCODE_VOLUME_UP) 2 else -2, "phím trong app")
+            volToast?.cancel()   // Toast xếp hàng làm số hiện chậm/nhảy cóc khi bấm nhanh: huỷ cái cũ, chỉ hiện số mới nhất
+            volToast = android.widget.Toast.makeText(this, "Mức USB độc quyền: $n dB" + (if (n == -20) " (tối đa)" else if (n == -50) " (tối thiểu)" else ""), android.widget.Toast.LENGTH_SHORT).also { it.show() }
+            return true
+        }
         if (HidMediaKeys.handle(this, event)) return true   // HID của USB DAC: chưa làm gì khi nhấn (phím kẹt không được thành lệnh)
         // Phím media tự lặp (phím kẹt/giữ, HID của DAC): chỉ nhận lần nhấn đầu; nuốt các lần lặp để không đảo Phát/Dừng liên tục.
         val media = keyCode == KeyEvent.KEYCODE_MEDIA_PLAY_PAUSE || keyCode == KeyEvent.KEYCODE_MEDIA_PLAY || keyCode == KeyEvent.KEYCODE_MEDIA_PAUSE ||

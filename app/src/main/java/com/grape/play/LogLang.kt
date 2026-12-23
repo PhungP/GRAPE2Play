@@ -100,7 +100,7 @@ internal object LogLang {
         "TV chưa kết nối mạng LAN/Wi-Fi" to "The TV is not connected to the LAN/Wi-Fi",
         "Chưa cấu hình Client ID (xem README, mục Đăng nhập đám mây)" to "Client ID is not configured (see README, Cloud sign-in section)",
         "Bạn đã từ chối cấp quyền" to "You declined the permission request", "Mã đã hết hạn, hãy thử lại" to "The code has expired, please try again",
-        "File tải về bị thiếu dữ liệu" to "Downloaded file is incomplete", "File tải về không phải bản cài của GRAPEPlay" to "Downloaded file is not a GRAPEPlay installer",
+        "File tải về bị thiếu dữ liệu" to "Downloaded file is incomplete", "File tải về không phải bản cài của GRAPE2Play" to "Downloaded file is not a GRAPE2Play installer",
         // --- AI
         "lỗi mạng (" to "network error (", ": không rõ)" to ": unknown)", "không trả kết quả" to "returned no result",
         "khóa không hợp lệ hoặc chưa được bật" to "the key is invalid or not enabled", "khóa không hợp lệ" to "invalid key",

@@ -148,8 +148,8 @@ private fun SymBody(style: Int, tv: Boolean, onOut: () -> Unit, onQueue: () -> U
             fun TitleRow() = Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 if (center) Spacer(Modifier.size(if (tv) 66.dp else 48.dp))
                 Column(Modifier.weight(1f), horizontalAlignment = if (center) Alignment.CenterHorizontally else Alignment.Start, verticalArrangement = Arrangement.spacedBy(3.dp)) {
-                    T(t.title, titleSz, fg, serif = true, bold = true, lines = 2)
-                    T(listOf(t.artist, t.album).filter { it.isNotBlank() }.joinToString(" · "), artistSz, mute, lines = 2)
+                    T(t.nowTitle, titleSz, fg, serif = true, bold = true, lines = 2)
+                    T(t.nowSub, artistSz, mute, lines = 2)
                 }
                 Ctl(if (fav) Icons.Filled.Favorite else Icons.Filled.FavoriteBorder, "Yêu thích", 28, if (fav) accent else mute) { Favorites.toggle(t) }
             }

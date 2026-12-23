@@ -134,7 +134,7 @@ object Updater {
 
     private fun download(ctx: Context, rel: Release): File {
         val dir = File(ctx.cacheDir, "updates").apply { mkdirs(); listFiles()?.forEach { it.delete() } }
-        val out = File(dir, "GRAPEPlay-${rel.version}.apk")
+        val out = File(dir, "GRAPE2Play-${rel.version}.apk")
         val c = Http.client.newBuilder().readTimeout(60, TimeUnit.SECONDS).build()
         c.newCall(Request.Builder().url(rel.url).header("User-Agent", "GRAPEPlay-Updater").build()).execute().use { r ->
             if (!r.isSuccessful) throw IOException("HTTP ${r.code}")
@@ -153,7 +153,7 @@ object Updater {
         }
         if (rel.size > 0 && out.length() != rel.size) { out.delete(); throw IOException("File tải về bị thiếu dữ liệu") }
         val info = ctx.packageManager.getPackageArchiveInfo(out.path, 0)
-        if (info == null || info.packageName != ctx.packageName) { out.delete(); throw IOException("File tải về không phải bản cài của GRAPEPlay") }
+        if (info == null || info.packageName != ctx.packageName) { out.delete(); throw IOException("File tải về không phải bản cài của GRAPE2Play") }
         return out
     }
 
@@ -175,8 +175,8 @@ object Updater {
         val f = apk?.takeIf { it.exists() } ?: return "Chưa có file cập nhật, hãy tải lại."
         if (Build.VERSION.SDK_INT >= 26 && !ctx.packageManager.canRequestPackageInstalls()) {
             val i = Intent(Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES, Uri.parse("package:${ctx.packageName}")).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-            return try { ctx.startActivity(i); "Hãy bật “Cho phép từ nguồn này” cho GRAPEPlay, quay lại rồi bấm Cài đặt ngay." }
-            catch (e: Exception) { "TV chưa cho phép cài từ nguồn ngoài. Vào Cài đặt TV ▸ Bảo mật và hạn chế ▸ Nguồn không xác định, bật cho GRAPEPlay." }
+            return try { ctx.startActivity(i); "Hãy bật “Cho phép từ nguồn này” cho GRAPE2Play, quay lại rồi bấm Cài đặt ngay." }
+            catch (e: Exception) { "TV chưa cho phép cài từ nguồn ngoài. Vào Cài đặt TV ▸ Bảo mật và hạn chế ▸ Nguồn không xác định, bật cho GRAPE2Play." }
         }
         return try {
             val uri = FileProvider.getUriForFile(ctx, ctx.packageName + ".fileprovider", f)
@@ -235,7 +235,7 @@ fun UpdateCard() {
             Updater.St.CHECKING, Updater.St.DOWNLOADING -> {}
             else -> Btn("Kiểm tra cập nhật") { msg = ""; scope.launch { Updater.check(ctx) } }
         }
-        T("Cập nhật được tải từ trang phát hành GitHub của GRAPEPlay. Bản mới sẽ cài đè, không mất nguồn nhạc và cài đặt.", 13, C.Muted, lines = 3)
+        T("Cập nhật được tải từ trang phát hành GitHub của GRAPE2Play. Bản mới sẽ cài đè, không mất nguồn nhạc và cài đặt.", 13, C.Muted, lines = 3)
     }
 }
 

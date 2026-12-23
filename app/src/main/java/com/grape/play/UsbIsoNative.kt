@@ -12,4 +12,26 @@ object UsbIsoNative {
 
     /** S3: số liệu tiến độ từ luồng đang chạy (đọc được từ luồng khác). */
     @JvmStatic external fun progress(): String
+
+    // ---- P2.2: phiên phát liên tục (nhạc thật). Xem usb_stream.cpp. ----
+    /** "OK" hoặc lý do lỗi. Bắt đầu ở trạng thái GIỮ (im lặng). gainDb bị kẹp <= -20 trong mã native. */
+    @JvmStatic external fun streamSetGain(db: Float)
+    @JvmStatic external fun streamStallCount(): Int
+    @JvmStatic external fun streamLastStallMs(): Int
+    @JvmStatic external fun streamUnderrunEvents(): Int
+    @JvmStatic external fun streamOpen(fd: Int, endpoint: Int, maxPacket: Int, rate: Int, channels: Int, bytesPerSample: Int, ringFrames: Int, gainDb: Float): String
+    @JvmStatic external fun streamTid(): Int
+    /** Ghi tối đa [frames] khung từ buffer TRỰC TIẾP tại [byteOffset]; trả số khung được nhận, -1 nếu không có phiên/đã lỗi. Không chặn. */
+    @JvmStatic external fun streamWrite(buf: java.nio.ByteBuffer, byteOffset: Int, frames: Int): Int
+    @JvmStatic external fun streamRequestFlush(baseFrames: Long)
+    @JvmStatic external fun streamFlushPending(): Boolean
+    @JvmStatic external fun streamPositionFrames(): Long
+    @JvmStatic external fun streamFreeFrames(): Int
+    @JvmStatic external fun streamHold(hold: Boolean)
+    @JvmStatic external fun streamHeldSilent(): Boolean
+    @JvmStatic external fun streamExpectSilence(v: Boolean)
+    @JvmStatic external fun streamError(): String
+    @JvmStatic external fun streamStats(): String
+    /** Dừng luồng, thu hồi URB, trả số liệu cuối. Gọi TRƯỚC khi nhả interface/đóng kết nối. */
+    @JvmStatic external fun streamClose(): String
 }

@@ -41,6 +41,29 @@ object MediaSessionBridge {
 
     val token: MediaSession.Token? get() = session?.sessionToken
 
+    /**
+     * P2.5: khi đường USB độc quyền đang mở, hướng phím âm lượng cứng của máy (kể cả khi app ở nền/tắt màn hình) vào mức phần mềm của đường này
+     * (15 nấc x 2 dB, -50..-20 dB) bằng VolumeProvider của MediaSession. Tắt (on=false) trả về âm lượng cục bộ như bình thường.
+     */
+    fun setExclusiveVolume(on: Boolean) {
+        android.os.Handler(android.os.Looper.getMainLooper()).post {
+            val s = session
+            if (s == null) { ExclusiveUsb.note(app, "setExclusiveVolume($on): CHƯA có MediaSession -> không đặt được VolumeProvider"); return@post }
+            runCatching {
+                if (on) {
+                    val p = object : android.media.VolumeProvider(VOLUME_CONTROL_ABSOLUTE, 15, (AudioSettings.usbExclDb + 50) / 2) {
+                        override fun onAdjustVolume(direction: Int) { if (direction != 0) { ExclusiveUsb.stepLevel(app, if (direction > 0) 2 else -2, "VolumeProvider"); currentVolume = (AudioSettings.usbExclDb + 50) / 2 } }
+                        override fun onSetVolumeTo(volume: Int) { ExclusiveUsb.stepLevel(app, (-50 + 2 * volume.coerceIn(0, 15)) - AudioSettings.usbExclDb, "VolumeProvider"); currentVolume = (AudioSettings.usbExclDb + 50) / 2 }
+                    }
+                    s.setPlaybackToRemote(p)
+                    ExclusiveUsb.note(app, "Đã đặt VolumeProvider (remote) cho MediaSession; session.isActive=${s.isActive}")
+                } else {
+                    s.setPlaybackToLocal(android.media.AudioAttributes.Builder().setUsage(android.media.AudioAttributes.USAGE_MEDIA).setContentType(android.media.AudioAttributes.CONTENT_TYPE_MUSIC).build())
+                }
+            }
+        }
+    }
+
     /** Gọi nhiều lần cũng được (chỉ khởi tạo một lần). Phải gọi sau Playback.init. */
     @Synchronized fun init(ctx: Context) {
         if (session != null) return

@@ -105,8 +105,8 @@ private fun GlassControls(t: Track, onOut: () -> Unit, onQueue: () -> Unit) {
     val (grade, gl) = signalOf(res)
     val showBp = bitPerfectShown(res.status)
     Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(4.dp)) {
-        TM(t.title, 24, C.Text, Modifier.fillMaxWidth(), serif = true, bold = true)
-        T(listOf(t.artist, t.album).filter { it.isNotBlank() }.joinToString(" · "), 17, C.Muted, lines = 1)
+        TM(t.nowTitle, 24, C.Text, Modifier.fillMaxWidth(), serif = true, bold = true)
+        T(t.nowSub, 17, C.Muted, lines = 2)
         // Thông tin file và nhãn Bit-perfect cùng một hàng, căn giữa theo chiều dọc (mặc định các phần tử của FlowRow dính mép TRÊN nên nhãn thấp hơn bị lệch xuống; mỗi phần tử tự align(CenterVertically) vì bản Compose này chưa có itemVerticalAlignment).
         // Nhãn chỉ có khi VERIFIED; khi ẩn, hàng chỉ còn thông tin file và được căn giữa theo chiều ngang.
         FlowRow(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp, Alignment.CenterHorizontally), verticalArrangement = Arrangement.Center) {

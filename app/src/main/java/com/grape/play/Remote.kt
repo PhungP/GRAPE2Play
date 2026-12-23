@@ -291,6 +291,7 @@ object Remote {
             val sess = FtpScanSession.active()?.takeIf { it.cfg.host == c.host && it.cfg.port == c.port && it.cfg.root == c.root && it.cfg.user == c.user }
             if (sess != null) FtpReader(c, abs, { sess.pool.lease() }, sizeHint = sess.sizeOf(abs), soft = true) else FtpReader(c, abs) }
         path.startsWith("gd://") || path.startsWith("od://") || path.startsWith("gl://") -> Cloud.reader(path)
+        path.startsWith("content://") -> ContentReader(Playback.context, Uri.parse(path))
         else -> HttpReader(path, null)
     }
 
@@ -313,6 +314,7 @@ object Remote {
         "smb", "ftp", "gd", "od", "gl" -> "${u.scheme}://${u.authority}/${u.path.orEmpty().removePrefix("/")}"
         "file", "usb" -> u.path.orEmpty()
         "http", "https" -> u.buildUpon().fragment(null).build().toString()
+        "content" -> if (u.fragment?.startsWith("nho-") == true) u.buildUpon().fragment(null).build().toString() else u.toString()
         else -> u.toString()
     }
 

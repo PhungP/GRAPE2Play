@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Tên trong bảng "Mở bằng"/"Chia sẻ": \u200B (khoảng trắng rộng bằng 0) để khi hẹp thì ngắt GRAPE / 2Play.
+         Dùng cho cả <application> lẫn bộ lọc VIEW/SEND (hai nhãn khác nhau thì bảng chia sẻ hiện cả hai).
+         Không dùng cho nhãn của activity: launcher lấy nhãn đó, và ký tự này làm tìm "grape2play" không ra app. -->
+    <string name="chooser_label" translatable="false">GRAPE\u200B2Play</string>
+</resources>

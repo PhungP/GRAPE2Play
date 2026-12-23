@@ -124,7 +124,7 @@ object Covers {
     fun transient(t: Track): Boolean = resolver.hasTransientFailure(t)
 
     private fun fromFolder(t: Track): Bitmap? {
-        if (t.path.startsWith("http") || (t.dir.isNotEmpty() && !t.path.startsWith("/"))) return null
+        if (t.path.startsWith("http") || t.path.startsWith("content:") || (t.dir.isNotEmpty() && !t.path.startsWith("/"))) return null
         for (n in names) { val b = runCatching { readAll(t.folder + "/" + n) }.getOrNull(); if (b != null) decode(b)?.let { return it } }
         return null
     }

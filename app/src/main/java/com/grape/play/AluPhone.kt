@@ -102,8 +102,8 @@ internal fun AluPhoneNow(onOut: () -> Unit, onQueue: () -> Unit) {
         Column(Modifier.fillMaxWidth().padding(12.dp, 10.dp)) {
             T(glassMeta(t, info), 14, AluAmberInk, bold = true)
             Spacer(Modifier.height(6.dp))
-            T(t.title, 22, AluAmberInk, serif = true, lines = 2)
-            T(listOf(t.artist, t.album).filter { it.isNotBlank() }.joinToString(" · "), 14, AluTheme.g.accent, lines = 2)
+            T(t.nowTitle, 22, AluAmberInk, serif = true, lines = 2)
+            T(t.nowSub, 14, AluTheme.g.accent, lines = 2)
             if (remote != null) T("Đang phát tới: $outName", 13, AluAmberInk, Modifier.padding(top = 4.dp), bold = true, lines = 2)
             val e = err
             if (e != null) T(e.lines().first().take(160), 12, AluTheme.g.warn, Modifier.padding(top = 4.dp), lines = 3)

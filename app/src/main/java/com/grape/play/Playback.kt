@@ -292,6 +292,7 @@ object Playback {
         Renderers.app = appCtx
         AppLog.init(appCtx)
         AudioSettings.init(appCtx)
+        TesterMode.init(appCtx)
         AudioSettings.applyStartup()   // đầu ra mặc định khi mở app (nếu người dùng đã chọn)
         DspParams.init(appCtx)
         Lang.init(appCtx)
@@ -333,7 +334,10 @@ object Playback {
                     .setAudioProcessors(arrayOf<AudioProcessor>(dsp))
                     .build()
                 // Đồng hồ VU đo ở cửa vào bộ xuất âm thanh để luôn thấy PCM gốc (kể cả 24-bit bị ExoPlayer hạ xuống 16-bit bên trong)
-                return object : ForwardingAudioSink(base) {
+                // P2.2: ExclusiveAudioSink chọn đường (mặc định luôn là DefaultAudioSink/AudioTrack; đường USB độc quyền chỉ khi bật cờ ẩn + đủ điều kiện).
+                // ForwardingAudioSink bên ngoài để VU/ghi nhận định dạng chạy cho cả hai đường.
+                val chooser = ExclusiveAudioSink(base, { ExclusiveUsb.whyNot(appCtx) }, { r, b -> ExclusiveUsb.open(appCtx, r, b) }, { if (AudioSettings.usbExcl) ExclusiveUsb.note(appCtx, it) else AppLog.i("UsbExcl", it) })
+                return object : ForwardingAudioSink(chooser) {
                     override fun configure(inputFormat: Format, specifiedBufferSize: Int, outputChannels: IntArray?) {
                         level.configure(inputFormat, AudioSettings.hires)
                         noteSink(inputFormat)
@@ -419,7 +423,7 @@ object Playback {
     /** Bài [t] bắt đầu được nghe: ghi vào "phát gần đây", làm mới hàng trên trang chủ TV và đọc thông số kỹ thuật của file ở luồng nền. */
     private fun startProbe(t: Track) {
         info.value = null
-        Recents.add(t.path); UsageStats.started(t.path, t.durationMs); PlayHistory.add(t.path); TvHome.schedule(appCtx, 30_000)
+        if (t.src != EXT_SRC) { Recents.add(t.path); UsageStats.started(t.path, t.durationMs); PlayHistory.add(t.path); TvHome.schedule(appCtx, 30_000) }   // tệp mở từ app khác không ghi vào lịch sử
         probeJob?.cancel()
         probeJob = ioScope.launch { info.value = Probe.probe(t) }
     }
@@ -460,6 +464,17 @@ object Playback {
         probeJob?.cancel()
         probeJob = ioScope.launch { info.value = Probe.probe(tracks[k]) }
         return true
+    }
+    /** File mở từ ứng dụng khác: giữ hàng đợi hiện có, chèn sau bài đang nghe và phát ngay; đã có trong hàng đợi thì chỉ nhảy tới. */
+    fun openExternal(tracks: List<Track>) {
+        if (tracks.isEmpty()) return
+        val q = queue.value
+        if (q.isEmpty() || exo.mediaItemCount != q.size) { play(tracks, 0); return }
+        val have = ExternalAudioRules.alreadyQueued(q.map { it.path }, tracks.map { it.path })
+        if (have >= 0) { jump(have); return }
+        val pos = QueueOps.playNextPos(q.size, index.value.coerceIn(0, q.lastIndex))
+        playNext(tracks)
+        jump(pos)
     }
     /** Đang phát tới thiết bị ngoài (UPnP/Cast) — âm lượng trong app không áp dụng. */
     fun isRemote() = rc != null
