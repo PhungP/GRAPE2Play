@@ -56,6 +56,7 @@ fun TesterSection() {
         Row { GhostButton(s("Nhập mã thử nghiệm", "Enter tester code")) { ask = true } }
     } else {
         Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) { GhostButton(s("Thoát chế độ thử nghiệm", "Leave tester mode")) { TesterMode.lock() } }
+        PowerLogSection()
         UsbDiagnosticSection()
     }
     if (ask) TesterCodeDialog { ask = false }
