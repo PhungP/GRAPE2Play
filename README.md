@@ -1,6 +1,6 @@
 # GRAPE2Play
 
-Trình phát nhạc chất lượng cao cho Android (TV, điện thoại, máy tính bảng), tên cũ GRAPEPlay. Phát FLAC/DSD và các định dạng thông dụng từ bộ nhớ máy, USB, SMB, WebDAV, UPnP/DLNA, Google Drive, OneDrive và link Google Drive công khai; xuất tới loa mạng qua UPnP/Cast. Bản ổn định mới nhất: **3.8.5** (`versionCode 148`), package `com.grape.play`, `minSdk 26` (Android 8.0).
+Trình phát nhạc chất lượng cao cho Android (TV, điện thoại, máy tính bảng), tên cũ GRAPEPlay. Phát FLAC/DSD và các định dạng thông dụng từ bộ nhớ máy, USB, SMB, WebDAV, UPnP/DLNA, Google Drive, OneDrive và link Google Drive công khai; xuất tới loa mạng qua UPnP/Cast. Bản ổn định mới nhất: **3.9.2** (`versionCode 209`), package `com.grape.play`, `minSdk 26` (Android 8.0).
 
 **Hướng dẫn sử dụng / User guide:** [Tiếng Việt](docs/USER_GUIDE.vi.md) · [English](docs/USER_GUIDE.en.md)
 
