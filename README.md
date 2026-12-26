@@ -4,6 +4,32 @@ Trình phát nhạc chất lượng cao cho Android (TV, điện thoại, máy t
 
 **Hướng dẫn sử dụng / User guide:** [Tiếng Việt](docs/USER_GUIDE.vi.md) · [English](docs/USER_GUIDE.en.md)
 
+## Hình ảnh / Screenshots
+
+**Điện thoại / Phone**
+
+| Thư viện · Library | Đang phát · Now Playing | Đầu ra âm thanh · Audio output |
+|---|---|---|
+| <img src="docs/images/phone_albums.jpg" width="250" alt="Lưới album trên điện thoại"> | <img src="docs/images/phone_now.jpg" width="250" alt="Màn Đang phát trên điện thoại"> | <img src="docs/images/phone_output.jpg" width="250" alt="Trang Đầu ra âm thanh trên điện thoại"> |
+
+**Android TV**
+
+Thư viện · Library
+
+<img src="docs/images/tv_albums.jpg" width="800" alt="Lưới album trên TV">
+
+Đang phát · Now Playing
+
+<img src="docs/images/tv_now.jpg" width="800" alt="Màn Đang phát trên TV">
+
+Cài đặt · Settings
+
+<img src="docs/images/tv_settings.jpg" width="800" alt="Trang Cài đặt trên TV">
+
+*Ảnh chụp trên máy ảo với thư viện demo (tên và bìa album tự tạo). Screenshots taken on emulators with a made-up demo library.*
+
+## Thông tin thêm / More
+
 - Các bản phát hành (kể cả bản thử nghiệm Pre-release): [GitHub Releases](https://github.com/PhungP/GRAPE2Play/releases)
 - Thay đổi từng bản: [CHANGELOG.md](CHANGELOG.md) (tóm tắt) · [RELEASE_NOTES.md](RELEASE_NOTES.md) (chi tiết)
 - Nhật ký phát triển cũ (0.2.x → 2.9.6): [docs/DEV_LOG_0.2_to_2.9.6.md](docs/DEV_LOG_0.2_to_2.9.6.md)
