@@ -312,6 +312,7 @@ object ExclusiveUsb {
                 P22Log.add(ctx, "Phiên sẵn sàng (đang GIỮ im lặng tới khi bấm phát)")
                 phase(UsbSessionState.S.READY)
                 statsRun = true
+                Playback.level.exclusiveSession(rate, bps * 8)
                 MediaSessionBridge.setExclusiveVolume(true)   // P2.5: phím âm lượng cứng chỉnh mức khi ở nền/tắt màn hình
                 SilentKeepTrack.start(ctx)   // P2.7
                 VolumeDiag.start(ctx)   // P2.6 chẩn đoán
@@ -339,6 +340,7 @@ object ExclusiveUsb {
 
         fun close() {
             statsRun = false
+            Playback.level.exclusiveEnded()
             idleHandler.removeCallbacks(idleRelease)
             phase(UsbSessionState.S.STOPPING)
             MediaSessionBridge.setExclusiveVolume(false)

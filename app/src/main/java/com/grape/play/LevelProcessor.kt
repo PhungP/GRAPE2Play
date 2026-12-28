@@ -30,11 +30,18 @@ class LevelProcessor {
     fun configure(f: Format, floatOut: Boolean) {
         enc = f.pcmEncoding; ch = f.channelCount.coerceAtLeast(1)
         l = 0f; r = 0f
-        if (!isPcm(enc)) { fmt.value = ""; return }
+        if (!isPcm(enc)) { base = ""; fmt.value = exclusive ?: base; return }
         val highRes = enc != C.ENCODING_PCM_16BIT
         val out = if (floatOut && highRes) "32-bit float" else "16-bit"   // không chọn Hi-res: ExoPlayer hạ mọi thứ về 16-bit
-        fmt.value = "PCM $out ${khz(f.sampleRate)}"
+        base = "PCM $out ${khz(f.sampleRate)}"
+        fmt.value = exclusive ?: base
     }
+
+    private var base = ""
+    private var exclusive: String? = null
+    /** Đường USB độc quyền đưa mẫu số nguyên thẳng tới DAC: nhãn phải theo phiên USB thật, không theo cài đặt Hi-Res. null = hết phiên. */
+    fun exclusiveSession(rate: Int, bits: Int) { exclusive = "PCM $bits-bit ${khz(rate)}"; fmt.value = exclusive!! }
+    fun exclusiveEnded() { exclusive = null; fmt.value = base }
 
     /** Đo một khối PCM sắp đưa vào bộ xuất âm thanh (chỉ đọc, không sửa, không làm xê dịch vị trí buffer gốc). */
     fun tap(src: ByteBuffer) {

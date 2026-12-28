@@ -115,7 +115,8 @@ public class ExclusiveAudioSinkTests {
     }
 
     @Test public void pausePlayControlsHold() throws Exception {
-        sink.configure(pcm16(48000), 0, null); sink.play(); assertFalse(w0().hold);
+        sink.configure(pcm16(48000), 0, null); sink.play(); assertTrue("chưa có dữ liệu: còn giữ", w0().hold);
+        sink.handleBuffer(frames(0, 50), 0, 1); assertFalse(w0().hold);
         sink.pause(); assertTrue(w0().hold); assertFalse("không đụng AudioTrack khi đang độc quyền", fbHas("play") || fbHas("pause"));
     }
 
@@ -164,6 +165,14 @@ public class ExclusiveAudioSinkTests {
 
     static Format pcm24(int rate) { return fmt(C.ENCODING_PCM_24BIT, 2, rate); }
 
+    @Test public void stays_heldUntilFirstDataAfterOpenAndFlush() throws Exception {
+        sink.play(); sink.configure(pcm16(44100), 0, null);
+        assertTrue(w0().hold);
+        assertTrue(sink.handleBuffer(frames(0, 50), 0, 1)); assertFalse(w0().hold);
+        sink.flush(); assertTrue(w0().hold);
+        assertTrue(sink.handleBuffer(frames(0, 50), 0, 1)); assertFalse(w0().hold);
+    }
+
     @Test public void uses192kOnlyFor24bit() throws Exception {
         sink.play(); sink.configure(pcm24(192000), 0, null);
         assertEquals(java.util.Collections.singletonList(192000), opened);
@@ -192,9 +201,10 @@ public class ExclusiveAudioSinkTests {
     }
 
     @Test public void flushFadesOutBeforeClearingAndRestoresHold() throws Exception {
-        sink.configure(pcm16(44100), 0, null); sink.play(); w0().ops.clear();
-        sink.flush(); assertEquals(List.of("hold", "flush", "release"), w0().ops);
-        sink.pause(); w0().ops.clear(); sink.flush(); assertEquals("đang pause: vẫn giữ sau flush", List.of("hold", "flush", "hold"), w0().ops);
+        sink.configure(pcm16(44100), 0, null); sink.play(); sink.handleBuffer(frames(0, 50), 0, 1); w0().ops.clear();
+        sink.flush(); assertEquals(List.of("hold", "flush"), w0().ops);
+        sink.handleBuffer(frames(0, 50), 0, 1); assertEquals("có dữ liệu mới thì thả", List.of("hold", "flush", "release"), w0().ops);
+        sink.pause(); w0().ops.clear(); sink.flush(); assertEquals("đang pause: vẫn giữ sau flush", List.of("hold", "flush"), w0().ops); assertTrue(w0().hold);
     }
 
     // ---- P2.2 mở chậm: chưa bấm phát thì KHÔNG mở phiên USB ----
