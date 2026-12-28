@@ -119,6 +119,14 @@ int main() {
       f.fillUrb(out.data(), 40, pb); f.fillUrb(out.data(), 40, pb); f.setGainDb(-30.0); f.fillUrb(out.data(), 40, pb);
       size_t n = 0; for (uint32_t i = 0; i < 40; i++) n += pb[i];
       CHECK(std::memcmp(out.data(), src.data() + 2 * n, n) == 0, "unity: mau ra bang mau vao tung bit, khong doi theo setGainDb"); }
+    // 11) 24-bit/192 kHz: đúng 24 khung (144 byte) mỗi gói, unity giữ nguyên từng bit sau fade-in.
+    { stream::Ring r(6, 192000); stream::Feeder f(r, 192000); f.enableGain(2, 3, -40.0, 1.0); f.enableUnity(); f.setHold(false);
+      std::vector<uint8_t> src(6 * 100000); for (size_t i = 0; i < src.size(); i++) src[i] = uint8_t(i * 131 + 7);
+      r.write(src.data(), 100000); std::vector<uint8_t> out(40 * 24 * 6); uint32_t pb[40]; size_t done = 0;
+      for (int u = 0; u < 3; u++) { if (u) for (uint32_t i = 0; i < 40; i++) done += pb[i]; f.fillUrb(out.data(), 40, pb); }
+      bool sizes = true; size_t n = 0; for (uint32_t i = 0; i < 40; i++) { sizes &= pb[i] == 144; n += pb[i]; }
+      CHECK(sizes, "192k: moi goi 24 khung = 144 byte");
+      CHECK(std::memcmp(out.data(), src.data() + done, n) == 0 && f.underrunEvents() == 0, "192k: unity giu nguyen tung bit, khong underrun"); }
     { stream::Ring r(8, 10); stream::Feeder f(r, 48000); f.enableGain(2, 2, -30.0); CHECK(!f.gainEnabled(), "gain: tu choi khi kich thuoc khung khong khop (8 byte)"); }
     printf(fails ? "CO LOI: %d\n" : "TAT CA DAT\n", fails); return fails ? 1 : 0;
 }

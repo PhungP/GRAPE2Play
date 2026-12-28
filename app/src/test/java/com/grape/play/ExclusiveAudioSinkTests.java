@@ -142,7 +142,7 @@ public class ExclusiveAudioSinkTests {
     }
 
     @Test public void idleSwitchToFallbackClosesWriter() throws Exception {
-        sink.play(); sink.configure(pcm16(44100), 0, null); sink.configure(fmt(C.ENCODING_PCM_24BIT, 2, 192000), 0, null);
+        sink.play(); sink.configure(pcm16(44100), 0, null); sink.configure(fmt(C.ENCODING_PCM_24BIT, 2, 176400), 0, null);
         assertTrue(w0().closed); assertTrue(fbHas("configure"));
     }
 
@@ -163,6 +163,12 @@ public class ExclusiveAudioSinkTests {
     }
 
     static Format pcm24(int rate) { return fmt(C.ENCODING_PCM_24BIT, 2, rate); }
+
+    @Test public void uses192kOnlyFor24bit() throws Exception {
+        sink.play(); sink.configure(pcm24(192000), 0, null);
+        assertEquals(java.util.Collections.singletonList(192000), opened);
+        assertEquals(java.util.Collections.singletonList(3), openedBps);
+    }
 
     @Test public void uses24bitAnd96k() throws Exception {
         sink.play(); sink.configure(pcm24(96000), 0, null);

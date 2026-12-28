@@ -56,7 +56,7 @@ class ExclusiveAudioSink(
         val why = when {
             f.pcmEncoding != C.ENCODING_PCM_16BIT && f.pcmEncoding != C.ENCODING_PCM_24BIT -> "mã hoá ${f.pcmEncoding} (P2.3 chỉ 16/24-bit)"
             f.channelCount != 2 -> "${f.channelCount} kênh (chỉ stereo)"
-            f.sampleRate != 44100 && f.sampleRate != 48000 && f.sampleRate != 96000 -> "${f.sampleRate} Hz (P2.3 chỉ 44,1/48/96 kHz)"
+            f.sampleRate != 44100 && f.sampleRate != 48000 && f.sampleRate != 96000 && !(f.sampleRate == 192000 && f.pcmEncoding == C.ENCODING_PCM_24BIT) -> "${f.sampleRate} Hz ${if (f.pcmEncoding == C.ENCODING_PCM_24BIT) 24 else 16}-bit (chỉ 44,1/48/96 kHz, và 192 kHz 24-bit)"
             tunneling -> "tunneling"
             fallback.playbackParameters.speed != 1f || fallback.playbackParameters.pitch != 1f -> "tốc độ/cao độ khác 1.0"
             fallback.skipSilenceEnabled -> "bỏ qua khoảng lặng đang bật"
