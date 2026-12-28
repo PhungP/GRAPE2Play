@@ -10,7 +10,7 @@
 App ghi âm thanh trực tiếp tới USB DAC (usbfs, bỏ qua AudioTrack) cho nhạc thật 16/24-bit ở 44,1/48/96 kHz. **Chỉ DAC có VID:PID 06cb:1594** (Synaptics CX31993). DAC khác, định dạng khác, EQ bật, Android TV: tự dùng AudioTrack.
 
 ## Không phải
-- Không phải bit-perfect: có gain mềm, mức nghe cố định trong -50…-20 dB (mặc định -40 dB mỗi phiên).
+- Không phải bit-perfect: có gain mềm, mức nghe cố định trong -50…-15 dB (mặc định -40 dB mỗi phiên).
 - Chưa "Hardware Verified". Chưa thử trên nhiều máy/DAC. Chưa chạy dài hơn vài chục phút liên tục trên nhiều thiết bị.
 - Máy có thể **nóng hơn bình thường** (luồng USB chạy liên tục): nếu nóng, tắt tính năng.
 

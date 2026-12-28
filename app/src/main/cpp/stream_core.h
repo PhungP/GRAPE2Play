@@ -74,7 +74,7 @@ private:
 };
 
 // P2.2: gain tối đa cho nhạc thật (so với file gốc). Cứng, bất kể tham số. Chốt chính thức ở P2.4.
-constexpr double kMaxMusicGainDb = -20.0;
+constexpr double kMaxMusicGainDb = -15.0;
 constexpr double kMinMusicGainDb = -60.0;   // P2.4: sàn của mức chỉnh bằng phím âm lượng
 
 // Kết quả điền một URB; gen dùng để loại URB cũ (phát trước flush) khỏi đồng hồ vị trí.

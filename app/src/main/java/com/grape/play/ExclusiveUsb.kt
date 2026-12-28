@@ -98,12 +98,12 @@ object ExclusiveUsb {
     private var levelReset = false
     /** Mức khởi điểm mỗi lần dùng đường độc quyền = -40 dB (đổi định dạng giữa chừng KHÔNG reset). Gọi khi bật cờ và ở lần mở đầu tiên của tiến trình. */
     fun resetLevel() { AudioSettings.usbExclDb = START_DB; levelReset = true }
-    private const val START_DB = -40
+    private const val START_DB = ExclusiveLevel.DEFAULT_DB
 
-    /** P2.4: đổi mức nghe theo bước dB (phím âm lượng/nút UI), kẹp -50..-20 dB. Có phiên đang mở thì áp dụng ngay (lõi làm mượt). Trả mức mới. */
+    /** P2.4: đổi mức nghe theo bước dB (phím âm lượng/nút UI), kẹp -50..-15 dB. Có phiên đang mở thì áp dụng ngay (lõi làm mượt). Trả mức mới. */
     fun stepLevel(ctx: Context, deltaDb: Int, src: String = "?"): Int = synchronized(lock) {
         val old = AudioSettings.usbExclDb
-        val n = (old + deltaDb).coerceIn(-50, -20)
+        val n = ExclusiveLevel.step(old, deltaDb)
         if (n == old) return@synchronized n   // đã chạm trần/sàn: không ghi log, không gọi native (giữ phím không làm đầy log)
         AudioSettings.usbExclDb = n
         if (session != null) try { UsbIsoNative.streamSetGain(n.toFloat()) } catch (_: Throwable) {}
@@ -190,7 +190,7 @@ object ExclusiveUsb {
         private fun setByte(c: UsbDeviceConnection, wValue: Int, wIndex: Int, v: Int): Int = c.controlTransfer(0x21, UsbClockProbe.REQ_CUR, wValue, wIndex, byteArrayOf(v.toByte()), 1, 1000)
 
         init {
-            P22Log.add(ctx, "=== P2.3 mở phiên: $rate Hz ${bps * 8}-bit stereo, gain ${AudioSettings.usbExclDb} dB (native kẹp <= -20 dB; KHÔNG phải bit-perfect) ===")
+            P22Log.add(ctx, "=== P2.3 mở phiên: $rate Hz ${bps * 8}-bit stereo, gain ${AudioSettings.usbExclDb} dB (native kẹp <= -15 dB; KHÔNG phải bit-perfect) ===")
             UsbClaimProbe.markRunning(ctx)   // trước khi claim: nếu app bị kill giữa chừng, P2.1 sẽ tự phục hồi
             try {
                 phase(UsbSessionState.S.DEVICE_DETECTED)
