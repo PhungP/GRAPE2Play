@@ -27,7 +27,7 @@ App ghi âm thanh trực tiếp tới USB DAC (usbfs, bỏ qua AudioTrack) cho n
 Nếu luồng USB khựng lặp lại (≥ 3 lần khựng hoặc ≥ 5 đợt underrun trong 10 phút) app tự đóng phiên, trả DAC về hệ thống và phát tiếp bằng AudioTrack. Log ghi dòng "TỰ LÙI về AudioTrack".
 
 ## Báo lỗi
-Bấm GỬI LOG S3, gửi file log kèm: giờ xảy ra, mô tả, mẫu điện thoại và DAC (nếu bạn muốn chia sẻ), có nóng máy không. **Không** đăng log công khai nếu bạn không muốn lộ thông tin thiết bị.
+Bấm GỬI LOG, gửi file log kèm: giờ xảy ra, mô tả, mẫu điện thoại và DAC (nếu bạn muốn chia sẻ), có nóng máy không. **Không** đăng log công khai nếu bạn không muốn lộ thông tin thiết bị.
 
 ## Đã biết (xem `USB_EXCLUSIVE_FEASIBILITY_ANDROID12.md`, `V39X_STAGE2_DESIGN.md`)
 - Chưa kiểm chứng: UPnP/Cast/WiiM cùng lúc, máy/DAC thứ hai, 192/384 kHz, 32-bit, EQ trong đường độc quyền.

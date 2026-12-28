@@ -61,61 +61,14 @@ private fun headlineText(h: Headline): String = when (h) {
 fun UsbDiagnosticSection() {
     val ctx = LocalContext.current
     var msg by remember { mutableStateOf("") }
+    var advanced by remember { mutableStateOf(UsbClaimProbe.busy) }   // đang chạy S1/S3/S4 thì mở sẵn để còn thấy nút DỪNG
     SectionLabel(s("CHẨN ĐOÁN USB AUDIO", "USB AUDIO DIAGNOSTIC"))
     NoteBox {
-        T(s("Xuất báo cáo (Android, thiết bị USB, định dạng nguồn / yêu cầu / Android báo, DSP, lỗi). Không có số seri hay địa chỉ thiết bị. Mục \"Hardware Verified\" luôn là NOT VERIFIED vì app không đo được dữ liệu tại DAC.", "Export a report (Android, USB device, source / requested / Android-reported formats, DSP, errors). No serial numbers or device addresses. \"Hardware Verified\" is always NOT VERIFIED because the app cannot measure the data at the DAC."), 14, C.Muted, lines = 5)
-        Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-            GhostButton("TXT") { msg = UsbDiagnosticCollect.share(ctx, false).orEmpty() }
-            GhostButton("JSON") { msg = UsbDiagnosticCollect.share(ctx, true).orEmpty() }
-        }
-        // Mỗi nút spike một hàng riêng: màn hình hẹp từng cắt mất nút cuối hàng.
-        Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-            GhostButton("DESC (S0 + S0.5)") { msg = UsbDescriptorDump.run(ctx) }
-        }
-        Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-            GhostButton("PHÍM (S0d)") { msg = KeyLogShare.share(ctx) }
-        }
-        // S1: có thể tạm mất tiếng USB. Bấm 2 lần để xác nhận.
-        var armed by remember { mutableStateOf(false) }
-        T(s("S1 (thử nghiệm): claim rồi nhả interface của DAC, KHÔNG phát âm thanh. Có thể tạm mất tiếng USB (rút/cắm lại DAC nếu cần). Hãy dừng nhạc trước.", "S1 (experimental): claims then releases the DAC interface, plays NO audio. May briefly drop USB audio (replug the DAC if needed). Stop playback first."), 14, C.Muted, lines = 4)
-        Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-            GhostButton(if (armed) "XÁC NHẬN S1 (bấm lần nữa)" else "CLAIM (S1)") {
-                if (!armed) { armed = true; msg = "" } else { armed = false; msg = UsbClaimProbe.start(ctx) { msg = it } }
-            }
-        }
-        // S2: có phát ra âm thanh thật. Bấm 2 lần.
-        var armed2 by remember { mutableStateOf(false) }
-        T(s("S2 (thử nghiệm): phát âm 440 Hz trong 3 giây thẳng tới DAC (mức thấp, -20 dBFS). TUYỆT ĐỐI bỏ tai nghe ra khỏi tai, dùng loa/ampli nhỏ hoặc để tai nghe cách xa. Âm lượng hệ thống KHÔNG có tác dụng ở bước này. Dừng nhạc trước.", "S2 (experimental): plays a 440 Hz tone for 3 s straight to the DAC (low level, -20 dBFS). KEEP headphones OFF your ears; use a small speaker/amp or hold them away. System volume has NO effect here. Stop playback first."), 14, C.Gold, lines = 6)
-        Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-            GhostButton(if (armed2) "XÁC NHẬN S2 (bấm lần nữa)" else "ÂM THỬ (S2)") {
-                if (!armed2) { armed2 = true; msg = "" } else { armed2 = false; msg = UsbClaimProbe.start(ctx, true) { msg = it } }
-            }
-        }
-        // S3: chạy lâu (tối đa 5 phút), chuỗi bíp ngắn. Dùng để thử rút/cắm khi đang phát và kill app.
-        var armed3 by remember { mutableStateOf(false) }
-        T(s("S3 (thử nghiệm): chuỗi bíp 440 Hz (0,3 giây mỗi 3 giây, -20 dBFS) trong tối đa 5 phút, thẳng tới DAC. BỎ TAI NGHE RA KHỎI TAI. Âm lượng hệ thống KHÔNG có tác dụng. Giữ màn hình sáng. Có thể rút/cắm DAC hoặc kill app khi đang chạy để thử độ bền. Dừng nhạc trước.", "S3 (experimental): 440 Hz beep train (0.3 s every 3 s, -20 dBFS) for up to 5 min straight to the DAC. KEEP headphones OFF your ears. System volume has NO effect. Keep the screen on. You may unplug the DAC or kill the app while running to test resilience. Stop playback first."), 14, C.Gold, lines = 7)
-        Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-            GhostButton(if (armed3) "XÁC NHẬN S3 (bấm lần nữa)" else "CHẠY LÂU (S3)") {
-                if (!armed3) { armed3 = true; msg = "" } else { armed3 = false; msg = UsbClaimProbe.start(ctx, true, true) { msg = it } }
-            }
-            GhostButton("DỪNG S3") { UsbClaimProbe.stop(); msg = "Đã xin dừng (dừng sau bíp hiện tại)." }
-        }
-        Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-            GhostButton("GỬI LOG S3") { msg = UsbClaimProbe.shareLastS3(ctx) }
-        }
-        // S4: 24-bit/96 kHz 60 s, có đo trễ/underrun. Bấm 2 lần.
-        var armed4 by remember { mutableStateOf(false) }
-        T(s("S4 (thử nghiệm): chuỗi bíp 440 Hz 24-bit/96 kHz (0,3 giây mỗi 3 giây, -20 dBFS) trong 60 giây thẳng tới DAC, có đo trễ/underrun. BỎ TAI NGHE RA KHỎI TAI. Âm lượng hệ thống KHÔNG có tác dụng. Thử ba kịch bản: màn hình sáng; tắt màn hình bằng nút nguồn; mở app nặng (video/camera). Dừng nhạc trước.", "S4 (experimental): 440 Hz beep train, 24-bit/96 kHz (0.3 s every 3 s, -20 dBFS) for 60 s straight to the DAC, with latency/underrun measurement. KEEP headphones OFF your ears. System volume has NO effect. Try three scenarios: screen on; screen off with the power button; a heavy app (video/camera). Stop playback first."), 14, C.Gold, lines = 8)
-        Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-            GhostButton(if (armed4) "XÁC NHẬN S4 (bấm lần nữa)" else "24-BIT/96 kHz (S4)") {
-                if (!armed4) { armed4 = true; msg = "" } else { armed4 = false; msg = UsbClaimProbe.start(ctx, true, true, true) { msg = it } }
-            }
-        }
         // P2.2: phát nhạc thật 16-bit 44,1/48 kHz thẳng tới DAC (thử nghiệm ẩn). Mặc định TẮT.
         var excl by remember { mutableStateOf(AudioSettings.usbExcl) }
         var exclDb by remember { mutableStateOf(AudioSettings.usbExclDb) }
         val bp by ExclusiveUsb.bitPerfect.collectAsState()
-        T(s("P2.2 (THỬ NGHIỆM, chỉ DAC 06cb:1594): phát NHẠC THẬT 16/24-bit 44,1/48/96 kHz và 24-bit 192 kHz thẳng tới DAC, bỏ qua AudioTrack. Âm lượng hệ thống KHÔNG có tác dụng lên đường này: phím âm lượng (cả khi tắt màn hình/chạy nền) chỉnh mức riêng, mỗi bước 2 dB, từ -50 đến -15 dB, mặc định -40 dB; trong lúc chạy, âm lượng nhạc hệ thống được giữ nguyên mức cũ. BỎ TAI NGHE RA KHỎI TAI khi bật/đổi bài đầu tiên. Không dùng EQ (bật EQ sẽ tự về AudioTrack). Không phải bit-perfect (có gain), trừ khi bật BIT-PERFECT bên dưới. Định dạng khác, DAC khác hoặc khi luồng USB khựng/lỗi lặp lại: tự dùng AudioTrack. CẢNH BÁO: đã có báo cáo DAC rất nóng và hỏng thiết bị khi thử tính năng này. Nếu DAC hoặc máy nóng, RÚT DAC NGAY và tắt P2.2; chỉ dùng mức nhỏ, không dùng tai nghe trở kháng thấp. Khi gặp lỗi: bấm GỬI LOG S3 rồi gửi file log kèm giờ và mô tả. Đầu ra ưu tiên phải là USB DAC và cần cấp quyền USB.", "P2.2 (EXPERIMENTAL, only the 06cb:1594 DAC): plays REAL MUSIC 16/24-bit 44.1/48/96 kHz and 24-bit 192 kHz straight to the DAC, bypassing AudioTrack. System volume has NO effect on this path: the volume keys (also with the screen off or in the background) change a separate level in 2 dB steps from -50 to -15 dB, default -40 dB; while it runs, the system music volume is kept at its old level. TAKE HEADPHONES OFF YOUR EARS when enabling/changing the first track. No EQ (turning EQ on falls back to AudioTrack). Not bit-perfect (has gain) unless BIT-PERFECT below is on. Other formats, other DACs or repeated USB stalls/errors: AudioTrack is used automatically. WARNING: a very hot DAC and damaged equipment have been reported with this feature. If the DAC or phone gets hot, UNPLUG THE DAC AT ONCE and turn P2.2 off; use low levels only and avoid low-impedance earphones. On problems: tap SEND S3 LOG and send the log file with the time and a description. The preferred output must be the USB DAC and USB permission is required."), 14, C.Gold, lines = 12)
+        T(s("P2.2 (THỬ NGHIỆM, chỉ DAC 06cb:1594): phát NHẠC THẬT 16/24-bit 44,1/48/96 kHz và 24-bit 192 kHz thẳng tới DAC, bỏ qua AudioTrack. Âm lượng hệ thống KHÔNG có tác dụng lên đường này: phím âm lượng (cả khi tắt màn hình/chạy nền) chỉnh mức riêng, mỗi bước 2 dB, từ -50 đến -15 dB, mặc định -40 dB; trong lúc chạy, âm lượng nhạc hệ thống được giữ nguyên mức cũ. BỎ TAI NGHE RA KHỎI TAI khi bật/đổi bài đầu tiên. Không dùng EQ (bật EQ sẽ tự về AudioTrack). Không phải bit-perfect (có gain), trừ khi bật BIT-PERFECT bên dưới. Định dạng khác, DAC khác hoặc khi luồng USB khựng/lỗi lặp lại: tự dùng AudioTrack. CẢNH BÁO: đã có báo cáo DAC rất nóng và hỏng thiết bị khi thử tính năng này. Nếu DAC hoặc máy nóng, RÚT DAC NGAY và tắt P2.2; chỉ dùng mức nhỏ, không dùng tai nghe trở kháng thấp. Khi gặp lỗi: bấm GỬI LOG rồi gửi file log kèm giờ và mô tả. Đầu ra ưu tiên phải là USB DAC và cần cấp quyền USB.", "P2.2 (EXPERIMENTAL, only the 06cb:1594 DAC): plays REAL MUSIC 16/24-bit 44.1/48/96 kHz and 24-bit 192 kHz straight to the DAC, bypassing AudioTrack. System volume has NO effect on this path: the volume keys (also with the screen off or in the background) change a separate level in 2 dB steps from -50 to -15 dB, default -40 dB; while it runs, the system music volume is kept at its old level. TAKE HEADPHONES OFF YOUR EARS when enabling/changing the first track. No EQ (turning EQ on falls back to AudioTrack). Not bit-perfect (has gain) unless BIT-PERFECT below is on. Other formats, other DACs or repeated USB stalls/errors: AudioTrack is used automatically. WARNING: a very hot DAC and damaged equipment have been reported with this feature. If the DAC or phone gets hot, UNPLUG THE DAC AT ONCE and turn P2.2 off; use low levels only and avoid low-impedance earphones. On problems: tap SEND LOG and send the log file with the time and a description. The preferred output must be the USB DAC and USB permission is required."), 14, C.Gold, lines = 30)
         Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
             GhostButton(if (excl) "P2.2: ĐANG BẬT (bấm để tắt)" else "P2.2: ĐANG TẮT (bấm để bật)") {
                 excl = !excl; AudioSettings.usbExcl = excl; ExclusiveUsb.note(ctx, "Cờ P2.2 " + (if (excl) "BẬT" else "TẮT") + "; lý do hiện tại: " + (ExclusiveUsb.whyNot(ctx) ?: "đủ điều kiện"))
@@ -124,15 +77,16 @@ fun UsbDiagnosticSection() {
                 runCatching { Playback.applySettings() }
                 msg = if (excl) "P2.2 BẬT: đang áp dụng; phát một bài 16-bit 44,1/48 kHz (đầu ra ưu tiên phải là USB DAC, cần quyền USB)." else "P2.2 TẮT: quay về AudioTrack."
             }
-            if (!bp) {
-            GhostButton("MỨC − (nhỏ hơn)") {
+        }
+        // Hàng riêng: màn hình hẹp từng cắt mất nút MỨC +.
+        if (!bp) Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+            GhostButton("MỨC −") {
                 exclDb = ExclusiveUsb.stepLevel(ctx, -2); msg = "Mức nghe: ${exclDb} dB (-50..-15)."
             }
-            GhostButton("MỨC + (lớn hơn)") {
+            GhostButton("MỨC +") {
                 exclDb = ExclusiveUsb.stepLevel(ctx, +2); msg = "Mức nghe: ${exclDb} dB" + (if (exclDb == ExclusiveLevel.MAX_DB) " (tối đa)." else ".") + " Cẩn thận với tai nghe."
             }
             T("${exclDb} dB", 14, C.Gold)
-            }
         }
         if (excl) ExclusiveBitPerfectControls()
         // S3c: phục hồi DAC sau khi S3 bị ngắt đột ngột (kill app). Không gửi âm thanh.
@@ -140,8 +94,63 @@ fun UsbDiagnosticSection() {
         Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
             GhostButton("PHỤC HỒI DAC (S3c)") { msg = UsbClaimProbe.recover(ctx) { msg = it } }
         }
+        Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+            GhostButton(s("GỬI LOG", "SEND LOG")) { msg = UsbClaimProbe.shareLastS3(ctx) }
+        }
+        // Các bước đã thử xong: thu gọn cho đỡ rối, chỉ cần lại khi gặp DAC/máy mới.
+        Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+            GhostButton(if (advanced) s("NÂNG CAO ▲ (bấm để ẩn)", "ADVANCED ▲ (tap to hide)") else s("NÂNG CAO ▼", "ADVANCED ▼")) { advanced = !advanced }
+        }
+        if (advanced) {
+            T(s("Xuất báo cáo (Android, thiết bị USB, định dạng nguồn / yêu cầu / Android báo, DSP, lỗi). Không có số seri hay địa chỉ thiết bị. Mục \"Hardware Verified\" luôn là NOT VERIFIED vì app không đo được dữ liệu tại DAC.", "Export a report (Android, USB device, source / requested / Android-reported formats, DSP, errors). No serial numbers or device addresses. \"Hardware Verified\" is always NOT VERIFIED because the app cannot measure the data at the DAC."), 14, C.Muted, lines = 5)
+            Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                GhostButton("TXT") { msg = UsbDiagnosticCollect.share(ctx, false).orEmpty() }
+                GhostButton("JSON") { msg = UsbDiagnosticCollect.share(ctx, true).orEmpty() }
+            }
+            // Mỗi nút spike một hàng riêng: màn hình hẹp từng cắt mất nút cuối hàng.
+            Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                GhostButton("DESC (S0 + S0.5)") { msg = UsbDescriptorDump.run(ctx) }
+            }
+            Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                GhostButton("PHÍM (S0d)") { msg = KeyLogShare.share(ctx) }
+            }
+            // S1: có thể tạm mất tiếng USB. Bấm 2 lần để xác nhận.
+            var armed by remember { mutableStateOf(false) }
+            T(s("S1 (thử nghiệm): claim rồi nhả interface của DAC, KHÔNG phát âm thanh. Có thể tạm mất tiếng USB (rút/cắm lại DAC nếu cần). Hãy dừng nhạc trước.", "S1 (experimental): claims then releases the DAC interface, plays NO audio. May briefly drop USB audio (replug the DAC if needed). Stop playback first."), 14, C.Muted, lines = 4)
+            Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                GhostButton(if (armed) "XÁC NHẬN S1 (bấm lần nữa)" else "CLAIM (S1)") {
+                    if (!armed) { armed = true; msg = "" } else { armed = false; msg = UsbClaimProbe.start(ctx) { msg = it } }
+                }
+            }
+            // S2: có phát ra âm thanh thật. Bấm 2 lần.
+            var armed2 by remember { mutableStateOf(false) }
+            T(s("S2 (thử nghiệm): phát âm 440 Hz trong 3 giây thẳng tới DAC (mức thấp, -20 dBFS). TUYỆT ĐỐI bỏ tai nghe ra khỏi tai, dùng loa/ampli nhỏ hoặc để tai nghe cách xa. Âm lượng hệ thống KHÔNG có tác dụng ở bước này. Dừng nhạc trước.", "S2 (experimental): plays a 440 Hz tone for 3 s straight to the DAC (low level, -20 dBFS). KEEP headphones OFF your ears; use a small speaker/amp or hold them away. System volume has NO effect here. Stop playback first."), 14, C.Gold, lines = 6)
+            Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                GhostButton(if (armed2) "XÁC NHẬN S2 (bấm lần nữa)" else "ÂM THỬ (S2)") {
+                    if (!armed2) { armed2 = true; msg = "" } else { armed2 = false; msg = UsbClaimProbe.start(ctx, true) { msg = it } }
+                }
+            }
+            // S3: chạy lâu (tối đa 5 phút), chuỗi bíp ngắn. Dùng để thử rút/cắm khi đang phát và kill app.
+            var armed3 by remember { mutableStateOf(false) }
+            T(s("S3 (thử nghiệm): chuỗi bíp 440 Hz (0,3 giây mỗi 3 giây, -20 dBFS) trong tối đa 5 phút, thẳng tới DAC. BỎ TAI NGHE RA KHỎI TAI. Âm lượng hệ thống KHÔNG có tác dụng. Giữ màn hình sáng. Có thể rút/cắm DAC hoặc kill app khi đang chạy để thử độ bền. Dừng nhạc trước.", "S3 (experimental): 440 Hz beep train (0.3 s every 3 s, -20 dBFS) for up to 5 min straight to the DAC. KEEP headphones OFF your ears. System volume has NO effect. Keep the screen on. You may unplug the DAC or kill the app while running to test resilience. Stop playback first."), 14, C.Gold, lines = 7)
+            Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                GhostButton(if (armed3) "XÁC NHẬN S3 (bấm lần nữa)" else "CHẠY LÂU (S3)") {
+                    if (!armed3) { armed3 = true; msg = "" } else { armed3 = false; msg = UsbClaimProbe.start(ctx, true, true) { msg = it } }
+                }
+                GhostButton("DỪNG S3") { UsbClaimProbe.stop(); msg = "Đã xin dừng (dừng sau bíp hiện tại)." }
+            }
+            // S4: 24-bit/96 kHz 60 s, có đo trễ/underrun. Bấm 2 lần.
+            var armed4 by remember { mutableStateOf(false) }
+            T(s("S4 (thử nghiệm): chuỗi bíp 440 Hz 24-bit/96 kHz (0,3 giây mỗi 3 giây, -20 dBFS) trong 60 giây thẳng tới DAC, có đo trễ/underrun. BỎ TAI NGHE RA KHỎI TAI. Âm lượng hệ thống KHÔNG có tác dụng. Thử ba kịch bản: màn hình sáng; tắt màn hình bằng nút nguồn; mở app nặng (video/camera). Dừng nhạc trước.", "S4 (experimental): 440 Hz beep train, 24-bit/96 kHz (0.3 s every 3 s, -20 dBFS) for 60 s straight to the DAC, with latency/underrun measurement. KEEP headphones OFF your ears. System volume has NO effect. Try three scenarios: screen on; screen off with the power button; a heavy app (video/camera). Stop playback first."), 14, C.Gold, lines = 8)
+            Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                GhostButton(if (armed4) "XÁC NHẬN S4 (bấm lần nữa)" else "24-BIT/96 kHz (S4)") {
+                    if (!armed4) { armed4 = true; msg = "" } else { armed4 = false; msg = UsbClaimProbe.start(ctx, true, true, true) { msg = it } }
+                }
+            }
+        }
         if (msg.isNotEmpty()) T(msg, 14, C.Gold, lines = 2)
     }
+    if (advanced) PowerLogSection()
 }
 
 /** Nút Bit-perfect và thanh âm lượng trong DAC (chỉ hiện khi P2.2 bật). */

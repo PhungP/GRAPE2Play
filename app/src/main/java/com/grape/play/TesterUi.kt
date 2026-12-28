@@ -1,6 +1,23 @@
 package com.grape.play
 
 import android.content.Context
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.graphics.Color
+import kotlinx.coroutines.delay
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Row
 import androidx.compose.runtime.Composable
@@ -57,7 +74,6 @@ fun TesterSection() {
         Row { GhostButton(s("Nhập mã thử nghiệm", "Enter tester code")) { ask = true } }
     } else {
         Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) { GhostButton(s("Thoát chế độ thử nghiệm", "Leave tester mode")) { TesterMode.lock() } }
-        PowerLogSection()
         UsbDiagnosticSection()
     }
     if (ask) TesterCodeDialog { ask = false }
@@ -73,15 +89,37 @@ private fun TesterCodeDialog(onClose: () -> Unit) {
         wrong = false; code += d
         if (code.length == TesterGate.LENGTH) { if (TesterMode.unlock(code)) onClose() else { wrong = true; code = "" } }
     }
-    DialogFrame(s("Mã thử nghiệm", "Tester code"), null, {}, onClose) {
-        T("●".repeat(code.length) + "○".repeat(TesterGate.LENGTH - code.length), 24, C.Gold)
-        T(if (wrong) s("Sai mã.", "Wrong code.") else " ", 14, C.Gold)   // luôn chừa dòng này để bàn phím không nhảy
-        for (row in listOf(listOf("1", "2", "3"), listOf("4", "5", "6"), listOf("7", "8", "9"))) {
-            Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) { row.forEach { d -> GhostButton(d) { press(d) } } }
+    // TV: con trỏ điều khiển đứng sẵn ở phím 1 thay vì nút Đóng.
+    val first = remember { FocusRequester() }
+    if (Device.tv) LaunchedEffect(Unit) { delay(100); runCatching { first.requestFocus() } }
+    DialogFrame(s("Mã thử nghiệm", "Tester code"), null, {}, onClose, fit = true) {
+        Column(Modifier.fillMaxWidth().padding(top = 8.dp, bottom = 14.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            Row(horizontalArrangement = Arrangement.spacedBy(16.dp)) {
+                repeat(TesterGate.LENGTH) { i ->
+                    Box(Modifier.size(14.dp).clip(CircleShape).background(if (i < code.length) C.Gold else Color.Transparent).border(1.5.dp, C.Gold, CircleShape))
+                }
+            }
+            T(if (wrong) s("Sai mã, hãy nhập lại.", "Wrong code, try again.") else s("Nhập ${TesterGate.LENGTH} chữ số", "Enter ${TesterGate.LENGTH} digits"), 14, if (wrong) C.Gold else C.Muted)
+            for (row in listOf(listOf("1", "2", "3"), listOf("4", "5", "6"), listOf("7", "8", "9"), listOf("C", "0", "⌫"))) {
+                Row(horizontalArrangement = Arrangement.spacedBy(14.dp)) {
+                    row.forEach { k ->
+                        PadKey(k, if (k == "1") first else null) {
+                            when (k) { "C" -> { code = ""; wrong = false }; "⌫" -> code = code.dropLast(1); else -> press(k) }
+                        }
+                    }
+                }
+            }
         }
-        Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-            GhostButton("⌫") { code = code.dropLast(1) }
-            GhostButton("0") { press("0") }
+    }
+}
+
+/** Một phím của bàn phím số: các phím cùng cỡ, chữ nằm giữa. */
+@Composable
+private fun PadKey(label: String, requester: FocusRequester?, onClick: () -> Unit) {
+    val shape = RoundedCornerShape(14.dp)
+    Box(Modifier.size(84.dp, 60.dp).clip(shape).background(Color(0x14FFFFFF)).border(1.dp, C.Line, shape)) {
+        Focusable(onClick, Modifier.fillMaxSize(), shape, requester = requester) {
+            Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { T(label, 22, if (label == "C" || label == "⌫") C.Muted else C.Text) }
         }
     }
 }

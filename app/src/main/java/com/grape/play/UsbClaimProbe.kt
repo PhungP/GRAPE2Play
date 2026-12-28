@@ -197,7 +197,7 @@ object UsbClaimProbe {
         if (ok || !auto) { try { flagFile(ctx).delete() } catch (_: Exception) {} } else log.add("CHƯA xác nhận phục hồi → giữ cờ để thử lại.")
         lastRecoverOk = ok
         log.add("Xong. Hãy phát nhạc thường và báo có tiếng không; nếu vẫn câm thì rút/cắm DAC và báo lại.")
-        return "Phục hồi xong. Hãy phát nhạc thường: có tiếng không? Nếu vẫn câm, rút/cắm DAC rồi thử lại, và GỬI LOG S3."
+        return "Phục hồi xong. Hãy phát nhạc thường: có tiếng không? Nếu vẫn câm, rút/cắm DAC rồi thử lại, và bấm GỬI LOG."
     }
 
     private fun logName(tone: Boolean, s3: Boolean, s4: Boolean = false) = if (s4) "GRAPE2Play-usb-s4.txt" else if (s3) "GRAPE2Play-usb-s3.txt" else if (tone) "GRAPE2Play-usb-s2.txt" else "GRAPE2Play-usb-s1.txt"

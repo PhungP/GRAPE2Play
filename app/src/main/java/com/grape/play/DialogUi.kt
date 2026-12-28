@@ -42,7 +42,7 @@ internal val ui = Handler(Looper.getMainLooper())
 private val dlgDark = Build.VERSION.SDK_INT < 31   // Android < 12 không làm mờ nền được: kính tối
 
 @Composable
-internal fun DialogFrame(title: String, back: String?, onBack: () -> Unit, onClose: () -> Unit, wide: Boolean = false, big: Boolean = false, content: @Composable ColumnScope.() -> Unit) {
+internal fun DialogFrame(title: String, back: String?, onBack: () -> Unit, onClose: () -> Unit, wide: Boolean = false, big: Boolean = false, fit: Boolean = false, content: @Composable ColumnScope.() -> Unit) {
     val first = remember { FocusRequester() }
     LaunchedEffect(title) { runCatching { first.requestFocus() } }
     val maxH = if (Device.tv) (if (wide) 720.dp else 520.dp) else (LocalConfiguration.current.screenHeightDp * 0.9f).dp
@@ -52,7 +52,7 @@ internal fun DialogFrame(title: String, back: String?, onBack: () -> Unit, onClo
         val view = LocalView.current
         SideEffect {
             val w = (view.parent as? DialogWindowProvider)?.window ?: return@SideEffect
-            w.setDimAmount(if (GlassTheme.on) 0.08f else if (gl < 100) 0.15f else 0.5f)
+            w.setDimAmount(if (fit) 0.75f else if (GlassTheme.on) 0.08f else if (gl < 100) 0.15f else 0.5f)
             if (Build.VERSION.SDK_INT >= 31) {
                 if (bl > 0) {
                     w.addFlags(WindowManager.LayoutParams.FLAG_BLUR_BEHIND)
@@ -78,7 +78,7 @@ internal fun DialogFrame(title: String, back: String?, onBack: () -> Unit, onClo
                 T(Lang.tr(title).uppercase(), 13, C.Muted, spaced = true, modifier = Modifier.weight(1f))
                 Focusable(onClose, requester = if (back == null) first else null) { T("Đóng", 14, C.Muted, Modifier.padding(12.dp, 5.dp)) }
             }
-            Column(Modifier.weight(1f, fill = !big).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp), content = content)
+            Column(Modifier.weight(1f, fill = !big && !fit).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp), content = content)
         }
     }
 }
