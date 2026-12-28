@@ -1,5 +1,6 @@
 package com.grape.play
 
+import kotlinx.coroutines.flow.MutableStateFlow
 import android.app.UiModeManager
 import android.content.Context
 import android.content.Intent
@@ -41,7 +42,7 @@ object ExclusiveUsb {
         }
     }
 
-    private fun eqFlat(): Boolean = !DspParams.on.value || (DspParams.bands.value.all { it == 0f } && DspParams.preamp.value == 0f && DspParams.balance.value == 0f)
+    private fun eqFlat(): Boolean = DspParams.locked.value || !DspParams.on.value || (DspParams.bands.value.all { it == 0f } && DspParams.preamp.value == 0f && DspParams.balance.value == 0f)
 
     /** Ghi một dòng vào log P2.2 (dùng cho lý do chọn AudioTrack, bật/tắt cờ). */
     fun note(ctx: Context, s: String) = P22Log.add(ctx.applicationContext, s)
@@ -95,6 +96,43 @@ object ExclusiveUsb {
     /** Gọi khi người dùng bật cờ P2.2: xoá trạng thái tự lùi và bộ đếm. */
     fun clearDegraded() { degraded = null; health.reset() }
 
+    /** Bit-perfect của đường độc quyền (chỉ trong bộ nhớ: khởi động lại app là Tắt). */
+    val bitPerfect = MutableStateFlow(false)
+    /** Mức âm lượng phần cứng DAC khi Bit-perfect; mỗi lần bật lại bắt đầu ở -40 dB. */
+    val hwDb = MutableStateFlow(ExclusiveLevel.HW_DEFAULT_DB)
+
+    fun setBitPerfect(ctx: Context, on: Boolean) {
+        synchronized(lock) { session?.close(); session = null }
+        hwDb.value = ExclusiveLevel.HW_DEFAULT_DB
+        bitPerfect.value = on; DspParams.locked.value = on
+        note(ctx, "Bit-perfect " + if (on) "BẬT (âm lượng phần cứng ${hwDb.value} dB)" else "TẮT")
+        runCatching { Playback.applySettings() }
+    }
+
+    /** Thanh trượt khi Bit-perfect: kẹp -74..-15 dB. Đang có phiên thì đặt vào DAC và đọc lại; không khớp thì đóng phiên, lùi về AudioTrack. */
+    fun setHardwareDb(ctx: Context, db: Int) {
+        val n = ExclusiveLevel.clampHw(db)
+        synchronized(lock) {
+            hwDb.value = n
+            val s = session ?: return
+            if (!s.bp) return
+            if (s.setHardwareVolume(n)) note(ctx, "Âm lượng phần cứng $n dB (đã đọc lại)")
+            else degrade(ctx.applicationContext, "không đặt được âm lượng phần cứng $n dB")
+        }
+    }
+
+    private var volumeNotice: android.widget.Toast? = null
+    /** Bit-perfect đang phát: phím âm lượng cứng không có tác dụng, chỉ báo cho người dùng. */
+    fun keysIgnored(ctx: Context): Boolean {
+        if (!bitPerfect.value || !isActive()) return false
+        val app = ctx.applicationContext
+        android.os.Handler(android.os.Looper.getMainLooper()).post {
+            volumeNotice?.cancel()
+            volumeNotice = android.widget.Toast.makeText(app, if (Lang.en.value) "Volume keys have no effect (Bit-perfect)" else "Không hiệu lực (Bit-perfect đang bật)", android.widget.Toast.LENGTH_SHORT).also { it.show() }
+        }
+        return true
+    }
+
     private var levelReset = false
     /** Mức khởi điểm mỗi lần dùng đường độc quyền = -40 dB (đổi định dạng giữa chừng KHÔNG reset). Gọi khi bật cờ và ở lần mở đầu tiên của tiến trình. */
     fun resetLevel() { AudioSettings.usbExclDb = START_DB; levelReset = true }
@@ -102,6 +140,7 @@ object ExclusiveUsb {
 
     /** P2.4: đổi mức nghe theo bước dB (phím âm lượng/nút UI), kẹp -50..-15 dB. Có phiên đang mở thì áp dụng ngay (lõi làm mượt). Trả mức mới. */
     fun stepLevel(ctx: Context, deltaDb: Int, src: String = "?"): Int = synchronized(lock) {
+        if (keysIgnored(ctx)) return@synchronized AudioSettings.usbExclDb
         val old = AudioSettings.usbExclDb
         val n = ExclusiveLevel.step(old, deltaDb)
         if (n == old) return@synchronized n   // đã chạm trần/sàn: không ghi log, không gọi native (giữ phím không làm đầy log)
@@ -165,6 +204,29 @@ object ExclusiveUsb {
     }
 
     private class Session(val ctx: Context, val rate: Int, val bps: Int) {
+        val bp = bitPerfect.value
+        private var fuIdx = 0
+        private val savedVolume = LinkedHashMap<Int, ByteArray>()   // kênh -> mức DAC đang giữ trước khi mình đổi
+
+        private fun getVolume(c: UsbDeviceConnection, ch: Int): ByteArray? { val b = ByteArray(2); return if (c.controlTransfer(UsbClockProbe.REQ_TYPE_IN, UsbClockProbe.REQ_CUR, UsbClockProbe.wValueVolume(ch), fuIdx, b, 2, 1000) == 2) b else null }
+        private fun setVolume(c: UsbDeviceConnection, ch: Int, v: ByteArray) = c.controlTransfer(0x21, UsbClockProbe.REQ_CUR, UsbClockProbe.wValueVolume(ch), fuIdx, v, 2, 1000) == 2
+
+        /** Đặt mọi kênh có volume rồi đọc lại; true chỉ khi tất cả khớp đúng từng byte. */
+        fun setHardwareVolume(db: Int): Boolean {
+            val c = conn ?: return false
+            val want = ExclusiveLevel.hwBytes(db)
+            return savedVolume.isNotEmpty() && savedVolume.keys.all { setVolume(c, it, want) && getVolume(c, it)?.contentEquals(want) == true }
+        }
+
+        private fun prepareHardwareVolume(c: UsbDeviceConnection, raw: ByteArray) {
+            val fu = UsbClockProbe.featureUnits(raw).firstOrNull { it[1] == 1 } ?: error("Bit-perfect: DAC không có Feature Unit ở nhánh phát")
+            val chs = UsbClockProbe.volumeChannels(raw, fu[0])
+            if (!(chs.contains(0) || (chs.contains(1) && chs.contains(2)))) error("Bit-perfect: DAC không chỉnh được âm lượng phần cứng cho cả hai kênh")
+            fuIdx = (fu[0] shl 8) or acNum
+            for (ch in chs) savedVolume[ch] = getVolume(c, ch) ?: error("Bit-perfect: không đọc được âm lượng kênh $ch")
+            if (!setHardwareVolume(hwDb.value)) error("Bit-perfect: không đặt/đọc lại được ${hwDb.value} dB")
+            P22Log.add(ctx, "Bit-perfect: âm lượng phần cứng ${hwDb.value} dB (đã đọc lại), mẫu gửi nguyên (gain 1,0)")
+        }
         private val state = UsbSessionState(SystemClock.elapsedRealtime())
         /** Chuyển giai đoạn + ghi log (kèm tổng thời gian im lặng/đang phát). Chuyển bất hợp lệ được ghi lại nhưng không chặn. */
         fun phase(to: UsbSessionState.S) {
@@ -206,7 +268,7 @@ object ExclusiveUsb {
         }
 
         init {
-            P22Log.add(ctx, "=== P2.3 mở phiên: $rate Hz ${bps * 8}-bit stereo, gain ${AudioSettings.usbExclDb} dB (native kẹp <= -15 dB; KHÔNG phải bit-perfect) ===")
+            P22Log.add(ctx, "=== P2.3 mở phiên: $rate Hz ${bps * 8}-bit stereo, " + (if (bp) "BIT-PERFECT, DAC ${hwDb.value} dB" else "gain ${AudioSettings.usbExclDb} dB (native kẹp <= -15 dB; KHÔNG phải bit-perfect)") + " ===")
             UsbClaimProbe.markRunning(ctx)   // trước khi claim: nếu app bị kill giữa chừng, P2.1 sẽ tự phục hồi
             try {
                 phase(UsbSessionState.S.DEVICE_DETECTED)
@@ -240,8 +302,9 @@ object ExclusiveUsb {
                 if (now != rate) error("clock không về $rate (đọc lại $now)")
                 phase(UsbSessionState.S.CLOCK_CONFIGURED)
                 if (prevMute == 1) P22Log.add(ctx, "Đang tắt tiếng -> bỏ tắt tiếng tạm: ${setByte(c, UsbClockProbe.wValueMute(), muteIdx, 0)}")
+                if (bp) prepareHardwareVolume(c, raw)   // trước khi mở luồng: không đặt được thì không phát ở chế độ này
                 val ringFrames = rate   // 1 s (P2.6: hàng đợi URB 320 ms rút từ ring)
-                val r = UsbIsoNative.streamOpen(c.fileDescriptor, ep.address, ep.maxPacketSize, rate, 2, bps, ringFrames, AudioSettings.usbExclDb.toFloat())
+                val r = UsbIsoNative.streamOpen(c.fileDescriptor, ep.address, ep.maxPacketSize, rate, 2, bps, ringFrames, AudioSettings.usbExclDb.toFloat(), bp)
                 if (r != "OK") error("streamOpen: $r")
                 nativeOpen = true
                 try { wl = (ctx.getSystemService(Context.POWER_SERVICE) as PowerManager).newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "GRAPE2Play:usb-p22").also { it.acquire(6 * 3600_000L) } } catch (e: Exception) { P22Log.add(ctx, "Không giữ được wakelock: ${e.message}") }
@@ -286,6 +349,8 @@ object ExclusiveUsb {
             if (c != null) {
                 try { st1?.let { if (claimed.contains(it)) P22Log.add(ctx, "setInterface alt 0 = ${c.setInterface(it)}") } } catch (_: Exception) {}
                 try { if (prevRate > 0) P22Log.add(ctx, "Trả clock $prevRate Hz -> ${setRate(c, prevRate)}; đọc lại=${cur(c)}") } catch (_: Exception) {}
+                for ((ch, v) in savedVolume) try { P22Log.add(ctx, "Trả âm lượng phần cứng kênh $ch = ${UsbClockProbe.volumeDb(v, 0)}: ${setVolume(c, ch, v)}") } catch (_: Exception) {}
+                savedVolume.clear()
                 try { if (prevMute == 1) P22Log.add(ctx, "Trả mute=1 -> ${setByte(c, UsbClockProbe.wValueMute(), muteIdx, 1)}") } catch (_: Exception) {}
                 for (i in claimed.reversed()) try { c.releaseInterface(i) } catch (_: Exception) {}
                 try { c.close() } catch (_: Exception) {}

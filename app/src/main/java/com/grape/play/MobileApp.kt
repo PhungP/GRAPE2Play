@@ -1,6 +1,7 @@
 @file:OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
 package com.grape.play
 
+import androidx.compose.ui.draw.alpha
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -483,7 +484,9 @@ private fun MobileEq() {
     val pre by DspParams.preamp.collectAsState()
     val labels = listOf("31", "62", "125", "250", "500", "1k", "2k", "4k", "8k", "16k")
     val names = listOf("Phẳng", "Ấm", "Giọng hát", "Trầm+")
-    Card {
+    val locked by DspParams.locked.collectAsState()
+    if (locked) EqLockNotice()
+    Box(Modifier.alpha(if (locked) 0.35f else 1f)) { Card {
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
             T("BỘ CÂN BẰNG (EQ)", 13, C.Muted, spaced = true)
             Opt("Bật", on) { DspParams.setOn(!on) }
@@ -508,7 +511,7 @@ private fun MobileEq() {
         MSlider("Cân bằng trái / phải", bal, -1f..1f, { if (kotlin.math.abs(it) < 0.01f) "L = R" else if (it < 0) "L %d%%".format((-it * 100).toInt()) else "R %d%%".format((it * 100).toInt()) }) { DspParams.setBalance((it * 20).roundToInt() / 20f) }
         MSlider("Preamp (dB)", pre, -12f..6f, { "%+.1f dB".format(it) }) { DspParams.setPreamp((it * 2).roundToInt() / 2f) }
         T("Khi EQ phẳng và cân bằng ở giữa, DSP chép nguyên dữ liệu. Đây chưa phải bằng chứng Bit-perfect toàn đường truyền (xem trạng thái ở màn hình Đang phát).", 14, C.Gold, lines = 3)
-    }
+    } }
 }
 
 @Composable

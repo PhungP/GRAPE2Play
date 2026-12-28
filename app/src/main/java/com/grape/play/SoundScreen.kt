@@ -1,6 +1,7 @@
 @file:OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
 package com.grape.play
 
+import androidx.compose.ui.draw.alpha
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -277,16 +278,18 @@ private fun RawText(s: String, c: Color) = androidx.compose.material3.Text(s, co
 // ---------------------------------------------------------------- EQ
 @Composable
 private fun EqPanel(modifier: Modifier) {
+    val locked by DspParams.locked.collectAsState()
     val on by DspParams.on.collectAsState()
     val bands by DspParams.bands.collectAsState()
     val bal by DspParams.balance.collectAsState()
     val pre by DspParams.preamp.collectAsState()
     val labels = listOf("31", "62", "125", "250", "500", "1k", "2k", "4k", "8k", "16k")
-    Column((if (Themes.style.value == 5) modifier.sfPanel() else modifier.clip(RoundedCornerShape(12.dp)).background(C.Panel).border(1.dp, C.Line, RoundedCornerShape(12.dp))).padding(24.dp).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+    Column((if (Themes.style.value == 5) modifier.sfPanel() else modifier.clip(RoundedCornerShape(12.dp)).background(C.Panel).border(1.dp, C.Line, RoundedCornerShape(12.dp))).alpha(if (locked) 0.45f else 1f).padding(24.dp).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(12.dp)) {
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
             T("BỘ CÂN BẰNG (EQ)", 13, C.Muted, spaced = true)
             Focusable({ DspParams.setOn(!on) }, shape = RoundedCornerShape(8.dp)) { T((if (on) "● " else "○ ") + "Bật bộ cân bằng", 18, if (on) C.Gold else C.Text, Modifier.padding(14.dp, 8.dp)) }
         }
+        if (locked) EqLockNotice()
         EqWarning(on, bands, pre)
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
             val names = listOf("Phẳng", "Ấm", "Giọng hát", "Trầm+")
@@ -482,4 +485,9 @@ private fun AboutRow(label: String, value: String, phone: Boolean = false) {
         T(label, if (phone) 11 else 10, C.Muted, spaced = true)
         T(value, if (phone) 15 else 12, C.Text, bold = !phone, lines = 2)
     }
+}
+
+@Composable
+fun EqLockNotice() {
+    T(if (Lang.en.value) "Bit-perfect is on: EQ is locked" else "Đang bật Bit-perfect: EQ bị khoá", 17, C.Gold, bold = true)
 }

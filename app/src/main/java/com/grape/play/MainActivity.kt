@@ -279,6 +279,7 @@ class MainActivity : ComponentActivity() {
     override fun onKeyDown(keyCode: Int, event: KeyEvent): Boolean {
         // P2.4: đang phát qua USB độc quyền thì phím âm lượng chỉnh mức phần mềm (âm lượng hệ thống không tác dụng trên đường này). Mỗi bước 2 dB, trần -15 dB.
         if ((keyCode == KeyEvent.KEYCODE_VOLUME_UP || keyCode == KeyEvent.KEYCODE_VOLUME_DOWN) && ExclusiveUsb.isActive()) {
+            if (ExclusiveUsb.keysIgnored(this)) return true   // Bit-perfect: phím cứng không có tác dụng
             val n = ExclusiveUsb.stepLevel(this, if (keyCode == KeyEvent.KEYCODE_VOLUME_UP) 2 else -2, "phím trong app")
             volToast?.cancel()   // Toast xếp hàng làm số hiện chậm/nhảy cóc khi bấm nhanh: huỷ cái cũ, chỉ hiện số mới nhất
             volToast = android.widget.Toast.makeText(this, "Mức USB độc quyền: $n dB" + (if (n == ExclusiveLevel.MAX_DB) " (tối đa)" else if (n == ExclusiveLevel.MIN_DB) " (tối thiểu)" else ""), android.widget.Toast.LENGTH_SHORT).also { it.show() }

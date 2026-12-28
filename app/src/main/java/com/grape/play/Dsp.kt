@@ -43,16 +43,18 @@ object DspParams {
         sp.edit().putBoolean("on", on.value).putString("bands", bands.value.joinToString(",")).putFloat("bal", balance.value).putFloat("pre", preamp.value).apply()
         version.incrementAndGet()
     }
-    fun setOn(v: Boolean) { on.value = v; save() }
-    fun setBand(i: Int, db: Float) { bands.value = bands.value.toMutableList().also { it[i] = db.coerceIn(-12f, 12f) }; save() }
-    fun setBands(v: FloatArray) { bands.value = v.toList(); save() }
-    fun setBalance(v: Float) { balance.value = ((v * 20).toInt() / 20f).coerceIn(-1f, 1f); save() }
-    fun setPreamp(v: Float) { preamp.value = v.coerceIn(-12f, 6f); save() }
-    fun reset() { bands.value = List(10) { 0f }; balance.value = 0f; preamp.value = 0f; save() }
+    /** true khi người dùng bật Bit-perfect của đường độc quyền: EQ bị khoá (mờ) và bỏ qua, cấu hình EQ giữ nguyên. */
+    val locked = MutableStateFlow(false)
+    fun setOn(v: Boolean) { if (locked.value) return; on.value = v; save() }
+    fun setBand(i: Int, db: Float) { if (locked.value) return; bands.value = bands.value.toMutableList().also { it[i] = db.coerceIn(-12f, 12f) }; save() }
+    fun setBands(v: FloatArray) { if (locked.value) return; bands.value = v.toList(); save() }
+    fun setBalance(v: Float) { if (locked.value) return; balance.value = ((v * 20).toInt() / 20f).coerceIn(-1f, 1f); save() }
+    fun setPreamp(v: Float) { if (locked.value) return; preamp.value = v.coerceIn(-12f, 6f); save() }
+    fun reset() { if (locked.value) return; bands.value = List(10) { 0f }; balance.value = 0f; preamp.value = 0f; save() }
     /** true khi Android USB Bit-perfect đang hoạt động: app bỏ qua EQ/preamp/cân bằng, không sửa mẫu. Không đổi cấu hình EQ của người dùng. */
     @Volatile var bypass = false
     /** Không sửa mẫu nào: EQ phẳng/tắt HOẶC đang bypass. */
-    fun passThrough() = bypass || isFlat()
+    fun passThrough() = bypass || locked.value || isFlat()
     fun isFlat() = DspMath.isFlat(on.value, bands.value.toFloatArray(), balance.value, preamp.value)
 }
 

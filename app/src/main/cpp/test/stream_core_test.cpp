@@ -111,6 +111,14 @@ int main() {
       CHECK(mono && maxJump <= 2, "gain: doi muc muot, khong nhay (moi mau tang <= 2)"); CHECK(prev >= 315 && prev <= 318, "gain: -30 dB -> ~316");
       f.setGainDb(+10.0); for (int u = 0; u < 16; u++) f.fillUrb(out.data(), 40, pb); CHECK(last() >= 1777 && last() <= 1780, "gain: +10 dB bi kep -15 dB -> ~1778");
       f.setGainDb(-100.0); for (int u = 0; u < 40; u++) f.fillUrb(out.data(), 40, pb); CHECK(last() >= 9 && last() <= 11, "gain: -100 dB bi kep -60 dB -> ~10"); }
+    // 10) Bit-perfect (unity): sau fade-in mẫu ra bằng mẫu vào từng bit (16 và 24-bit), lệnh đổi mức bị bỏ qua.
+    for (int bps = 2; bps <= 3; bps++) {
+      stream::Ring r(2 * bps, 100000); stream::Feeder f(r, 48000); f.enableGain(2, bps, -40.0, 1.0); f.enableUnity(); f.setHold(false);
+      std::vector<uint8_t> src(size_t(2 * bps) * 20000); for (size_t i = 0; i < src.size(); i++) src[i] = uint8_t(i * 131 + 7);
+      r.write(src.data(), 20000); std::vector<uint8_t> out(40 * 2 * bps * 8); uint32_t pb[40];
+      f.fillUrb(out.data(), 40, pb); f.fillUrb(out.data(), 40, pb); f.setGainDb(-30.0); f.fillUrb(out.data(), 40, pb);
+      size_t n = 0; for (uint32_t i = 0; i < 40; i++) n += pb[i];
+      CHECK(std::memcmp(out.data(), src.data() + 2 * n, n) == 0, "unity: mau ra bang mau vao tung bit, khong doi theo setGainDb"); }
     { stream::Ring r(8, 10); stream::Feeder f(r, 48000); f.enableGain(2, 2, -30.0); CHECK(!f.gainEnabled(), "gain: tu choi khi kich thuoc khung khong khop (8 byte)"); }
     printf(fails ? "CO LOI: %d\n" : "TAT CA DAT\n", fails); return fails ? 1 : 0;
 }

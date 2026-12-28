@@ -6,7 +6,18 @@ public final class ExclusiveLevel {
     /** Số nấc của VolumeProvider: mỗi nấc 2 dB, nấc cuối là trần (chỉ 1 dB). */
     public static final int STEPS = (MAX_DB - MIN_DB + 1) / 2;
 
+    /** Thang âm lượng phần cứng DAC khi Bit-perfect: trần -15 dB, sàn theo dải DAC đã đọc (-74 dB). */
+    public static final int HW_MIN_DB = -74, HW_MAX_DB = -15, HW_DEFAULT_DB = -40;
+
     private ExclusiveLevel() {}
+
+    public static int clampHw(int db) { return Math.max(HW_MIN_DB, Math.min(HW_MAX_DB, db)); }
+
+    /** Giá trị SET_CUR của UAC2: 16-bit có dấu, đơn vị 1/256 dB, little-endian. Luôn kẹp về [HW_MIN_DB, HW_MAX_DB]. */
+    public static byte[] hwBytes(int db) {
+        int v = clampHw(db) * 256;
+        return new byte[]{(byte) v, (byte) (v >> 8)};
+    }
 
     public static int clamp(int db) { return Math.max(MIN_DB, Math.min(MAX_DB, db)); }
 

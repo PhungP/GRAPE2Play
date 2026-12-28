@@ -137,7 +137,7 @@ std::string stats(Sess* s) {
 extern "C" {
 
 // Trả "OK" hoặc mô tả lỗi. Bắt đầu ở trạng thái GIỮ (im lặng) cho tới khi streamHold(false).
-JNIEXPORT jstring JNICALL Java_com_grape_play_UsbIsoNative_streamOpen(JNIEnv* env, jclass, jint fd, jint ep, jint maxPacket, jint rate, jint ch, jint bps, jint ringFrames, jfloat gainDb) {
+JNIEXPORT jstring JNICALL Java_com_grape_play_UsbIsoNative_streamOpen(JNIEnv* env, jclass, jint fd, jint ep, jint maxPacket, jint rate, jint ch, jint bps, jint ringFrames, jfloat gainDb, jboolean unity) {
     std::lock_guard<std::mutex> l(gMu);
     if (g) return env->NewStringUTF("phien dang mo");
     if (fd < 0 || (bps != 2 && bps != 3) || ch != 2 || rate < 8000 || rate > 384000 || ringFrames < 1024) return env->NewStringUTF("tham so khong hop le");
@@ -147,6 +147,7 @@ JNIEXPORT jstring JNICALL Java_com_grape_play_UsbIsoNative_streamOpen(JNIEnv* en
     if (speed >= 0 && speed < 3) return env->NewStringUTF("bus khong phai high-speed");
     Sess* s = new Sess(fd, ep, maxPacket, rate, ch, bps, (uint32_t)ringFrames);
     s->feeder.enableGain((uint32_t)ch, (uint32_t)bps, (double)gainDb);
+    if (unity) s->feeder.enableUnity();
     s->feeder.setHold(true);
     s->th = std::thread(runLoop, s);
     for (int i = 0; i < 200 && s->tid.load() == 0; i++) usleep(2000);

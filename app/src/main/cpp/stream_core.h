@@ -128,8 +128,11 @@ public:
         gainOn_ = channels >= 1 && (bytesPerSample == 2 || bytesPerSample == 3) && fb_ == channels * bytesPerSample;
     }
     bool gainEnabled() const { return gainOn_; }
+    // Bit-perfect: gain đúng 1,0 (mẫu ra == mẫu vào khi không fade); mức nghe do âm lượng phần cứng của DAC. Gọi ngay sau enableGain, trước khi chạy luồng.
+    void enableUnity() { if (!gainOn_) return; unity_ = true; gain_ = 1.0; gainTarget_.store(1.0f, std::memory_order_relaxed); }
     // P2.4: đổi mức khi đang phát (gọi từ luồng bất kỳ). Luôn bị kẹp vào [kMinMusicGainDb, kMaxMusicGainDb]; lõi tự làm mượt.
     void setGainDb(double db) {
+        if (unity_) return;
         if (!(db == db)) db = kMinMusicGainDb;
         db = std::max(kMinMusicGainDb, std::min(db, kMaxMusicGainDb));
         gainTarget_.store(float(std::pow(10.0, db / 20.0)), std::memory_order_relaxed);
@@ -174,7 +177,7 @@ private:
     uint32_t underrunEvents_ = 0;
     std::atomic<bool> expectSilence_{false};
     std::atomic<uint64_t> pos_{0};
-    bool gainOn_ = false; uint32_t chan_ = 0, bps_ = 0; double gain_ = 0.0, gstep_ = 0.0, step_ = 1.0, ramp_ = 0.0;
+    bool gainOn_ = false, unity_ = false; uint32_t chan_ = 0, bps_ = 0; double gain_ = 0.0, gstep_ = 0.0, step_ = 1.0, ramp_ = 0.0;
     std::atomic<float> gainTarget_{0.0f};
     std::atomic<bool> hold_{false}, heldSilent_{false};
 };

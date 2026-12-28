@@ -19,7 +19,7 @@ object UsbIsoNative {
     @JvmStatic external fun streamStallCount(): Int
     @JvmStatic external fun streamLastStallMs(): Int
     @JvmStatic external fun streamUnderrunEvents(): Int
-    @JvmStatic external fun streamOpen(fd: Int, endpoint: Int, maxPacket: Int, rate: Int, channels: Int, bytesPerSample: Int, ringFrames: Int, gainDb: Float): String
+    @JvmStatic external fun streamOpen(fd: Int, endpoint: Int, maxPacket: Int, rate: Int, channels: Int, bytesPerSample: Int, ringFrames: Int, gainDb: Float, unity: Boolean): String
     @JvmStatic external fun streamTid(): Int
     /** Ghi tối đa [frames] khung từ buffer TRỰC TIẾP tại [byteOffset]; trả số khung được nhận, -1 nếu không có phiên/đã lỗi. Không chặn. */
     @JvmStatic external fun streamWrite(buf: java.nio.ByteBuffer, byteOffset: Int, frames: Int): Int

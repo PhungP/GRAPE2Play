@@ -34,6 +34,7 @@ object TesterMode {
 
     fun lock() {
         state.value = false; sp?.edit()?.putBoolean("unlocked", false)?.apply()
+        ExclusiveUsb.bitPerfect.value = false; DspParams.locked.value = false
         if (AudioSettings.usbExcl) {
             AudioSettings.usbExcl = false
             ExclusiveUsb.closeAll()

@@ -3,6 +3,8 @@ package com.grape.play
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.material3.Slider
+import androidx.compose.material3.SliderDefaults
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Usb
@@ -112,15 +114,17 @@ fun UsbDiagnosticSection() {
         // P2.2: phát nhạc thật 16-bit 44,1/48 kHz thẳng tới DAC (thử nghiệm ẩn). Mặc định TẮT.
         var excl by remember { mutableStateOf(AudioSettings.usbExcl) }
         var exclDb by remember { mutableStateOf(AudioSettings.usbExclDb) }
-        T(s("P2.2 (THỬ NGHIỆM, chỉ DAC 06cb:1594): phát NHẠC THẬT 16/24-bit 44,1/48/96 kHz thẳng tới DAC, bỏ qua AudioTrack. Âm lượng hệ thống KHÔNG có tác dụng lên đường này: phím âm lượng (cả khi tắt màn hình/chạy nền) chỉnh mức riêng, mỗi bước 2 dB, từ -50 đến -15 dB, mặc định -40 dB; trong lúc chạy, âm lượng nhạc hệ thống được giữ nguyên mức cũ. BỎ TAI NGHE RA KHỎI TAI khi bật/đổi bài đầu tiên. Không dùng EQ (bật EQ sẽ tự về AudioTrack). Không phải bit-perfect (có gain). Định dạng khác, DAC khác hoặc khi luồng USB khựng/lỗi lặp lại: tự dùng AudioTrack. CẢNH BÁO: đã có báo cáo DAC rất nóng và hỏng thiết bị khi thử tính năng này. Nếu DAC hoặc máy nóng, RÚT DAC NGAY và tắt P2.2; chỉ dùng mức nhỏ, không dùng tai nghe trở kháng thấp. Khi gặp lỗi: bấm GỬI LOG S3 rồi gửi file log kèm giờ và mô tả. Đầu ra ưu tiên phải là USB DAC và cần cấp quyền USB.", "P2.2 (EXPERIMENTAL, only the 06cb:1594 DAC): plays REAL MUSIC 16/24-bit 44.1/48/96 kHz straight to the DAC, bypassing AudioTrack. System volume has NO effect on this path: the volume keys (also with the screen off or in the background) change a separate level in 2 dB steps from -50 to -15 dB, default -40 dB; while it runs, the system music volume is kept at its old level. TAKE HEADPHONES OFF YOUR EARS when enabling/changing the first track. No EQ (turning EQ on falls back to AudioTrack). Not bit-perfect (has gain). Other formats, other DACs or repeated USB stalls/errors: AudioTrack is used automatically. WARNING: a very hot DAC and damaged equipment have been reported with this feature. If the DAC or phone gets hot, UNPLUG THE DAC AT ONCE and turn P2.2 off; use low levels only and avoid low-impedance earphones. On problems: tap SEND S3 LOG and send the log file with the time and a description. The preferred output must be the USB DAC and USB permission is required."), 14, C.Gold, lines = 12)
+        val bp by ExclusiveUsb.bitPerfect.collectAsState()
+        T(s("P2.2 (THỬ NGHIỆM, chỉ DAC 06cb:1594): phát NHẠC THẬT 16/24-bit 44,1/48/96 kHz thẳng tới DAC, bỏ qua AudioTrack. Âm lượng hệ thống KHÔNG có tác dụng lên đường này: phím âm lượng (cả khi tắt màn hình/chạy nền) chỉnh mức riêng, mỗi bước 2 dB, từ -50 đến -15 dB, mặc định -40 dB; trong lúc chạy, âm lượng nhạc hệ thống được giữ nguyên mức cũ. BỎ TAI NGHE RA KHỎI TAI khi bật/đổi bài đầu tiên. Không dùng EQ (bật EQ sẽ tự về AudioTrack). Không phải bit-perfect (có gain), trừ khi bật BIT-PERFECT bên dưới. Định dạng khác, DAC khác hoặc khi luồng USB khựng/lỗi lặp lại: tự dùng AudioTrack. CẢNH BÁO: đã có báo cáo DAC rất nóng và hỏng thiết bị khi thử tính năng này. Nếu DAC hoặc máy nóng, RÚT DAC NGAY và tắt P2.2; chỉ dùng mức nhỏ, không dùng tai nghe trở kháng thấp. Khi gặp lỗi: bấm GỬI LOG S3 rồi gửi file log kèm giờ và mô tả. Đầu ra ưu tiên phải là USB DAC và cần cấp quyền USB.", "P2.2 (EXPERIMENTAL, only the 06cb:1594 DAC): plays REAL MUSIC 16/24-bit 44.1/48/96 kHz straight to the DAC, bypassing AudioTrack. System volume has NO effect on this path: the volume keys (also with the screen off or in the background) change a separate level in 2 dB steps from -50 to -15 dB, default -40 dB; while it runs, the system music volume is kept at its old level. TAKE HEADPHONES OFF YOUR EARS when enabling/changing the first track. No EQ (turning EQ on falls back to AudioTrack). Not bit-perfect (has gain) unless BIT-PERFECT below is on. Other formats, other DACs or repeated USB stalls/errors: AudioTrack is used automatically. WARNING: a very hot DAC and damaged equipment have been reported with this feature. If the DAC or phone gets hot, UNPLUG THE DAC AT ONCE and turn P2.2 off; use low levels only and avoid low-impedance earphones. On problems: tap SEND S3 LOG and send the log file with the time and a description. The preferred output must be the USB DAC and USB permission is required."), 14, C.Gold, lines = 12)
         Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
             GhostButton(if (excl) "P2.2: ĐANG BẬT (bấm để tắt)" else "P2.2: ĐANG TẮT (bấm để bật)") {
                 excl = !excl; AudioSettings.usbExcl = excl; ExclusiveUsb.note(ctx, "Cờ P2.2 " + (if (excl) "BẬT" else "TẮT") + "; lý do hiện tại: " + (ExclusiveUsb.whyNot(ctx) ?: "đủ điều kiện"))
                 if (excl) { ExclusiveUsb.clearDegraded(); ExclusiveUsb.resetLevel(); exclDb = AudioSettings.usbExclDb; ExclusiveUsb.askPermissionIfNeeded(ctx) }
-                if (!excl) ExclusiveUsb.closeAll()
+                if (!excl) { ExclusiveUsb.closeAll(); if (ExclusiveUsb.bitPerfect.value) ExclusiveUsb.setBitPerfect(ctx, false) }
                 runCatching { Playback.applySettings() }
                 msg = if (excl) "P2.2 BẬT: đang áp dụng; phát một bài 16-bit 44,1/48 kHz (đầu ra ưu tiên phải là USB DAC, cần quyền USB)." else "P2.2 TẮT: quay về AudioTrack."
             }
+            if (!bp) {
             GhostButton("MỨC − (nhỏ hơn)") {
                 exclDb = ExclusiveUsb.stepLevel(ctx, -2); msg = "Mức nghe: ${exclDb} dB (-50..-15)."
             }
@@ -128,7 +132,9 @@ fun UsbDiagnosticSection() {
                 exclDb = ExclusiveUsb.stepLevel(ctx, +2); msg = "Mức nghe: ${exclDb} dB" + (if (exclDb == ExclusiveLevel.MAX_DB) " (tối đa)." else ".") + " Cẩn thận với tai nghe."
             }
             T("${exclDb} dB", 14, C.Gold)
+            }
         }
+        if (excl) ExclusiveBitPerfectControls()
         // S3c: phục hồi DAC sau khi S3 bị ngắt đột ngột (kill app). Không gửi âm thanh.
         if (UsbClaimProbe.s3Interrupted(ctx)) T(s("Phát hiện lần chạy USB trước bị ngắt đột ngột. App sẽ tự phục hồi DAC khi thấy DAC (có thể hiện hộp thoại quyền USB, hãy cho phép). Nếu nhạc thường vẫn không có tiếng, bấm PHỤC HỒI DAC (S3c).", "The previous USB run was cut off. The app will recover the DAC automatically when it sees it (a USB permission dialog may appear, allow it). If normal playback is still silent, press RECOVER DAC (S3c)."), 14, C.Gold, lines = 3)
         Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
@@ -136,4 +142,30 @@ fun UsbDiagnosticSection() {
         }
         if (msg.isNotEmpty()) T(msg, 14, C.Gold, lines = 2)
     }
+}
+
+/** Nút Bit-perfect và thanh âm lượng trong DAC (chỉ hiện khi P2.2 bật). */
+@Composable
+private fun ExclusiveBitPerfectControls() {
+    val ctx = LocalContext.current
+    val bp by ExclusiveUsb.bitPerfect.collectAsState()
+    val db by ExclusiveUsb.hwDb.collectAsState()
+    var drag by remember { mutableStateOf<Float?>(null) }
+    val shown = drag?.let { Math.round(it) } ?: db
+    T(s("BIT-PERFECT: gửi nguyên mẫu nhạc, chỉnh âm lượng trong DAC (-74 đến -15 dB, mỗi lần bật bắt đầu -40 dB). Phím âm lượng cứng không có tác dụng, EQ bị khoá. Không đặt được âm lượng DAC thì tự phát đường thường. Chưa được kiểm chứng bằng thiết bị đo. BỎ TAI NGHE RA KHỎI TAI khi bật.",
+        "BIT-PERFECT: sends the samples unchanged and sets the volume inside the DAC (-74 to -15 dB, starts at -40 dB each time). Hardware volume keys have no effect and EQ is locked. If the DAC volume cannot be set, the normal path is used. Not verified with measurement equipment. KEEP earphones out of your ears when enabling."), 14, C.Gold, lines = 8)
+    Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+        GhostButton(if (bp) s("BIT-PERFECT: ĐANG BẬT", "BIT-PERFECT: ON") else s("BIT-PERFECT: ĐANG TẮT", "BIT-PERFECT: OFF")) { ExclusiveUsb.setBitPerfect(ctx, !bp) }
+        if (bp) {
+            GhostButton("−") { ExclusiveUsb.setHardwareDb(ctx, db - 2) }
+            GhostButton("+") { ExclusiveUsb.setHardwareDb(ctx, db + 2) }
+            T("$shown dB", 14, C.Gold)
+        }
+    }
+    if (bp) Slider(
+        value = drag ?: db.toFloat(), onValueChange = { drag = it },
+        onValueChangeFinished = { drag?.let { ExclusiveUsb.setHardwareDb(ctx, Math.round(it)) }; drag = null },
+        valueRange = ExclusiveLevel.HW_MIN_DB.toFloat()..ExclusiveLevel.HW_MAX_DB.toFloat(),
+        colors = SliderDefaults.colors(thumbColor = C.Gold, activeTrackColor = C.Gold, inactiveTrackColor = C.Line),
+    )
 }
