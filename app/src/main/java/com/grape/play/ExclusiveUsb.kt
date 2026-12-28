@@ -189,6 +189,22 @@ object ExclusiveUsb {
         private fun getByte(c: UsbDeviceConnection, wValue: Int, wIndex: Int): Int { val b = ByteArray(1); val r = c.controlTransfer(UsbClockProbe.REQ_TYPE_IN, UsbClockProbe.REQ_CUR, wValue, wIndex, b, 1, 1000); return if (r == 1) b[0].toInt() and 255 else -1 }
         private fun setByte(c: UsbDeviceConnection, wValue: Int, wIndex: Int, v: Int): Int = c.controlTransfer(0x21, UsbClockProbe.REQ_CUR, wValue, wIndex, byteArrayOf(v.toByte()), 1, 1000)
 
+        /** Chỉ đọc (GET_CUR/GET_RANGE): ghi mức âm lượng phần cứng DAC đang giữ. Không đặt gì. */
+        private fun logHardwareVolume(c: UsbDeviceConnection, raw: ByteArray) {
+            runCatching {
+                val units = UsbClockProbe.featureUnits(raw)
+                val fu = units.firstOrNull { it[1] == 1 } ?: return
+                val chs = UsbClockProbe.volumeChannels(raw, fu[0])
+                if (chs.isEmpty()) { P22Log.add(ctx, "Âm lượng phần cứng: Feature Unit ${fu[0]} không khai điều khiển volume ở kênh nào"); return }
+                val index = (fu[0] shl 8) or acNum
+                for (ch in chs) {
+                    val now = ByteArray(2); val n = c.controlTransfer(UsbClockProbe.REQ_TYPE_IN, UsbClockProbe.REQ_CUR, UsbClockProbe.wValueVolume(ch), index, now, 2, 1000)
+                    val range = ByteArray(32); val m = c.controlTransfer(UsbClockProbe.REQ_TYPE_IN, 0x02, UsbClockProbe.wValueVolume(ch), index, range, range.size, 1000)
+                    P22Log.add(ctx, "Âm lượng phần cứng (chỉ đọc) FU ${fu[0]} kênh $ch: hiện tại=${if (n == 2) UsbClockProbe.volumeDb(now, 0) else "không đọc được"} · dải=${UsbClockProbe.volumeRange(range, m)}")
+                }
+            }
+        }
+
         init {
             P22Log.add(ctx, "=== P2.3 mở phiên: $rate Hz ${bps * 8}-bit stereo, gain ${AudioSettings.usbExclDb} dB (native kẹp <= -15 dB; KHÔNG phải bit-perfect) ===")
             UsbClaimProbe.markRunning(ctx)   // trước khi claim: nếu app bị kill giữa chừng, P2.1 sẽ tự phục hồi
@@ -217,6 +233,7 @@ object ExclusiveUsb {
                 if (fu != null) { muteIdx = (fu[0] shl 8) or acNum; prevMute = getByte(c, UsbClockProbe.wValueMute(), muteIdx) }
                 prevRate = cur(c)
                 P22Log.add(ctx, "Endpoint 0x%02x maxPacket=%d; clock trước=%d Hz; mute trước=%d".format(ep.address, ep.maxPacketSize, prevRate, prevMute))
+                logHardwareVolume(c, raw)
                 if (prevRate <= 0) error("không đọc được clock hiện tại (không đặt mù)")
                 P22Log.add(ctx, "SET_CUR clock $clk=$rate -> ${setRate(c, rate)}")
                 val now = cur(c)

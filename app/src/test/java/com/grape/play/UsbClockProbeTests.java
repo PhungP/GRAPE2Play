@@ -45,4 +45,22 @@ public class UsbClockProbeTests {
         assertArrayEquals(new int[]{5, 4}, r[1]);
         assertEquals(0, UsbClockProbe.featureUnits(null).length);
     }
+
+    @Test public void volumeMayBeDeclaredPerChannelOnly() {
+        // Feature Unit id=2: master chỉ mute (0x03), kênh 1 và 2 có volume (0x0C)
+        byte[] fu = h("12 24 06 02 01 03 00 00 00 0c 00 00 00 0c 00 00 00 00");
+        org.junit.Assert.assertArrayEquals(new int[]{1, 2}, UsbClockProbe.volumeChannels(fu, 2));
+        assertEquals(0, UsbClockProbe.volumeChannels(fu, 5).length);
+        String dev = "12 01 00 02 00 00 00 40 34 12 78 56 00 01 00 00 00 01";
+        String head = "09 04 00 00 00 01 01 20 00 09 24 01 00 02 08 3c 00 00";   // AC interface + header UAC2
+        String text = UsbDescParser.summarize(h(dev + " " + head + " 12 24 06 02 01 03 00 00 00 0c 00 00 00 0c 00 00 00 00"));
+        assertTrue(text, text.contains("kênh 1: mute: không, volume: có"));
+    }
+
+    @Test public void decodesVolumeInDecibels() {
+        assertEquals("-15.00 dB", UsbClockProbe.volumeDb(h("00 f1"), 0));
+        assertEquals("-inf", UsbClockProbe.volumeDb(h("00 80"), 0));
+        assertEquals("-64.00 dB .. 0.00 dB bước 0.50 dB", UsbClockProbe.volumeRange(h("01 00 00 c0 00 00 80 00"), 8));
+        assertEquals("không đọc được", UsbClockProbe.volumeRange(h("01 00"), -1));
+    }
 }
