@@ -216,6 +216,7 @@ object Library {
     }
 
     private val localPending = AtomicBoolean(false)
+    val localScanning: Boolean get() = localBusy.get()
 
     suspend fun rescanLocal(ctx: Context) = withContext(Dispatchers.IO) {
         if (!localBusy.compareAndSet(false, true)) { localPending.set(true); return@withContext } // yêu cầu quét lại được xếp hàng

@@ -55,7 +55,7 @@ class MainActivity : ComponentActivity() {
     private val storagePerm: String get() = if (Build.VERSION.SDK_INT >= 33) Manifest.permission.READ_MEDIA_AUDIO else Manifest.permission.READ_EXTERNAL_STORAGE
     private val req = registerForActivityResult(ActivityResultContracts.RequestPermission()) { ok ->
         perm = ok; permDone = true
-        if (ok) Library.startupScanAsync(applicationContext)
+        if (ok) { Library.startupScanAsync(applicationContext); LibraryWatch.start(applicationContext) }
     }
     private val reqNotif = registerForActivityResult(ActivityResultContracts.RequestPermission()) { BackgroundAccess.requestBattery(this) }
 
@@ -221,6 +221,7 @@ class MainActivity : ComponentActivity() {
         super.onStart(); Playback.uiVisible = true; Playback.hiddenAt = 0L
         if (scanDeferred && startedOnce) { scanDeferred = false; if (perm) Library.startupScanAsync(applicationContext) else req.launch(storagePerm) }
         startedOnce = true
+        if (perm) LibraryWatch.start(applicationContext)
     }
     override fun onUserLeaveHint() {
         super.onUserLeaveHint()

@@ -4,6 +4,19 @@ import android.content.Context
 import android.media.AudioDeviceCallback
 import android.media.AudioDeviceInfo
 import android.media.AudioManager
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.draw.clip
+import androidx.compose.material3.Icon
+import androidx.compose.material.icons.filled.Warning
+import androidx.compose.material.icons.Icons
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.border
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -31,23 +44,51 @@ private fun s(vi: String, en: String) = if (Lang.en.value) en else vi
 
 private fun isUsbOut(d: AudioDeviceInfo) = d.isSink && (d.type == AudioDeviceInfo.TYPE_USB_DEVICE || d.type == AudioDeviceInfo.TYPE_USB_HEADSET)
 
-/** Nút Bit-perfect trên màn Đang phát: chỉ hiện khi đang cắm USB DAC. DAC được hỗ trợ dùng đường độc quyền; DAC khác dùng mixer BIT_PERFECT của Android (nếu có). */
 @Composable
-fun NowBitPerfect() {
+fun hasUsbOutput(): Boolean = usbOutputIds().isNotEmpty()
+
+@Composable
+private fun usbOutputIds(): List<Int> {
     val ctx = LocalContext.current
-    var usb by remember { mutableStateOf(emptyList<Int>()) }
+    fun read(am: AudioManager) = am.getDevices(AudioManager.GET_DEVICES_OUTPUTS).filter { isUsbOut(it) }.map { it.id }
+    val am = remember { ctx.getSystemService(Context.AUDIO_SERVICE) as AudioManager }
+    var usb by remember { mutableStateOf(read(am)) }
     DisposableEffect(Unit) {
-        val am = ctx.getSystemService(Context.AUDIO_SERVICE) as AudioManager
-        fun refresh() { usb = am.getDevices(AudioManager.GET_DEVICES_OUTPUTS).filter { isUsbOut(it) }.map { it.id } }
         val cb = object : AudioDeviceCallback() {
-            override fun onAudioDevicesAdded(a: Array<out AudioDeviceInfo>) = refresh()
-            override fun onAudioDevicesRemoved(a: Array<out AudioDeviceInfo>) = refresh()
+            override fun onAudioDevicesAdded(a: Array<out AudioDeviceInfo>) { usb = read(am) }
+            override fun onAudioDevicesRemoved(a: Array<out AudioDeviceInfo>) { usb = read(am) }
         }
-        refresh(); am.registerAudioDeviceCallback(cb, null)
+        am.registerAudioDeviceCallback(cb, null)
         onDispose { am.unregisterAudioDeviceCallback(cb) }
     }
-    if (usb.isEmpty()) return
-    if (ExclusiveUsb.deviceSupported(ctx)) ExclusiveToggle() else SystemToggle(usb)
+    return usb
+}
+
+/** Huy hiệu kiêm nút Bit-perfect, cùng hàng với thông tin file. DAC được hỗ trợ dùng đường độc quyền; DAC khác dùng mixer BIT_PERFECT của Android (nếu có). */
+@Composable
+fun NowBitPerfectBadge(modifier: Modifier = Modifier) {
+    val ctx = LocalContext.current
+    if (ExclusiveUsb.deviceSupported(ctx)) ExclusiveBadge(modifier) else SystemBadge(usbOutputIds(), modifier)
+}
+
+/** Thanh âm lượng DAC, chỉ hiện khi Bit-perfect độc quyền đang bật. */
+@Composable
+fun NowBitPerfectVolume() {
+    val bp by ExclusiveUsb.bitPerfect.collectAsState()
+    if (bp && ExclusiveUsb.deviceSupported(LocalContext.current)) HardwareVolume()
+}
+
+/** Cùng kích thước ở mọi trạng thái: viền xám = tắt, nền vàng = đang chạy, viền vàng = đã bật nhưng bài này chưa đi đường bit-perfect. */
+@Composable
+private fun Badge(modifier: Modifier, on: Boolean, running: Boolean, onClick: () -> Unit) {
+    val sh = RoundedCornerShape(5.dp)
+    val edge = if (on) C.Gold else C.Muted
+    Box(
+        modifier.clip(sh).clickable(onClick = onClick).semantics { contentDescription = if (on) "Bit-perfect: bật" else "Bit-perfect: tắt" }
+            .then(if (on && running) Modifier.background(C.Gold) else Modifier.border(1.dp, edge, sh))
+            .padding(horizontal = 8.dp, vertical = 2.dp),
+        contentAlignment = Alignment.Center,
+    ) { T("BIT-PERFECT", 10, if (on && running) Color(0xFF141006) else edge, lines = 1) }
 }
 
 @Composable
@@ -60,31 +101,39 @@ private fun Notice(message: String, onClose: () -> Unit) {
 }
 
 @Composable
-private fun ExclusiveToggle() {
+private fun ExclusiveBadge(modifier: Modifier) {
     val ctx = LocalContext.current
     val bp by ExclusiveUsb.bitPerfect.collectAsState()
     val fmt by Playback.level.exclusiveFmt.collectAsState()
     var confirm by remember { mutableStateOf(false) }
     var notice by remember { mutableStateOf<String?>(null) }
-    Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(4.dp)) {
-        GhostButton(
-            if (!bp) s("BIT-PERFECT: TẮT", "BIT-PERFECT: OFF") else if (fmt != null) s("BIT-PERFECT: BẬT · $fmt", "BIT-PERFECT: ON · $fmt") else s("BIT-PERFECT: BẬT (chưa chạy)", "BIT-PERFECT: ON (not running)"),
-            color = if (bp) C.Gold else C.Muted,
-        ) { if (bp) ExclusiveUsb.setBitPerfect(ctx, false) else confirm = true }
-        if (bp) HardwareVolume()
-    }
+    Badge(modifier, bp, fmt != null) { if (bp) ExclusiveUsb.setBitPerfect(ctx, false) else confirm = true }
     if (confirm) DialogFrame(s("Bật Bit-perfect", "Turn on Bit-perfect"), null, {}, { confirm = false }, fit = true) {
-        T(s("Tính năng thử nghiệm: phát thẳng tới DAC, phím âm lượng không có tác dụng, EQ bị khoá. BỎ TAI NGHE RA KHỎI TAI. Nếu DAC nóng hoặc âm thanh rè, rút DAC ngay. Mới thử với DAC CX31993; DAC khác chưa được thử.",
-            "Experimental: plays straight to the DAC; volume keys have no effect and EQ is locked. TAKE HEADPHONES OFF YOUR EARS. If the DAC gets hot or the sound distorts, unplug it at once. Only the CX31993 DAC has been tried; others are untested."), 15, C.Gold, lines = 10)
-        Row(Modifier.padding(top = 8.dp, bottom = 10.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-            GhostButton(s("Bật", "Turn on"), color = C.Gold) {
+        T(s("Âm lượng chỉnh bằng thanh trượt trên app.\nTháo tai nghe khỏi tai trước khi bật.\nDAC nóng hoặc rè thì rút ra ngay.",
+            "Volume is set with the slider in the app.\nTake headphones off your ears first.\nIf the DAC gets hot or distorts, unplug it."), 15, C.Gold, lines = 8)
+        Row(Modifier.padding(top = 8.dp, bottom = 10.dp)) {
+            GhostButton(s("Đã hiểu, bật", "Understood, turn on"), color = C.Gold) {
                 confirm = false
                 notice = ExclusiveUsb.enableBitPerfect(ctx)
             }
-            GhostButton(s("Huỷ", "Cancel")) { confirm = false }
         }
     }
     notice?.let { Notice(it) { notice = null } }
+}
+
+private var dismissedNotice by mutableStateOf<String?>(null)
+
+/** Lỗi phát nhạc hiện thành cửa sổ để bố cục màn Đang phát không xê dịch; đóng rồi thì không bật lại cho tới khi có lỗi mới. */
+@Composable
+fun PlaybackNotice(message: String?) {
+    LaunchedEffect(message) { if (message == null) dismissedNotice = null }
+    if (message == null || message == dismissedNotice) return
+    val unplugged = message.startsWith("Thiết bị đầu ra đã chọn bị rút")
+    DialogFrame(if (unplugged) s("Đã tạm dừng", "Playback paused") else s("Thông báo", "Notice"), null, {}, { dismissedNotice = message }, fit = true) {
+        Icon(Icons.Filled.Warning, null, tint = C.Gold, modifier = Modifier.size(40.dp))
+        T(message, 15, C.Gold, lines = 8)
+        Row(Modifier.padding(top = 8.dp, bottom = 10.dp)) { GhostButton(s("Đã hiểu", "OK")) { dismissedNotice = message } }
+    }
 }
 
 /** Âm lượng trong DAC khi Bit-perfect. Vượt [ExclusiveLevel.HW_SAFE_DB] phải đồng ý một lần cho mỗi lần bật. */
@@ -97,17 +146,16 @@ fun HardwareVolume() {
     fun apply(want: Int) {
         if (ExclusiveUsb.needsLoudConsent(want)) ask = want else ExclusiveUsb.setHardwareDb(ctx, want)
     }
-    Row(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
-        GhostButton("−") { apply(db - 2) }
+    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {
+        Slider(
+            value = drag ?: db.toFloat(), onValueChange = { drag = it },
+            onValueChangeFinished = { drag?.let { apply(Math.round(it)) }; drag = null },
+            valueRange = ExclusiveLevel.HW_MIN_DB.toFloat()..ExclusiveLevel.HW_MAX_DB.toFloat(),
+            colors = SliderDefaults.colors(thumbColor = C.Gold, activeTrackColor = C.Gold, inactiveTrackColor = C.Line),
+            modifier = Modifier.weight(1f).semantics { contentDescription = "Âm lượng DAC" },
+        )
         T("${drag?.let { Math.round(it) } ?: db} dB", 15, C.Gold)
-        GhostButton("+") { apply(db + 2) }
     }
-    Slider(
-        value = drag ?: db.toFloat(), onValueChange = { drag = it },
-        onValueChangeFinished = { drag?.let { apply(Math.round(it)) }; drag = null },
-        valueRange = ExclusiveLevel.HW_MIN_DB.toFloat()..ExclusiveLevel.HW_MAX_DB.toFloat(),
-        colors = SliderDefaults.colors(thumbColor = C.Gold, activeTrackColor = C.Gold, inactiveTrackColor = C.Line),
-    )
     ask?.let { want ->
         DialogFrame(s("Âm lượng rất lớn", "Very loud level"), null, {}, { ask = null }, fit = true) {
             T(s("Mức trên ${ExclusiveLevel.HW_SAFE_DB} dB có thể làm hại thính lực, hỏng tai nghe hoặc DAC. THÁO TAI NGHE RA KHỎI TAI trước khi đồng ý.",
@@ -121,7 +169,7 @@ fun HardwareVolume() {
 }
 
 @Composable
-private fun SystemToggle(devicesKey: Any) {
+private fun SystemBadge(devicesKey: Any, modifier: Modifier) {
     val info by UsbBitPerfect.info.collectAsState()
     var on by remember { mutableStateOf(AudioSettings.usbBp) }
     LaunchedEffect(devicesKey) { withContext(Dispatchers.Default) { UsbBitPerfect.evaluate(apply = UsbBitPerfect.enabled) } }
@@ -129,11 +177,9 @@ private fun SystemToggle(devicesKey: Any) {
     if (h == Headline.API_UNAVAILABLE || h == Headline.NO_USB_ROUTE || h == Headline.NOT_SUPPORTED) {
         val ctx = LocalContext.current
         var notice by remember { mutableStateOf<String?>(null) }
-        GhostButton(s("BIT-PERFECT: TẮT", "BIT-PERFECT: OFF"), color = C.Muted) { notice = ExclusiveUsb.unsupportedReason(ctx) }
+        Badge(modifier, on = false, running = false) { notice = ExclusiveUsb.unsupportedReason(ctx) }
         notice?.let { Notice(it) { notice = null } }
         return
     }
-    GhostButton(if (on) s("BIT-PERFECT (ANDROID): BẬT", "BIT-PERFECT (ANDROID): ON") else s("BIT-PERFECT (ANDROID): TẮT", "BIT-PERFECT (ANDROID): OFF"), color = if (on) C.Gold else C.Muted) {
-        on = !on; UsbBitPerfect.setEnabled(on)
-    }
+    Badge(modifier, on, running = true) { on = !on; UsbBitPerfect.setEnabled(on) }
 }

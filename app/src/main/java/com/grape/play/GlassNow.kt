@@ -104,6 +104,7 @@ private fun GlassControls(t: Track, onOut: () -> Unit, onQueue: () -> Unit) {
     val res = BitPerfectProbe.evaluate(t, info, remote)
     val (grade, gl) = signalOf(res)
     val showBp = bitPerfectShown(res.status)
+    val usbDac = hasUsbOutput()
     Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(4.dp)) {
         TM(t.nowTitle, 24, C.Text, Modifier.fillMaxWidth(), serif = true, bold = true)
         T(t.nowSub, 17, C.Muted, lines = 2)
@@ -111,7 +112,8 @@ private fun GlassControls(t: Track, onOut: () -> Unit, onQueue: () -> Unit) {
         // Nhãn chỉ có khi VERIFIED; khi ẩn, hàng chỉ còn thông tin file và được căn giữa theo chiều ngang.
         FlowRow(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp, Alignment.CenterHorizontally), verticalArrangement = Arrangement.Center) {
             T(glassMeta(t, info), 14, C.Gold, Modifier.align(Alignment.CenterVertically), lines = 1)
-            if (showBp) Row(Modifier.align(Alignment.CenterVertically).clip(RoundedCornerShape(6.dp)).clickable { BitPerfectUi.open.value = true }.padding(horizontal = 6.dp, vertical = 2.dp), verticalAlignment = Alignment.CenterVertically) {
+            if (usbDac) NowBitPerfectBadge(Modifier.align(Alignment.CenterVertically))
+            else if (showBp) Row(Modifier.align(Alignment.CenterVertically).clip(RoundedCornerShape(6.dp)).clickable { BitPerfectUi.open.value = true }.padding(horizontal = 6.dp, vertical = 2.dp), verticalAlignment = Alignment.CenterVertically) {
                 T("✓ " + gl + "  ⓘ", 12, grade.color, lines = 1)
             }
         }
@@ -119,14 +121,14 @@ private fun GlassControls(t: Track, onOut: () -> Unit, onQueue: () -> Unit) {
     }
     GlassProgress()
     GlassTransport()
-    NowBitPerfect()
+    if (usbDac) NowBitPerfectVolume()
     Row(Modifier.fillMaxWidth().glassPanel(24.dp).padding(horizontal = 6.dp, vertical = 6.dp), horizontalArrangement = Arrangement.SpaceEvenly) {
         GlassAction(if (fav) Icons.Filled.Favorite else Icons.Filled.FavoriteBorder, "Yêu thích", if (fav) C.Gold else C.Muted) { Favorites.toggle(t) }
         GlassAction(Icons.Filled.Speaker, "Đầu ra", if (remote != null) C.Gold else C.Muted) { onOut() }
         GlassAction(Icons.Filled.Info, "Thông tin", C.Muted) { Overlay.info.value = true }
         GlassAction(Icons.Filled.QueueMusic, "Danh sách", C.Muted) { onQueue() }
     }
-    if (err != null) T(err ?: "", 14, Color(0xFFE5575A), lines = 4)
+    PlaybackNotice(err)
 }
 
 /** Thanh tiến trình vàng chuyển sắc: chạm để nhảy tới, kéo để tua. Chỉ phần này đọc vị trí phát. */
@@ -171,7 +173,7 @@ private fun GlassTransport() {
     val shuffle by Playback.shuffle.collectAsState()
     val repeat by Playback.repeat.collectAsState()
     Row(Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 6.dp), horizontalArrangement = Arrangement.SpaceEvenly, verticalAlignment = Alignment.CenterVertically) {   // không còn khối kính nổi sau dãy nút điều khiển
-        GlassIcon(Icons.Filled.Shuffle, "Ngẫu nhiên", 22, if (shuffle) C.Gold else C.Muted) { Playback.toggleShuffle() }
+        GlassIcon(Icons.Filled.Shuffle, "Ngẫu nhiên", 36, if (shuffle) C.Gold else C.Muted) { Playback.toggleShuffle() }
         GlassIcon(Icons.Filled.SkipPrevious, "Bài trước", 36, C.Text) { Playback.prev() }
         val src = remember { MutableInteractionSource() }
         val pressed by src.collectIsPressedAsState()
@@ -185,7 +187,7 @@ private fun GlassTransport() {
             contentAlignment = Alignment.Center,
         ) { Icon(if (playing) Icons.Filled.Pause else Icons.Filled.PlayArrow, "Phát / Dừng", tint = HiEnd.DeepBlack, modifier = Modifier.size(42.dp)) }
         GlassIcon(Icons.Filled.SkipNext, "Bài sau", 36, C.Text) { Playback.next() }
-        GlassIcon(if (repeat == Player.REPEAT_MODE_ONE) Icons.Filled.RepeatOne else Icons.Filled.Repeat, "Lặp lại", 22, if (repeat == Player.REPEAT_MODE_OFF) C.Muted else C.Gold) { Playback.cycleRepeat() }
+        GlassIcon(if (repeat == Player.REPEAT_MODE_ONE) Icons.Filled.RepeatOne else Icons.Filled.Repeat, "Lặp lại", 36, if (repeat == Player.REPEAT_MODE_OFF) C.Muted else C.Gold) { Playback.cycleRepeat() }
     }
 }
 
