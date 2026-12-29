@@ -22,6 +22,9 @@ data class Track(
     /** Dòng lớn và dòng nhỏ ở màn Đang phát. */
     val nowTitle: String get() = NowText.big(path, file, title)
     val nowSub: String get() = NowText.sub(nowTitle, title, artist, album)
+    /** Hai dòng riêng của màn Đang phát trên điện thoại (ngắn hơn, không lặp tên bài). */
+    val phoneTitle: String get() = NowText.song(nowTitle, title)
+    val phoneSub: String get() = NowText.artistAlbum(artist, album)
     val folder: String get() = if (dir.isNotEmpty()) "$src|$dir" else path.substringBeforeLast('/')
     val ext: String get() = if (format.isNotEmpty()) format else path.substringAfterLast('.', "").lowercase().let { if (it.length in 1..5) it else "" }
     val sourceName: String get() = if (src == "ext") "Tệp ngoài" else if (src == "local") (if (path.startsWith("/storage/emulated") || path.startsWith("/sdcard")) (if (Device.tv) "Bộ nhớ TV" else "Bộ nhớ máy") else "USB") else SourceStore.name(src)

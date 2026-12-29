@@ -30,6 +30,20 @@ public final class NowText {
         return sb.toString();
     }
 
+    /** Điện thoại: dòng lớn = tên bài trong thẻ; không có thì dùng {@code big} (tên file). */
+    public static String song(String big, String title) {
+        String s = title.trim();
+        return s.isEmpty() || s.equals("Không tên") ? big : s;
+    }
+
+    /** Điện thoại: dòng nhỏ = Ca sỹ · Album, không lặp lại tên bài. */
+    public static String artistAlbum(String artist, String album) {
+        StringBuilder sb = new StringBuilder();
+        add(sb, artist);
+        add(sb, album);
+        return sb.toString();
+    }
+
     private static void add(StringBuilder sb, String v) {
         String s = v.trim();
         if (s.isEmpty() || s.equals("Không tên") || s.equals("Không rõ nghệ sĩ") || s.equals("Không rõ album") || s.equals("Tệp ngoài")) return;

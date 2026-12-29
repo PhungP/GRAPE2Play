@@ -1,6 +1,15 @@
 @file:OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
 package com.grape.play
 
+import androidx.compose.material3.Text
+import androidx.compose.ui.unit.sp
+import kotlinx.coroutines.flow.first
+import androidx.compose.ui.graphics.CompositingStrategy
+import androidx.compose.ui.graphics.BlendMode
+import androidx.compose.ui.draw.drawWithContent
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.text.font.FontFamily
+import androidx.compose.ui.text.font.FontWeight
 import kotlinx.coroutines.delay
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.animation.core.tween
@@ -113,8 +122,8 @@ private fun GlassControls(t: Track, onOut: () -> Unit, onQueue: () -> Unit) {
     val usbDac = hasUsbOutput()
     Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(4.dp)) {
         // Tên bài và thông tin luôn 1 dòng để ảnh bìa cùng cỡ ở mọi bài.
-        ScrollLine(t.nowTitle, 24, C.Text, serif = true, bold = true)
-        ScrollLine(t.nowSub, 17, C.Muted)
+        TitleLine(t.path, t.phoneTitle)
+        InfoLine(t.phoneSub)
         // Thông tin file và nhãn Bit-perfect cùng một hàng, căn giữa theo chiều dọc (mặc định các phần tử của FlowRow dính mép TRÊN nên nhãn thấp hơn bị lệch xuống; mỗi phần tử tự align(CenterVertically) vì bản Compose này chưa có itemVerticalAlignment).
         // Nhãn chỉ có khi VERIFIED; khi ẩn, hàng chỉ còn thông tin file và được căn giữa theo chiều ngang.
         FlowRow(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp, Alignment.CenterHorizontally), verticalArrangement = Arrangement.Center) {
@@ -138,22 +147,57 @@ private fun GlassControls(t: Track, onOut: () -> Unit, onQueue: () -> Unit) {
     PlaybackNotice(err)
 }
 
-/** 1 dòng: chữ ngắn đứng yên và căn giữa; chữ dài đứng 2 giây, chạy tới hết, dừng, rồi chạy về đầu. */
+/**
+ * Tên bài, 1 dòng: chữ vừa khung thì đứng yên và căn giữa. Chữ dài thì khi đổi bài đứng 2 giây, chạy một lượt tới hết,
+ * dừng, rồi đứng yên ở đầu với "…". Chạm vào để chạy lại.
+ */
 @Composable
-private fun ScrollLine(s: String, size: Int, color: Color, serif: Boolean = false, bold: Boolean = false) {
-    val scroll = remember(s) { ScrollState(0) }
+private fun TitleLine(track: String, s: String) {
+    var long by remember(track, s) { mutableStateOf(false) }
+    var replay by remember(track, s) { mutableIntStateOf(0) }
+    var running by remember(track, s) { mutableStateOf(false) }
+    val scroll = remember(track, s, replay) { ScrollState(0) }
     val density = LocalDensity.current.density
-    LaunchedEffect(scroll, scroll.maxValue) {
-        val end = scroll.maxValue
-        scroll.scrollTo(0)
-        if (end <= 0 || end == Int.MAX_VALUE) return@LaunchedEffect   // chữ vừa khung, hoặc chưa đo xong
-        val spec = tween<Float>((end / (density * 30f) * 1000).toInt(), easing = LinearEasing)   // 30 dp mỗi giây
-        while (true) {
-            delay(2000); scroll.animateScrollTo(end, spec)
-            delay(1200); scroll.animateScrollTo(0, spec)
-        }
+    LaunchedEffect(scroll, long) {
+        running = false
+        if (!long) return@LaunchedEffect
+        delay(if (replay == 0) 2000L else 200L)
+        running = true
+        val end = snapshotFlow { scroll.maxValue }.first { it > 0 && it != Int.MAX_VALUE }
+        scroll.animateScrollTo(end, tween((end / (density * 30f) * 1000).toInt(), easing = LinearEasing))   // 30 dp mỗi giây
+        delay(1500)
+        running = false
     }
-    Box(Modifier.horizontalScroll(scroll, enabled = false)) { TM(s, size, color, serif = serif, bold = bold, run = false) }
+    Box(Modifier.fillMaxWidth().clickable(enabled = long) { replay++ }, contentAlignment = Alignment.Center) {
+        if (running) Box(Modifier.fillMaxWidth().horizontalScroll(scroll, enabled = false)) { LineText(s, 24, C.Text, TextOverflow.Clip, serif = true, bold = true) }
+        else LineText(s, 24, C.Text, TextOverflow.Ellipsis, serif = true, bold = true) { if (it) long = true }
+    }
+}
+
+/** Ca sỹ · Album: luôn đứng yên, dài quá thì mờ dần ở mép phải. Chạm để mở "Thông tin". */
+@Composable
+private fun InfoLine(s: String) {
+    var long by remember(s) { mutableStateOf(false) }
+    val fade = if (!long) Modifier else Modifier
+        .graphicsLayer(compositingStrategy = CompositingStrategy.Offscreen)
+        .drawWithContent {
+            drawContent()
+            drawRect(Brush.horizontalGradient(listOf(Color.Black, Color.Transparent), startX = size.width - 40.dp.toPx(), endX = size.width), blendMode = BlendMode.DstIn)
+        }
+    Box(Modifier.fillMaxWidth().clickable { Overlay.info.value = true }, contentAlignment = Alignment.Center) {
+        LineText(s, 17, C.Muted, TextOverflow.Clip, modifier = fade) { long = it }
+    }
+}
+
+@Composable
+private fun LineText(s: String, size: Int, color: Color, overflow: TextOverflow, modifier: Modifier = Modifier,
+                     serif: Boolean = false, bold: Boolean = false, onOverflow: (Boolean) -> Unit = {}) {
+    val ts = LocalTextScale.current
+    val px = if (ts == 1f) size.toFloat() else (size * ts).coerceAtLeast(10f)
+    Text(Lang.tr(s), modifier = modifier, color = color, fontSize = px.sp,
+        fontFamily = if (Themes.isMono) FontFamily.Monospace else if (serif || Themes.isSerif) FontFamily.Serif else null,
+        fontWeight = if (bold) FontWeight.Bold else null,
+        softWrap = false, maxLines = 1, overflow = overflow, onTextLayout = { onOverflow(it.hasVisualOverflow) })
 }
 
 /** Thanh tiến trình vàng chuyển sắc: chạm để nhảy tới, kéo để tua. Chỉ phần này đọc vị trí phát. */
