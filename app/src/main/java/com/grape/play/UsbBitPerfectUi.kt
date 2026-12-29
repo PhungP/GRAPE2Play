@@ -3,8 +3,6 @@ package com.grape.play
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
-import androidx.compose.material3.Slider
-import androidx.compose.material3.SliderDefaults
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Usb
@@ -158,23 +156,10 @@ fun UsbDiagnosticSection() {
 private fun ExclusiveBitPerfectControls() {
     val ctx = LocalContext.current
     val bp by ExclusiveUsb.bitPerfect.collectAsState()
-    val db by ExclusiveUsb.hwDb.collectAsState()
-    var drag by remember { mutableStateOf<Float?>(null) }
-    val shown = drag?.let { Math.round(it) } ?: db
-    T(s("BIT-PERFECT: gửi nguyên mẫu nhạc, chỉnh âm lượng trong DAC (-74 đến -15 dB, mỗi lần bật bắt đầu -40 dB). Phím âm lượng cứng không có tác dụng, EQ bị khoá. Không đặt được âm lượng DAC thì tự phát đường thường. Chưa được kiểm chứng bằng thiết bị đo. BỎ TAI NGHE RA KHỎI TAI khi bật.",
-        "BIT-PERFECT: sends the samples unchanged and sets the volume inside the DAC (-74 to -15 dB, starts at -40 dB each time). Hardware volume keys have no effect and EQ is locked. If the DAC volume cannot be set, the normal path is used. Not verified with measurement equipment. KEEP earphones out of your ears when enabling."), 14, C.Gold, lines = 8)
+    T(s("BIT-PERFECT: gửi nguyên mẫu nhạc, chỉnh âm lượng trong DAC (-74 đến 0 dB, mỗi lần bật bắt đầu -37 dB; trên -15 dB phải xác nhận). Phím âm lượng cứng không có tác dụng, EQ bị khoá. Không đặt được âm lượng DAC thì tự phát đường thường. Chưa được kiểm chứng bằng thiết bị đo. BỎ TAI NGHE RA KHỎI TAI khi bật.",
+        "BIT-PERFECT: sends the samples unchanged and sets the volume inside the DAC (-74 to 0 dB, starts at -37 dB each time; above -15 dB needs confirmation). Hardware volume keys have no effect and EQ is locked. If the DAC volume cannot be set, the normal path is used. Not verified with measurement equipment. KEEP earphones out of your ears when enabling."), 14, C.Gold, lines = 8)
     Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
         GhostButton(if (bp) s("BIT-PERFECT: ĐANG BẬT", "BIT-PERFECT: ON") else s("BIT-PERFECT: ĐANG TẮT", "BIT-PERFECT: OFF")) { ExclusiveUsb.setBitPerfect(ctx, !bp) }
-        if (bp) {
-            GhostButton("−") { ExclusiveUsb.setHardwareDb(ctx, db - 2) }
-            GhostButton("+") { ExclusiveUsb.setHardwareDb(ctx, db + 2) }
-            T("$shown dB", 14, C.Gold)
-        }
     }
-    if (bp) Slider(
-        value = drag ?: db.toFloat(), onValueChange = { drag = it },
-        onValueChangeFinished = { drag?.let { ExclusiveUsb.setHardwareDb(ctx, Math.round(it)) }; drag = null },
-        valueRange = ExclusiveLevel.HW_MIN_DB.toFloat()..ExclusiveLevel.HW_MAX_DB.toFloat(),
-        colors = SliderDefaults.colors(thumbColor = C.Gold, activeTrackColor = C.Gold, inactiveTrackColor = C.Line),
-    )
+    if (bp) HardwareVolume()
 }

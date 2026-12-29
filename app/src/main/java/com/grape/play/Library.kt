@@ -21,7 +21,7 @@ import java.util.concurrent.atomic.AtomicInteger
 
 object Library {
     /** Tăng khi thêm trường metadata mới → bản ghi trong cache cũ được đọc lại một lần (nếu đọc lỗi vẫn giữ thẻ cũ). */
-    const val META_VER = 2
+    const val META_VER = 3   // 3: đọc thẻ WAV
     val tracks = MutableStateFlow<List<Track>>(emptyList())
     val scanning = MutableStateFlow(false)
     /** true khi cache của mọi nguồn đã được nạp (trước khi quét lại) — để khôi phục hàng đợi đã lưu. */
@@ -841,6 +841,18 @@ object Library {
         } finally { rd.close() }
     } catch (e: Throwable) { null }
 
+    /** WAV: thẻ LIST/INFO và id3 (MediaMetadataRetriever thường bỏ qua). Không có thẻ nào thì dùng tên file. */
+    private fun wavMeta(path: String, src: String, name: String, album: String): Track? = try {
+        val rd = if (path.startsWith("/")) LocalReader(path, 64) else Remote.reader(path)
+        try {
+            WavMeta.read(ReaderSource(rd), false)?.takeIf { it.durationMs() > 0 }?.let { m ->
+                Track(path, m.title.ifEmpty { name }, m.artist.ifEmpty { m.albumArtist }.ifEmpty { "Không rõ nghệ sĩ" },
+                    m.album.ifEmpty { album }, m.genre.ifEmpty { "Không rõ thể loại" }, m.durationMs(), m.track, src, "wav", "", "",
+                    m.sampleRate, m.bits, m.channels, (m.byteRate * 8 / 1000).toInt(), year = m.year, disc = m.disc, albumArtist = m.albumArtist, composer = m.composer, ver = META_VER)
+            }
+        } finally { rd.close() }
+    } catch (e: Throwable) { null }
+
     /** File trên đám mây: đường dẫn chỉ là id, nên tên file và thư mục phải truyền riêng. */
     private fun readCloudMeta(f: CloudFile, src: String): Track {
         val t = readMeta(f.path, src, f.dir.ifEmpty { SourceStore.name(src) }, f.name)
@@ -862,6 +874,7 @@ object Library {
         val album = dispDir.substringAfterLast('/').ifEmpty { dirLabel(path.substringBeforeLast('/')) }
         val low = (fileName ?: path).lowercase()
         if (low.endsWith(".flac")) flacMeta(path, src, name, album)?.let { return it }
+        if (low.endsWith(".wav")) wavMeta(path, src, name, album)?.let { return it }
         if (low.endsWith(".dsf") || low.endsWith(".dff")) dsdMeta(path, src, name, album, low.substringAfterLast('.'))?.let { return it }
         return try {
             Media.withMmr(path) { r ->
@@ -887,6 +900,9 @@ object Library {
             .put("yr", it.year).put("dc", it.disc).put("aa", it.albumArtist).put("cp", it.composer).put("v", it.ver).put("fn", it.file)) }
         return a.toString()
     }
+    /** Lược đồ 3 chỉ thêm thẻ WAV: bản ghi định dạng khác đã đọc ở lược đồ 2 không cần đọc lại. */
+    private fun metaVerOf(v: Int, format: String, path: String, file: String): Int =
+        if (v == 2 && format != "wav" && !path.endsWith(".wav", true) && !file.endsWith(".wav", true)) META_VER else v
     /** Đọc từng bản ghi riêng: bản ghi hỏng bị bỏ qua (có log) chứ không làm mất cả cache. Khóa mới đều tùy chọn → cache cũ đọc bình thường. */
     private fun fromJson(s: String): List<Track> {
         val a = JSONArray(s)
@@ -900,7 +916,7 @@ object Library {
                     o.optLong("d"), o.optInt("n"),
                     o.optString("s", "local"), o.optString("f"), o.optString("r"), o.optString("dr"), o.optInt("sr"), o.optInt("bt"), o.optInt("ch"), o.optInt("kb"),
                     o.optString("mi"), o.optLong("sz"), o.optLong("mt"),
-                    o.optInt("yr"), o.optInt("dc"), o.optString("aa"), o.optString("cp"), o.optInt("v"), o.optString("fn"))
+                    o.optInt("yr"), o.optInt("dc"), o.optString("aa"), o.optString("cp"), metaVerOf(o.optInt("v"), o.optString("f"), p, o.optString("fn")), o.optString("fn"))
             }.getOrNull()
             if (t != null) out += t else bad++
         }

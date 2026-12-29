@@ -23,15 +23,15 @@ object HiEnd {
     /** Đen thuần chỉ cho nền gốc (AMOLED tắt điểm ảnh); DeepBlack giữ cho chữ/biểu tượng trên nền vàng. */
     val PureBlack = Color(0xFF000000)
     val DeepBlack = Color(0xFF080808)
-    val Graphite = Color(0xFF191919)
+    val Graphite = tune(Color(0xFF191919))
     // Bảng v3.8.5: bão hòa vàng +~10% (giữ nguyên sắc độ), chữ/bạc sáng hơn ~10% so với nền để tăng tương phản.
-    val Champagne = Color(0xFFEAC25C)   // trước: D9B96C (sáng hơn theo ảnh mẫu)
-    val WarmGold = Color(0xFFF8D97E)    // trước: EACB82
-    val MutedGold = Color(0xFF9C8040)   // trước: 806B40
-    val Silver = Color(0xFFB7B5AF)      // trước: A9A7A2
-    val TextMain = Color(0xFFFAF7EF)    // trước: F3F0E8
+    val Champagne = tune(Color(0xFFEAC25C))   // trước: D9B96C (sáng hơn theo ảnh mẫu)
+    val WarmGold = tune(Color(0xFFF8D97E))    // trước: EACB82
+    val MutedGold = tune(Color(0xFF9C8040))   // trước: 806B40
+    val Silver = tune(Color(0xFFB7B5AF))      // trước: A9A7A2
+    val TextMain = tune(Color(0xFFFAF7EF))    // trước: F3F0E8
     /** Vàng chuyển sắc dùng cho thanh tiến trình, nút Phát/Dừng. */
-    val GoldBrush: Brush get() = Brush.horizontalGradient(listOf(Color(0xFFC79A3E), Champagne, WarmGold))   // v3.8.7: đầu thanh vàng đậm ấm (không còn nâu xám) như ảnh mẫu
+    val GoldBrush: Brush get() = Brush.horizontalGradient(listOf(tune(Color(0xFFC79A3E)), Champagne, WarmGold))   // v3.8.7: đầu thanh vàng đậm ấm (không còn nâu xám) như ảnh mẫu
     /** Viền + nền nút/phân đoạn đang chọn (viên thuốc vàng như ảnh mẫu). */
     val SelFill: Brush get() = Brush.verticalGradient(listOf(Color(0x66E2B04A), Color(0x33B98425)))
     val SelStroke: Brush get() = Brush.linearGradient(listOf(Color(0xFFF8D97E), Color(0x99C79A3E), Color(0xFFEAC25C)))

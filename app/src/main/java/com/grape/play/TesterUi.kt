@@ -60,23 +60,23 @@ object TesterMode {
     }
 }
 
-/** Cuối trang Đầu ra âm thanh: một nút nhỏ "Dành cho người thử nghiệm"; nhập đúng mã mới hiện các nút test. */
+/** Cuối trang Đầu ra âm thanh: menu "Chế độ nhà phát triển"; nhập đúng mật khẩu mới thấy các nút test. */
 @Composable
 fun TesterSection() {
     val ctx = LocalContext.current
     var ask by remember { mutableStateOf(false) }
+    var open by remember { mutableStateOf(UsbClaimProbe.busy) }
     var msg by remember { mutableStateOf("") }
-    SectionLabel(s("DÀNH CHO NGƯỜI THỬ NGHIỆM", "FOR TESTERS"))
-    if (!TesterMode.unlocked) {
-        // Lần chạy USB trước bị ngắt: nút phục hồi là thao tác an toàn nên vẫn hiện cho mọi người.
-        if (UsbClaimProbe.s3Interrupted(ctx)) Row { GhostButton(s("PHỤC HỒI USB DAC", "RECOVER USB DAC")) { msg = UsbClaimProbe.recover(ctx) { msg = it } } }
-        if (msg.isNotEmpty()) T(msg, 14, C.Gold, lines = 2)
-        Row { GhostButton(s("Nhập mã thử nghiệm", "Enter tester code")) { ask = true } }
-    } else {
-        Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) { GhostButton(s("Thoát chế độ thử nghiệm", "Leave tester mode")) { TesterMode.lock() } }
+    SectionLabel(s("NHÀ PHÁT TRIỂN", "DEVELOPER"))
+    // Lần chạy USB trước bị ngắt: nút phục hồi là thao tác an toàn nên vẫn hiện cho mọi người.
+    if (!TesterMode.unlocked && UsbClaimProbe.s3Interrupted(ctx)) Row { GhostButton(s("PHỤC HỒI USB DAC", "RECOVER USB DAC")) { msg = UsbClaimProbe.recover(ctx) { msg = it } } }
+    if (msg.isNotEmpty()) T(msg, 14, C.Gold, lines = 2)
+    Row { GhostButton(s("Chế độ nhà phát triển", "Developer mode") + if (!TesterMode.unlocked) " 🔒" else if (open) " ▲" else " ▼") { if (TesterMode.unlocked) open = !open else ask = true } }
+    if (TesterMode.unlocked && open) {
+        Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) { GhostButton(s("Khoá chế độ nhà phát triển", "Lock developer mode")) { TesterMode.lock(); open = false } }
         UsbDiagnosticSection()
     }
-    if (ask) TesterCodeDialog { ask = false }
+    if (ask) TesterCodeDialog { ask = false; if (TesterMode.unlocked) open = true }
 }
 
 /** Bàn phím số trên màn hình: dùng được cả bằng cảm ứng lẫn điều khiển TV. */
@@ -92,14 +92,14 @@ private fun TesterCodeDialog(onClose: () -> Unit) {
     // TV: con trỏ điều khiển đứng sẵn ở phím 1 thay vì nút Đóng.
     val first = remember { FocusRequester() }
     if (Device.tv) LaunchedEffect(Unit) { delay(100); runCatching { first.requestFocus() } }
-    DialogFrame(s("Mã thử nghiệm", "Tester code"), null, {}, onClose, fit = true) {
+    DialogFrame(s("Mật khẩu nhà phát triển", "Developer password"), null, {}, onClose, fit = true) {
         Column(Modifier.fillMaxWidth().padding(top = 8.dp, bottom = 14.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(12.dp)) {
             Row(horizontalArrangement = Arrangement.spacedBy(16.dp)) {
                 repeat(TesterGate.LENGTH) { i ->
                     Box(Modifier.size(14.dp).clip(CircleShape).background(if (i < code.length) C.Gold else Color.Transparent).border(1.5.dp, C.Gold, CircleShape))
                 }
             }
-            T(if (wrong) s("Sai mã, hãy nhập lại.", "Wrong code, try again.") else s("Nhập ${TesterGate.LENGTH} chữ số", "Enter ${TesterGate.LENGTH} digits"), 14, if (wrong) C.Gold else C.Muted)
+            T(if (wrong) s("Sai mật khẩu, hãy nhập lại.", "Wrong password, try again.") else s("Nhập ${TesterGate.LENGTH} chữ số", "Enter ${TesterGate.LENGTH} digits"), 14, if (wrong) C.Gold else C.Muted)
             for (row in listOf(listOf("1", "2", "3"), listOf("4", "5", "6"), listOf("7", "8", "9"), listOf("C", "0", "⌫"))) {
                 Row(horizontalArrangement = Arrangement.spacedBy(14.dp)) {
                     row.forEach { k ->

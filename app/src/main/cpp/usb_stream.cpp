@@ -19,12 +19,16 @@
 
 namespace {
 constexpr int kPackets = 40;   // 40 gói x 125 µs = 5 ms mỗi URB
+constexpr int kFbUrbs = 4;    // URB đọc phản hồi (chỉ DAC bất đồng bộ)
 constexpr int kUrbs = 64;      // P2.6: 64 URB xếp hàng = 320 ms đệm (p25: máy khựng 175-473 ms khi bật/tắt màn hình, 80 ms không đủ); đổi gain/seek trễ thêm ~0,3 s
 
 double nowMs() { timespec ts; clock_gettime(CLOCK_MONOTONIC, &ts); return ts.tv_sec * 1000.0 + ts.tv_nsec / 1e6; }
 
 struct Sess {
     int fd, ep, maxPacket, rate, ch, bps;
+    int fbEp = 0;
+    std::atomic<long> fbOk{0}, fbBad{0};
+    std::atomic<uint32_t> fbLast{0};
     stream::Ring ring;
     stream::Feeder feeder;
     std::thread th;
@@ -75,7 +79,23 @@ void runLoop(Sess* s) {
         if (ioctl(s->fd, USBDEVFS_SUBMITURB, slots[i].urb) < 0) { char b[96]; snprintf(b, sizeof b, "SUBMITURB errno=%d (%s)", errno, strerror(errno)); s->fail(b); return false; }
         slots[i].pending = true; outstanding++; return true;
     };
+    // Phản hồi: mỗi URB một gói 4 byte trên endpoint IN.
+    struct FbSlot { usbdevfs_urb* urb = nullptr; uint8_t buf[4] = {0}; bool pending = false; };
+    FbSlot fbs[kFbUrbs];
+    const size_t fbUrbSize = sizeof(usbdevfs_urb) + sizeof(usbdevfs_iso_packet_desc);
+    int fbOut = 0;
+    auto submitFb = [&](int i) {
+        FbSlot& fs = fbs[i];
+        memset(fs.urb, 0, fbUrbSize);
+        fs.urb->type = USBDEVFS_URB_TYPE_ISO; fs.urb->endpoint = (unsigned char)s->fbEp; fs.urb->flags = USBDEVFS_URB_ISO_ASAP;
+        fs.urb->buffer = fs.buf; fs.urb->buffer_length = 4; fs.urb->number_of_packets = 1; fs.urb->usercontext = (void*)(intptr_t)(kUrbs + i);
+        fs.urb->iso_frame_desc[0].length = 4;
+        if (ioctl(s->fd, USBDEVFS_SUBMITURB, fs.urb) < 0) { char b[96]; snprintf(b, sizeof b, "SUBMITURB phan hoi errno=%d (%s)", errno, strerror(errno)); s->fail(b); return; }
+        fs.pending = true; fbOut++;
+    };
+    if (s->fbEp) for (int i = 0; i < kFbUrbs; i++) { fbs[i].urb = (usbdevfs_urb*)calloc(1, fbUrbSize); if (!fbs[i].urb) allocOk = false; }
     if (!allocOk) s->fail("het bo nho");
+    if (s->fbEp) for (int i = 0; i < kFbUrbs && !s->failed.load(); i++) submitFb(i);
     for (int i = 0; i < kUrbs && !s->failed.load(); i++) { fillSlot(i); if (!submit(i)) break; }
     double lastOk = nowMs();
     while (outstanding > 0 && !s->stop.load() && !s->failed.load()) {
@@ -88,8 +108,20 @@ void runLoop(Sess* s) {
             if (errno == EAGAIN) continue;
             char b[96]; snprintf(b, sizeof b, "REAPURBNDELAY errno=%d (%s)", errno, strerror(errno)); s->fail(b); break;
         }
-        lastOk = nowMs();
         int idx = (int)(intptr_t)done->usercontext;
+        if (idx >= kUrbs) {
+            FbSlot& fs = fbs[idx - kUrbs];
+            fs.pending = false; fbOut--;
+            const usbdevfs_iso_packet_desc& d = done->iso_frame_desc[0];
+            if (done->status == -ENODEV || done->status == -ESHUTDOWN) { s->fail("thiet bi bi rut (phan hoi)"); break; }
+            if (done->status == 0 && d.status == 0 && d.actual_length == 4) {
+                uint32_t v = uint32_t(fs.buf[0]) | uint32_t(fs.buf[1]) << 8 | uint32_t(fs.buf[2]) << 16 | uint32_t(fs.buf[3]) << 24;
+                if (s->feeder.setFeedbackQ16(v)) { s->fbOk++; s->fbLast = v; } else s->fbBad++;
+            }
+            if (!s->stop.load()) submitFb(idx - kUrbs);
+            continue;
+        }
+        lastOk = nowMs();
         slots[idx].pending = false; outstanding--; s->urbs++;
         {
             double tn = nowMs();
@@ -111,16 +143,18 @@ void runLoop(Sess* s) {
         if (!submit(idx)) break;
     }
     // Dọn: huỷ và thu hồi mọi URB còn treo trước khi giải phóng bộ nhớ.
-    if (outstanding > 0) {
+    for (int i = 0; i < kFbUrbs; i++) if (fbs[i].pending) ioctl(s->fd, USBDEVFS_DISCARDURB, fbs[i].urb);
+    if (outstanding > 0 || fbOut > 0) {
         for (int i = 0; i < kUrbs; i++) if (slots[i].pending) ioctl(s->fd, USBDEVFS_DISCARDURB, slots[i].urb);
-        for (int tries = 0; tries < 40 && outstanding > 0; tries++) {
+        for (int tries = 0; tries < 40 && (outstanding > 0 || fbOut > 0); tries++) {
             pollfd pf = {s->fd, POLLOUT, 0}; poll(&pf, 1, 100);
             usbdevfs_urb* done = nullptr;
-            while (ioctl(s->fd, USBDEVFS_REAPURBNDELAY, &done) == 0) { slots[(int)(intptr_t)done->usercontext].pending = false; outstanding--; }
+            while (ioctl(s->fd, USBDEVFS_REAPURBNDELAY, &done) == 0) { int k = (int)(intptr_t)done->usercontext; if (k >= kUrbs) { fbs[k - kUrbs].pending = false; fbOut--; } else { slots[k].pending = false; outstanding--; } }
         }
         if (outstanding > 0) s->fail("con URB chua thu hoi khi dong (khong giai phong bo nho cua chung)");
     }
     for (int i = 0; i < kUrbs; i++) if (!slots[i].pending) { free(slots[i].urb); free(slots[i].buf); }
+    for (int i = 0; i < kFbUrbs; i++) if (!fbs[i].pending) free(fbs[i].urb);
     s->ended = true;
 }
 
@@ -130,18 +164,21 @@ std::string stats(Sess* s) {
              s->urbs.load(), s->urbErr.load(), s->pktErr.load(), s->gapMaxUs.load() / 1000.0, s->gap20.load(), s->gap40.load(), s->gap80.load(),
              s->minOut.load() == 1000 ? -1 : s->minOut.load(), s->underEv.load(), (unsigned long long)s->underFr.load(),
              (unsigned long long)s->real.load(), (unsigned long long)s->silence.load(), (unsigned long long)s->feeder.positionFrames());
-    return b;
+    std::string out = b;
+    if (s->fbEp) { snprintf(b, sizeof b, " phảnHồi=%ld bỏ=%ld khung/vikhung=%.4f", s->fbOk.load(), s->fbBad.load(), s->fbLast.load() / 65536.0); out += b; }
+    return out;
 }
 }  // namespace
 
 extern "C" {
 
 // Trả "OK" hoặc mô tả lỗi. Bắt đầu ở trạng thái GIỮ (im lặng) cho tới khi streamHold(false).
-JNIEXPORT jstring JNICALL Java_com_grape_play_UsbIsoNative_streamOpen(JNIEnv* env, jclass, jint fd, jint ep, jint maxPacket, jint rate, jint ch, jint bps, jint ringFrames, jfloat gainDb, jboolean unity) {
+JNIEXPORT jstring JNICALL Java_com_grape_play_UsbIsoNative_streamOpen(JNIEnv* env, jclass, jint fd, jint ep, jint maxPacket, jint rate, jint ch, jint bps, jint ringFrames, jfloat gainDb, jboolean unity, jint fbEp) {
     std::lock_guard<std::mutex> l(gMu);
     if (g) return env->NewStringUTF("phien dang mo");
     if (fd < 0 || (bps != 2 && bps != 3) || ch != 2 || rate < 8000 || rate > 384000 || ringFrames < 1024) return env->NewStringUTF("tham so khong hop le");
     uint32_t maxFrames = (uint32_t)((rate + 7999) / 8000);
+    if (fbEp) maxFrames = (uint32_t)((rate + rate / 100 + 7999) / 8000);   // DAC bất đồng bộ có thể xin nhanh hơn danh định tới 1%
     if ((int)(maxFrames * ch * bps) > maxPacket) return env->NewStringUTF("goi vuot maxPacket");
     int speed = ioctl(fd, _IO('U', 31));   // USBDEVFS_GET_SPEED
     if (speed >= 0 && speed < 3) return env->NewStringUTF("bus khong phai high-speed");
@@ -149,6 +186,7 @@ JNIEXPORT jstring JNICALL Java_com_grape_play_UsbIsoNative_streamOpen(JNIEnv* en
     s->feeder.enableGain((uint32_t)ch, (uint32_t)bps, (double)gainDb);
     if (unity) s->feeder.enableUnity();
     s->feeder.setHold(true);
+    s->fbEp = fbEp;
     s->th = std::thread(runLoop, s);
     for (int i = 0; i < 200 && s->tid.load() == 0; i++) usleep(2000);
     g = s;

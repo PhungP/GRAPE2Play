@@ -137,6 +137,12 @@ public:
         db = std::max(kMinMusicGainDb, std::min(db, kMaxMusicGainDb));
         gainTarget_.store(float(std::pow(10.0, db / 20.0)), std::memory_order_relaxed);
     }
+    // Phản hồi của DAC bất đồng bộ (16.16 khung mỗi vi khung). Giá trị lệch quá 1% so với danh định bị bỏ qua. Chỉ gọi trên luồng điền URB.
+    bool setFeedbackQ16(uint32_t v) {
+        const uint32_t nom = uint32_t((uint64_t(rate_) << 16) / 8000);
+        if (v < nom - nom / 100 || v > nom + nom / 100) return false;
+        plan_.fbQ16 = v; return true;
+    }
     void setHold(bool v) { hold_.store(v, std::memory_order_relaxed); }
     bool heldSilent() const { return heldSilent_.load(std::memory_order_relaxed); }   // true khi đã fade-out xong và đang không đọc ring
     // Gọi khi URB đã hoàn thành (reap). Chỉ khung thật của cùng thế hệ mới làm vị trí tiến lên.

@@ -119,6 +119,7 @@ private fun GlassControls(t: Track, onOut: () -> Unit, onQueue: () -> Unit) {
     }
     GlassProgress()
     GlassTransport()
+    NowBitPerfect()
     Row(Modifier.fillMaxWidth().glassPanel(24.dp).padding(horizontal = 6.dp, vertical = 6.dp), horizontalArrangement = Arrangement.SpaceEvenly) {
         GlassAction(if (fav) Icons.Filled.Favorite else Icons.Filled.FavoriteBorder, "Yêu thích", if (fav) C.Gold else C.Muted) { Favorites.toggle(t) }
         GlassAction(Icons.Filled.Speaker, "Đầu ra", if (remote != null) C.Gold else C.Muted) { onOut() }

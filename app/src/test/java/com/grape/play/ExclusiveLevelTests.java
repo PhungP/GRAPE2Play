@@ -20,9 +20,12 @@ public class ExclusiveLevelTests {
     }
 
     @Test public void hardwareVolumeNeverExceedsTheCap() {
-        assertEquals(-15, ExclusiveLevel.clampHw(0));
+        assertEquals(0, ExclusiveLevel.clampHw(6));
+        assertEquals(-74, ExclusiveLevel.clampHw(-90));
+        assertEquals(-37, (ExclusiveLevel.HW_MIN_DB + ExclusiveLevel.HW_MAX_DB) / 2);
+        assertEquals(ExclusiveLevel.HW_DEFAULT_DB, -37);
         assertEquals(-74, ExclusiveLevel.clampHw(-127));
-        org.junit.Assert.assertArrayEquals(new byte[]{0, (byte) 0xf1}, ExclusiveLevel.hwBytes(0));
+        org.junit.Assert.assertArrayEquals(new byte[]{0, 0}, ExclusiveLevel.hwBytes(6));
         org.junit.Assert.assertArrayEquals(new byte[]{0, (byte) 0xd8}, ExclusiveLevel.hwBytes(-40));
     }
 

@@ -6,8 +6,8 @@ public final class ExclusiveLevel {
     /** Số nấc của VolumeProvider: mỗi nấc 2 dB, nấc cuối là trần (chỉ 1 dB). */
     public static final int STEPS = (MAX_DB - MIN_DB + 1) / 2;
 
-    /** Thang âm lượng phần cứng DAC khi Bit-perfect: trần -15 dB, sàn theo dải DAC đã đọc (-74 dB). */
-    public static final int HW_MIN_DB = -74, HW_MAX_DB = -15, HW_DEFAULT_DB = -40;
+    /** Thang âm lượng phần cứng DAC khi Bit-perfect: -74..0 dB (dải DAC đã đọc), mặc định giữa thanh trượt. Trên HW_SAFE_DB phải được người dùng đồng ý. */
+    public static final int HW_MIN_DB = -74, HW_MAX_DB = 0, HW_DEFAULT_DB = -37, HW_SAFE_DB = -15;
 
     private ExclusiveLevel() {}
 

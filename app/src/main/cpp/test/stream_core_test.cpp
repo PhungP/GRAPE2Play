@@ -128,5 +128,11 @@ int main() {
       CHECK(sizes, "192k: moi goi 24 khung = 144 byte");
       CHECK(std::memcmp(out.data(), src.data() + done, n) == 0 && f.underrunEvents() == 0, "192k: unity giu nguyen tung bit, khong underrun"); }
     { stream::Ring r(8, 10); stream::Feeder f(r, 48000); f.enableGain(2, 2, -30.0); CHECK(!f.gainEnabled(), "gain: tu choi khi kich thuoc khung khong khop (8 byte)"); }
+    // 12) Phản hồi của DAC bất đồng bộ: số khung mỗi gói theo giá trị DAC báo; giá trị vô lý bị bỏ qua.
+    { stream::Ring r(4, 400000); stream::Feeder f(r, 48000); std::vector<uint8_t> out(40 * 4 * 8); uint32_t pb[40];
+      auto run = [&]() { uint64_t n = 0; for (int u = 0; u < 200; u++) { f.fillUrb(out.data(), 40, pb); for (int i = 0; i < 40; i++) n += pb[i] / 4; } return n; };
+      CHECK(run() == 48000, "fb: chua co phan hoi -> danh dinh");
+      CHECK(f.setFeedbackQ16((6u << 16) + 655), "fb: nhan 6,01 khung/vi khung"); uint64_t n = run(); CHECK(n >= 48078 && n <= 48081, "fb: 6,01 -> ~48080 khung/giay");
+      CHECK(!f.setFeedbackQ16(7u << 16) && !f.setFeedbackQ16(0), "fb: lech qua 1% hoac 0 bi bo qua"); n = run(); CHECK(n >= 48078 && n <= 48081, "fb: giu gia tri hop le cuoi"); }
     printf(fails ? "CO LOI: %d\n" : "TAT CA DAT\n", fails); return fails ? 1 : 0;
 }
