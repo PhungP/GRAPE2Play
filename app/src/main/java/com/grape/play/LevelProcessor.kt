@@ -39,9 +39,11 @@ class LevelProcessor {
 
     private var base = ""
     private var exclusive: String? = null
+    /** Định dạng của phiên USB độc quyền đang mở (cho nhãn đầu màn Đầu ra); null = không có phiên. */
+    val exclusiveFmt = MutableStateFlow<String?>(null)
     /** Đường USB độc quyền đưa mẫu số nguyên thẳng tới DAC: nhãn phải theo phiên USB thật, không theo cài đặt Hi-Res. null = hết phiên. */
-    fun exclusiveSession(rate: Int, bits: Int) { exclusive = "PCM $bits-bit ${khz(rate)}"; fmt.value = exclusive!! }
-    fun exclusiveEnded() { exclusive = null; fmt.value = base }
+    fun exclusiveSession(rate: Int, bits: Int) { exclusive = "PCM $bits-bit ${khz(rate)}"; fmt.value = exclusive!!; exclusiveFmt.value = exclusive }
+    fun exclusiveEnded() { exclusive = null; exclusiveFmt.value = null; fmt.value = base }
 
     /** Đo một khối PCM sắp đưa vào bộ xuất âm thanh (chỉ đọc, không sửa, không làm xê dịch vị trí buffer gốc). */
     fun tap(src: ByteBuffer) {

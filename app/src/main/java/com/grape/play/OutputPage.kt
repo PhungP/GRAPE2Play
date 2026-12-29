@@ -53,6 +53,7 @@ fun OutputPage(onNav: (Screen) -> Unit) {
         onDispose { am.unregisterAudioDeviceCallback(cb) }
     }
     val fmt by Playback.level.fmt.collectAsState()
+    val exclusiveFmt by Playback.level.exclusiveFmt.collectAsState()
     val remote by Playback.remote.collectAsState()
     var found by remember { mutableStateOf<List<Renderer>>(emptyList()) }
     var scanning by remember { mutableStateOf(false) }
@@ -144,7 +145,7 @@ fun OutputPage(onNav: (Screen) -> Unit) {
                 T("File gốc được gửi nguyên bản (không chuyển mã) qua Wi-Fi/LAN; thiết bị nhận tự giải mã. Thanh âm lượng của ${if (Device.tv) "TV" else "máy"} không ảnh hưởng.", 16, C.Text, lines = 4)
             }
         } else {
-            Tag(if (hires) "Yêu cầu đầu ra float 32-bit" else "PCM 16-bit")
+            Tag(outputTag(hires, exclusiveFmt))
             // Chế độ PCM
             SectionLabel("CHẾ ĐỘ PCM")
             OptionCard(Icons.Outlined.GraphicEq, "Tương thích (PCM 16-bit)", "Chế độ tương thích, ổn định nhất — mọi thiết bị đều ra tiếng. Dữ liệu 24-bit bị hạ xuống 16-bit.", !hires) { hires = false; commit() }
@@ -206,3 +207,7 @@ fun OutputPage(onNav: (Screen) -> Unit) {
     }
 
 }
+
+/** Nhãn đầu panel: khi đang có phiên USB độc quyền thì theo DAC thật, không theo cài đặt Hi-Res. */
+internal fun outputTag(hires: Boolean, exclusiveFmt: String?): String =
+    if (exclusiveFmt != null) "USB độc quyền · $exclusiveFmt" else if (hires) "Yêu cầu đầu ra float 32-bit" else "PCM 16-bit"

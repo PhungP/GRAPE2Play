@@ -284,6 +284,7 @@ object Lang {
         Regex("Tín hiệu: (.+) → (.+) \\(file gốc, thiết bị tự giải mã\\)") to "Signal: $1 → $2 (original file, receiver decodes it)",
         Regex("Tín hiệu: (.+)") to "Signal: $1",
         Regex("Đang đưa ra: (.+)") to "Now outputting: $1",
+        Regex("USB độc quyền · (.+)") to "USB exclusive · $1",
         Regex("Đang stream tới: (.+)") to "Streaming to: $1",
         Regex("Đăng nhập (.+)") to "Sign in to $1",
         Regex("Vị trí: (.+)") to "Location: $1",
