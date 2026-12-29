@@ -220,6 +220,15 @@ object Keepalive {
 
 @Composable
 fun BackgroundDialog(onAllow: () -> Unit, onLater: () -> Unit) {
+    if (!Device.tv) {
+        PromptDialog(
+            "Cho phép GRAPE2Play chạy ngầm",
+            Lang.tr("Để nhạc không bị ngắt khi bạn tắt màn hình, chuyển sang app khác hoặc hệ thống dọn bộ nhớ, app cần quyền chạy ngầm. Hệ thống sẽ hiện hộp thoại xác nhận — hãy chọn “Cho phép” (Allow).") +
+                "\n\n" + Lang.tr("Có thể đổi lại bất cứ lúc nào ở Cài đặt ▸ Chạy ngầm."),
+            "Cho phép", onAllow, onLater, secondary = "Để sau",
+        )
+        return
+    }
     val first = remember { FocusRequester() }
     LaunchedEffect(Unit) { runCatching { first.requestFocus() } }
     Dialog(onDismissRequest = onLater, properties = DialogProperties(usePlatformDefaultWidth = false)) {

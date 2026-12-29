@@ -1,5 +1,6 @@
 package com.grape.play
 
+import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -38,31 +39,61 @@ import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import androidx.compose.ui.window.DialogWindowProvider
 
-/** Cửa sổ thông báo/xác nhận của màn Đang phát: căn giữa, một nút vàng rộng hết khung (nút phụ nếu có chỉ là chữ). Chạm ra ngoài hoặc Quay lại để đóng. */
+/** Cửa sổ thông báo/xác nhận trên điện thoại: căn giữa, một nút vàng rộng hết khung (nút phụ nếu có chỉ là chữ). Chạm ra ngoài hoặc Quay lại để đóng. */
 @Composable
 fun PromptDialog(title: String, message: String, action: String, onAction: () -> Unit, onDismiss: () -> Unit, warning: Boolean = false, secondary: String? = null) {
-    Dialog(onDismissRequest = onDismiss, properties = DialogProperties(usePlatformDefaultWidth = false)) {
-        val view = LocalView.current
-        SideEffect { (view.parent as? DialogWindowProvider)?.window?.setDimAmount(0.72f) }
-        val shape = RoundedCornerShape(20.dp)
-        Column(
-            Modifier.padding(horizontal = 24.dp).widthIn(max = 360.dp).fillMaxWidth().clip(shape).background(Color(0xFF15130E)).border(1.dp, C.Line, shape)
-                .verticalScroll(rememberScrollState()).padding(24.dp),
-            horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(12.dp),
-        ) {
-            if (warning) WarningTriangle()
-            Text(title, color = C.Text, fontSize = 18.sp, fontWeight = FontWeight.Bold, textAlign = TextAlign.Center)
-            Text(message, color = C.Muted, fontSize = 14.sp, lineHeight = 21.sp, textAlign = TextAlign.Center)
-            Spacer(Modifier.height(4.dp))
-            Box(Modifier.fillMaxWidth().heightIn(min = 46.dp).clip(RoundedCornerShape(14.dp)).background(C.Gold).clickable(onClick = onAction), contentAlignment = Alignment.Center) {
-                Text(action, color = Color(0xFF141006), fontSize = 15.sp, fontWeight = FontWeight.Bold)
-            }
-            if (secondary != null) Box(Modifier.fillMaxWidth().heightIn(min = 40.dp).clip(RoundedCornerShape(14.dp)).clickable(onClick = onDismiss), contentAlignment = Alignment.Center) {
-                Text(secondary, color = C.Muted, fontSize = 14.sp)
-            }
-        }
+    PhoneCard(onDismiss) {
+        if (warning) WarningTriangle()
+        DialogTitle(title)
+        DialogText(message)
+        Spacer(Modifier.height(4.dp))
+        GoldButton(action, onAction)
+        if (secondary != null) TextAction(secondary, Modifier.fillMaxWidth(), onClick = onDismiss)
     }
 }
+
+/** Vỏ cửa sổ điện thoại: nền tối, viền mảnh, bo 20dp, rộng tối đa 360dp, làm tối phía sau. */
+@Composable
+fun PhoneCard(onDismiss: () -> Unit, content: @Composable ColumnScope.() -> Unit) {
+    Dialog(onDismissRequest = onDismiss, properties = DialogProperties(usePlatformDefaultWidth = false)) {
+        DimBehind()
+        Column(
+            Modifier.phoneCard().verticalScroll(rememberScrollState()).padding(24.dp),
+            horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(12.dp), content = content,
+        )
+    }
+}
+
+/** Gọi bên trong nội dung Dialog. */
+@Composable
+fun DimBehind() {
+    val view = LocalView.current
+    SideEffect { (view.parent as? DialogWindowProvider)?.window?.setDimAmount(0.72f) }
+}
+
+@Composable
+fun Modifier.phoneCard(): Modifier {
+    val shape = RoundedCornerShape(20.dp)
+    return padding(horizontal = 24.dp, vertical = 16.dp).widthIn(max = 360.dp).fillMaxWidth().clip(shape).background(Color(0xFF15130E)).border(1.dp, C.Line, shape)
+}
+
+@Composable
+fun DialogTitle(text: String) = Text(Lang.tr(text), Modifier.fillMaxWidth(), color = C.Text, fontSize = 18.sp, fontWeight = FontWeight.Bold, textAlign = TextAlign.Center)
+
+@Composable
+fun DialogText(text: String) = Text(Lang.tr(text), Modifier.fillMaxWidth(), color = C.Muted, fontSize = 14.sp, lineHeight = 21.sp, textAlign = TextAlign.Center)
+
+@Composable
+fun GoldButton(text: String, onClick: () -> Unit) =
+    Box(Modifier.fillMaxWidth().heightIn(min = 46.dp).clip(RoundedCornerShape(14.dp)).background(C.Gold).clickable(onClick = onClick).padding(horizontal = 12.dp, vertical = 8.dp), contentAlignment = Alignment.Center) {
+        Text(Lang.tr(text), color = Color(0xFF141006), fontSize = 15.sp, fontWeight = FontWeight.Bold, textAlign = TextAlign.Center)
+    }
+
+@Composable
+fun TextAction(text: String, modifier: Modifier = Modifier, onClick: () -> Unit) =
+    Box(modifier.heightIn(min = 40.dp).clip(RoundedCornerShape(14.dp)).clickable(onClick = onClick), contentAlignment = Alignment.Center) {
+        Text(Lang.tr(text), color = C.Muted, fontSize = 14.sp)
+    }
 
 @Composable
 private fun WarningTriangle() {

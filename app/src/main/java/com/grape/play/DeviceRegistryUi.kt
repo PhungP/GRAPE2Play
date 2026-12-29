@@ -110,8 +110,9 @@ internal fun DevField(label: String, value: String, startOpen: Boolean = false, 
  * Back vẫn đóng (onDismissRequest); chọn một mục do chính mục đó xử lý.
  */
 @Composable
-internal fun Frame(onDismiss: () -> Unit, ownOutside: Boolean = false, onOutside: () -> Unit = onDismiss, content: @Composable () -> Unit) {
+internal fun Frame(onDismiss: () -> Unit, ownOutside: Boolean = false, onOutside: () -> Unit = onDismiss, menu: Boolean = false, content: @Composable () -> Unit) {
     val compact = LocalCompact.current
+    val phone = menu && !Device.tv
     val scroll = rememberScrollState()
     val scope = androidx.compose.runtime.rememberCoroutineScope()
     Dialog(onDismissRequest = onDismiss, properties = DialogProperties(usePlatformDefaultWidth = false, dismissOnClickOutside = !ownOutside)) {
@@ -128,10 +129,12 @@ internal fun Frame(onDismiss: () -> Unit, ownOutside: Boolean = false, onOutside
             }
         }
         val keys = remember { KeyGesture() }
+        if (phone) DimBehind()
+        val box = if (phone) Modifier.phoneCard().dlgH(1400)
+            else (if (compact) Modifier.dlgW(560) else Modifier.dlgFrac(0.5f)).dlgH(1400).clip(RoundedCornerShape(14.dp)).background(C.Dlg).border(1.dp, C.Line, RoundedCornerShape(14.dp))
         val card: @Composable () -> Unit = {
             Column(
-                (if (compact) Modifier.dlgW(560) else Modifier.dlgFrac(0.5f)).dlgH(1400).clip(RoundedCornerShape(14.dp)).background(C.Dlg)
-                    .border(1.dp, C.Line, RoundedCornerShape(14.dp))
+                box
                     .then(if (ownOutside) Modifier.onPreviewKeyEvent { ev ->
                         // Dư âm phím OK/Enter của cú giữ đã mở menu (KeyDown lặp / KeyUp không có KeyDown đầu tiên trong cửa sổ này): không cho kích hoạt mục.
                         val code = ev.nativeKeyEvent.keyCode

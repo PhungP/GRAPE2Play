@@ -183,7 +183,13 @@ fun OutputPage(onNav: (Screen) -> Unit) {
         }
     }
     pending?.let { p ->
-        androidx.compose.ui.window.Dialog(onDismissRequest = { pending = null }, properties = androidx.compose.ui.window.DialogProperties(usePlatformDefaultWidth = false)) {
+        val choose = {
+            pending = null
+            if (p.tv) { dev = p.devKey; commit(); if (remote != null) Playback.setTarget(null) } else p.r?.let { Playback.setTarget(it) }
+            Unit
+        }
+        if (!Device.tv) PromptDialog("Chọn đầu ra này?", p.title + "\n" + p.sub, "Chọn", choose, { pending = null }, secondary = "Huỷ")
+        else androidx.compose.ui.window.Dialog(onDismissRequest = { pending = null }, properties = androidx.compose.ui.window.DialogProperties(usePlatformDefaultWidth = false)) {
             val ok = remember { FocusRequester() }
             LaunchedEffect(Unit) { runCatching { ok.requestFocus() } }
             val sm = !compact
@@ -197,10 +203,7 @@ fun OutputPage(onNav: (Screen) -> Unit) {
                 T(p.sub, if (sm) 12 else 15, C.Muted, lines = 2)
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp, Alignment.End)) {
                     Focusable({ pending = null }) { T("Huỷ", if (sm) 14 else 18, C.Muted, Modifier.padding(if (sm) 18.dp else 24.dp, if (sm) 7.dp else 10.dp), bold = true) }
-                    Focusable({
-                        pending = null
-                        if (p.tv) { dev = p.devKey; commit(); if (remote != null) Playback.setTarget(null) } else p.r?.let { Playback.setTarget(it) }
-                    }, requester = ok) { T("Chọn", if (sm) 14 else 18, C.Gold, Modifier.padding(if (sm) 18.dp else 24.dp, if (sm) 7.dp else 10.dp), bold = true) }
+                    Focusable(choose, requester = ok) { T("Chọn", if (sm) 14 else 18, C.Gold, Modifier.padding(if (sm) 18.dp else 24.dp, if (sm) 7.dp else 10.dp), bold = true) }
                 }
             }
         }
