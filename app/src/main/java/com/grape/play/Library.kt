@@ -6,6 +6,7 @@ import android.content.Intent
 import android.content.IntentFilter
 import android.media.MediaMetadataRetriever as MMR
 import android.os.Environment
+import android.provider.MediaStore
 import kotlinx.coroutines.*
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.sync.Mutex
@@ -197,10 +198,11 @@ object Library {
         ensureCacheLoaded(ctx)
         // Vừa quét xong cách đây ít phút và đã có bài: không quét lại cả bộ nhớ lúc mở app (trước đây chạy lại 17–36 giây mỗi lần mở). "Quét lại"/cắm USB vẫn quét ngay.
         val last = ctx.getSharedPreferences("scanmeta", Context.MODE_PRIVATE).getLong("localDone", 0L)
-        if (!StartupScan.localRescanDue(last, System.currentTimeMillis(), cached("local").size, LOCAL_FRESH_MS)) { AppLog.i("Library", "quét khởi động: bỏ qua — lần quét bộ nhớ đầy đủ gần nhất còn mới"); return }
+        val vc = ctx.getSharedPreferences("scanmeta", Context.MODE_PRIVATE).getLong("localDoneApp", 0L)
+        if (vc == appVersion(ctx) && !StartupScan.localRescanDue(last, System.currentTimeMillis(), cached("local").size, LOCAL_FRESH_MS)) { AppLog.i("Library", "quét khởi động: bỏ qua — lần quét bộ nhớ đầy đủ gần nhất còn mới"); return }
         rescanLocal(ctx)
     }
-    private const val LOCAL_FRESH_MS = 10 * 60_000L
+    private const val LOCAL_FRESH_MS = 24 * 60 * 60_000L   // thay đổi hằng ngày do [applyLocalChanges] lo; quét cả bộ nhớ chỉ để rà lại
 
     /**
      * Quét khởi động: gọi mỗi lần Activity khởi tạo; chỉ chạy đúng một lần mỗi tiến trình, KỂ CẢ khi cache đã được nạp trước (xem [StartupScan]).
@@ -216,7 +218,6 @@ object Library {
     }
 
     private val localPending = AtomicBoolean(false)
-    val localScanning: Boolean get() = localBusy.get()
 
     suspend fun rescanLocal(ctx: Context) = withContext(Dispatchers.IO) {
         if (!localBusy.compareAndSet(false, true)) { localPending.set(true); return@withContext } // yêu cầu quét lại được xếp hàng
@@ -226,6 +227,59 @@ object Library {
         try {
             do { localPending.set(false); scanLocalOnce(ctx, active) } while (localPending.get() && active())
         } finally { localBusy.set(false) }
+    }
+
+    private fun appVersion(ctx: Context): Long = runCatching { ctx.packageManager.getPackageInfo(ctx.packageName, 0).lastUpdateTime }.getOrDefault(0L)
+
+    /**
+     * Cập nhật bộ nhớ máy/USB theo danh sách nhạc của Android, không duyệt cả bộ nhớ: chỉ đọc file mới/đã đổi, bỏ bài có file đã xoá.
+     * Trả false nếu đang quét đầy đủ (người gọi thử lại sau).
+     */
+    suspend fun applyLocalChanges(ctx: Context): Boolean = withContext(Dispatchers.IO) {
+        if (!localBusy.compareAndSet(false, true)) return@withContext false
+        try {
+            val old = cached("local")
+            if (old.isEmpty()) return@withContext true   // chưa có thư viện: để lần quét đầy đủ đầu tiên lo
+            val oldBy = old.associateBy { it.path }
+            val indexed = HashSet<String>()
+            val updates = LinkedHashMap<String, Track>()
+            var added = 0
+            @Suppress("DEPRECATION") val cols = arrayOf(MediaStore.Audio.Media.DATA, MediaStore.Audio.Media.SIZE, MediaStore.Audio.Media.DATE_MODIFIED)
+            val cursor = ctx.contentResolver.query(MediaStore.Audio.Media.EXTERNAL_CONTENT_URI, cols, null, null, null) ?: return@withContext true
+            cursor.use { c ->
+                while (c.moveToNext()) {
+                    val path = c.getString(0) ?: continue
+                    indexed.add(path)
+                    val o = oldBy[path]
+                    if (!LibraryDelta.maybeChanged(o?.size, o?.mtime ?: 0L, c.getLong(1), c.getLong(2))) continue
+                    val f = File(path)
+                    if (!LibraryDelta.visible(path) || !isAudioName(f.name) || !f.isFile) continue
+                    val size = f.length(); val mt = f.lastModified()
+                    if (o != null && o.size == size && o.mtime == mt) continue
+                    val disp = Recycle.displayDir(path)
+                    val n = readMeta(path, "local", disp).let { if (disp.isNotEmpty()) it.copy(dir = disp) else it }
+                    updates[path] = if (o != null && n.durationMs == 0L && o.durationMs > 0L) o.copy(size = size, mtime = mt) else n.copy(size = size, mtime = mt)
+                    if (o == null) added++
+                }
+            }
+            val online = HashMap<String, Boolean>()
+            val gone = old.filter { t ->
+                t.path !in indexed && !File(t.path).exists() &&
+                    LibraryDelta.volumeRoot(t.path)?.let { r -> online.getOrPut(r) { File(r).list() != null } } == true
+            }.mapTo(HashSet()) { it.path }
+            if (updates.isEmpty() && gone.isEmpty()) return@withContext true
+            val items = old.filter { it.path !in gone }.map { updates[it.path] ?: it } + updates.values.filter { it.path !in oldBy }
+            publish("local", items)
+            writeCache(ctx, "local", items)
+            runCatching { relink(old, items) }.onFailure { AppLog.i("Library", "relink lỗi: ${it.message}") }
+            val note = "thêm $added bài · đổi ${updates.size - added} · bỏ ${gone.size}"
+            AppLog.i("Library", "tự cập nhật bộ nhớ: $note")
+            status.value = "Đã cập nhật thư viện: $note"
+            true
+        } finally {
+            localBusy.set(false)
+            if (localPending.getAndSet(false)) scope.launch { rescanLocal(ctx.applicationContext) }   // yêu cầu quét đến trong lúc này
+        }
     }
 
     private fun storageGranted(ctx: Context): Boolean {
@@ -329,7 +383,7 @@ object Library {
             AppLog.i("ScanMetrics", mx.toLine())
             if (reread > 0 || failedRead > 0) AppLog.i("Library", "quét local: đọc lại $reread file, $failedRead file đọc lỗi (giữ thẻ cũ)")
             AppLog.i("Library", "quét local: ${res.outcome} · ${out.size} bài (cache ${res.previous}) · ${res.durationMs} ms · ${res.failures} lỗi/vùng không đọc được" + (if (rec.note.isNotEmpty()) " · ${rec.note}" else ""))
-            if (res.outcome == ScanResult.Outcome.COMPLETE) runCatching { ctx.getSharedPreferences("scanmeta", Context.MODE_PRIVATE).edit().putLong("localDone", System.currentTimeMillis()).apply() }
+            if (res.outcome == ScanResult.Outcome.COMPLETE) runCatching { ctx.getSharedPreferences("scanmeta", Context.MODE_PRIVATE).edit().putLong("localDone", System.currentTimeMillis()).putLong("localDoneApp", appVersion(ctx)).apply() }
             status.value = (if (res.outcome == ScanResult.Outcome.COMPLETE) "Đã quét: " else "Quét ${when (res.outcome) { ScanResult.Outcome.CANCELLED -> "đã dừng"; else -> "chưa đầy đủ" }}: ") + report.joinToString(" · ") + (if (rec.note.isNotEmpty()) " · ${rec.note}" else "")
         } catch (e: Exception) {
             publish("local", oldList)       // khôi phục bản hợp lệ trước đó (bản xem tăng dần chỉ thêm, nhưng giữ đúng nguyên trạng)

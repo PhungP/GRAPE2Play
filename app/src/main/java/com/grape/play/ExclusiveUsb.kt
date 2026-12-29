@@ -173,12 +173,32 @@ object ExclusiveUsb {
         val en = Lang.en.value
         if (!usbOutputChosen(ctx)) return if (en) "Choose the USB DAC as the preferred output first." else "Hãy chọn USB DAC làm đầu ra ưu tiên trước."
         if (UsbClaimProbe.busy) return if (en) "A USB test is running." else "Đang chạy thử USB."
-        if (askPermissionIfNeeded(ctx)) return if (en) "Allow USB access, then tap the button again." else "Hãy cho phép truy cập USB rồi bấm nút lần nữa."
+        if (askPermissionIfNeeded(ctx)) { enableAfterPermission(ctx.applicationContext); return null }
         unusable(ctx)?.let { return it }
         if (AudioSettings.usbBp) UsbBitPerfect.setEnabled(false)
         clearDegraded()
         setBitPerfect(ctx, true)
         return null
+    }
+
+    /** Lý do không bật được sau khi đã cấp quyền USB (màn Đang phát hiện ra). */
+    val enableError = MutableStateFlow<String?>(null)
+    private var permissionWait: android.content.BroadcastReceiver? = null
+
+    /** Người dùng bấm "cho phép" ở hộp của Android thì bật luôn; từ chối thì giữ tắt, không hỏi thêm. */
+    private fun enableAfterPermission(app: Context) {
+        permissionWait?.let { runCatching { app.unregisterReceiver(it) } }
+        val rx = object : android.content.BroadcastReceiver() {
+            override fun onReceive(c: Context, i: android.content.Intent) {
+                runCatching { app.unregisterReceiver(this) }
+                permissionWait = null
+                val um = app.getSystemService(Context.USB_SERVICE) as UsbManager
+                if (pickDevice(um)?.let { um.hasPermission(it) } == true) enableError.value = enableBitPerfect(app)
+            }
+        }
+        val f = android.content.IntentFilter(UsbClaimProbe.ACTION)
+        if (android.os.Build.VERSION.SDK_INT >= 33) app.registerReceiver(rx, f, Context.RECEIVER_NOT_EXPORTED) else app.registerReceiver(rx, f)
+        permissionWait = rx
     }
 
     private var unplugWatch = false

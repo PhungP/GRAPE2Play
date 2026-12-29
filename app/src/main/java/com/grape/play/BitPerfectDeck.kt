@@ -4,15 +4,16 @@ import android.content.Context
 import android.media.AudioDeviceCallback
 import android.media.AudioDeviceInfo
 import android.media.AudioManager
+import androidx.compose.ui.unit.sp
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.material3.Text
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.draw.clip
-import androidx.compose.material3.Icon
-import androidx.compose.material.icons.filled.Warning
-import androidx.compose.material.icons.Icons
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.border
@@ -84,21 +85,19 @@ private fun Badge(modifier: Modifier, on: Boolean, running: Boolean, onClick: ()
     val sh = RoundedCornerShape(5.dp)
     val edge = if (on) C.Gold else C.Muted
     Box(
-        modifier.clip(sh).clickable(onClick = onClick).semantics { contentDescription = if (on) "Bit-perfect: bật" else "Bit-perfect: tắt" }
+        modifier.widthIn(min = 82.dp).heightIn(min = 18.dp).clip(sh).clickable(onClick = onClick).semantics { contentDescription = if (on) "Bit-perfect: bật" else "Bit-perfect: tắt" }
             .then(if (on && running) Modifier.background(C.Gold) else Modifier.border(1.dp, edge, sh))
-            .padding(horizontal = 8.dp, vertical = 2.dp),
+            .padding(horizontal = 7.dp),
         contentAlignment = Alignment.Center,
-    ) { T("BIT-PERFECT", 10, if (on && running) Color(0xFF141006) else edge, lines = 1) }
+    ) { Text("BIT-PERFECT", color = if (on && running) Color(0xFF141006) else edge, fontSize = 9.5.sp, lineHeight = 12.sp, fontWeight = FontWeight.Bold, maxLines = 1) }
 }
 
 @Composable
-private fun Notice(message: String, onClose: () -> Unit) {
-    DialogFrame(s("Chưa bật được Bit-perfect", "Bit-perfect is not available"), null, {}, onClose, fit = true) {
-        T(message, 15, C.Gold, lines = 8)
-        T(s("Nhạc vẫn phát bình thường qua Android.", "Music still plays normally through Android."), 14, C.Muted, lines = 3)
-        Row(Modifier.padding(top = 8.dp, bottom = 10.dp)) { GhostButton(s("Đã hiểu", "OK"), onClick = onClose) }
-    }
-}
+private fun Notice(message: String, onClose: () -> Unit) = PromptDialog(
+    s("Chưa bật được Bit-perfect", "Bit-perfect is not available"),
+    message + "\n" + s("Nhạc vẫn phát bình thường qua Android.", "Music still plays normally through Android."),
+    s("Đã hiểu", "OK"), onClose, onClose, warning = true,
+)
 
 @Composable
 private fun ExclusiveBadge(modifier: Modifier) {
@@ -106,19 +105,18 @@ private fun ExclusiveBadge(modifier: Modifier) {
     val bp by ExclusiveUsb.bitPerfect.collectAsState()
     val fmt by Playback.level.exclusiveFmt.collectAsState()
     var confirm by remember { mutableStateOf(false) }
+    val failed by ExclusiveUsb.enableError.collectAsState()
     var notice by remember { mutableStateOf<String?>(null) }
     Badge(modifier, bp, fmt != null) { if (bp) ExclusiveUsb.setBitPerfect(ctx, false) else confirm = true }
-    if (confirm) DialogFrame(s("Bật Bit-perfect", "Turn on Bit-perfect"), null, {}, { confirm = false }, fit = true) {
-        T(s("Âm lượng chỉnh bằng thanh trượt trên app.\nTháo tai nghe khỏi tai trước khi bật.\nDAC nóng hoặc rè thì rút ra ngay.",
-            "Volume is set with the slider in the app.\nTake headphones off your ears first.\nIf the DAC gets hot or distorts, unplug it."), 15, C.Gold, lines = 8)
-        Row(Modifier.padding(top = 8.dp, bottom = 10.dp)) {
-            GhostButton(s("Đã hiểu, bật", "Understood, turn on"), color = C.Gold) {
-                confirm = false
-                notice = ExclusiveUsb.enableBitPerfect(ctx)
-            }
-        }
-    }
-    notice?.let { Notice(it) { notice = null } }
+    if (confirm) PromptDialog(
+        s("Bật Bit-perfect", "Turn on Bit-perfect"),
+        s("Âm lượng chỉnh bằng thanh trượt trên app.\nTháo tai nghe khỏi tai trước khi bật.\nDAC nóng hoặc rè thì rút ra ngay.",
+            "Volume is set with the slider in the app.\nTake headphones off your ears first.\nIf the DAC gets hot or distorts, unplug it."),
+        s("Đã hiểu, bật", "Understood, turn on"),
+        onAction = { confirm = false; notice = ExclusiveUsb.enableBitPerfect(ctx) },
+        onDismiss = { confirm = false },
+    )
+    (notice ?: failed)?.let { Notice(it) { notice = null; ExclusiveUsb.enableError.value = null } }
 }
 
 private var dismissedNotice by mutableStateOf<String?>(null)
@@ -128,12 +126,13 @@ private var dismissedNotice by mutableStateOf<String?>(null)
 fun PlaybackNotice(message: String?) {
     LaunchedEffect(message) { if (message == null) dismissedNotice = null }
     if (message == null || message == dismissedNotice) return
+    if ("đang thử lại" in message || "đang sao chép" in message) return   // app tự xử lý, không chặn màn hình
     val unplugged = message.startsWith("Thiết bị đầu ra đã chọn bị rút")
-    DialogFrame(if (unplugged) s("Đã tạm dừng", "Playback paused") else s("Thông báo", "Notice"), null, {}, { dismissedNotice = message }, fit = true) {
-        Icon(Icons.Filled.Warning, null, tint = C.Gold, modifier = Modifier.size(40.dp))
-        T(message, 15, C.Gold, lines = 8)
-        Row(Modifier.padding(top = 8.dp, bottom = 10.dp)) { GhostButton(s("Đã hiểu", "OK")) { dismissedNotice = message } }
-    }
+    PromptDialog(
+        if (unplugged) s("Đã tạm dừng", "Playback paused") else s("Thông báo", "Notice"),
+        if (unplugged) s("Thiết bị đầu ra đã bị rút.\nCắm lại hoặc chọn đầu ra khác rồi bấm phát.", "The output device was unplugged.\nReconnect it or choose another output, then press play.") else message,
+        s("Đã hiểu", "OK"), { dismissedNotice = message }, { dismissedNotice = message }, warning = true,
+    )
 }
 
 /** Âm lượng trong DAC khi Bit-perfect. Vượt [ExclusiveLevel.HW_SAFE_DB] phải đồng ý một lần cho mỗi lần bật. */
@@ -147,6 +146,7 @@ fun HardwareVolume() {
         if (ExclusiveUsb.needsLoudConsent(want)) ask = want else ExclusiveUsb.setHardwareDb(ctx, want)
     }
     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {
+        T("♪", 16, C.Muted)
         Slider(
             value = drag ?: db.toFloat(), onValueChange = { drag = it },
             onValueChangeFinished = { drag?.let { apply(Math.round(it)) }; drag = null },
@@ -154,17 +154,17 @@ fun HardwareVolume() {
             colors = SliderDefaults.colors(thumbColor = C.Gold, activeTrackColor = C.Gold, inactiveTrackColor = C.Line),
             modifier = Modifier.weight(1f).semantics { contentDescription = "Âm lượng DAC" },
         )
-        T("${drag?.let { Math.round(it) } ?: db} dB", 15, C.Gold)
+        Text("${drag?.let { Math.round(it) } ?: db} dB", color = C.Gold, fontSize = 14.sp, fontWeight = FontWeight.Bold, maxLines = 1)
     }
     ask?.let { want ->
-        DialogFrame(s("Âm lượng rất lớn", "Very loud level"), null, {}, { ask = null }, fit = true) {
-            T(s("Mức trên ${ExclusiveLevel.HW_SAFE_DB} dB có thể làm hại thính lực, hỏng tai nghe hoặc DAC. THÁO TAI NGHE RA KHỎI TAI trước khi đồng ý.",
-                "Levels above ${ExclusiveLevel.HW_SAFE_DB} dB can damage your hearing, earphones or DAC. TAKE HEADPHONES OFF YOUR EARS before agreeing."), 15, C.Gold, lines = 6)
-            Row(Modifier.padding(top = 8.dp, bottom = 10.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                GhostButton(s("Giữ mức nhỏ", "Keep it low")) { ask = null }
-                GhostButton(s("Đồng ý tăng", "Allow"), color = C.Gold) { ExclusiveUsb.allowLoud(); ExclusiveUsb.setHardwareDb(ctx, want); ask = null }
-            }
-        }
+        PromptDialog(
+            s("Âm lượng rất lớn", "Very loud level"),
+            s("Mức trên ${ExclusiveLevel.HW_SAFE_DB} dB có thể làm hại thính lực, hỏng tai nghe hoặc DAC.\nTHÁO TAI NGHE RA KHỎI TAI trước khi đồng ý.",
+                "Levels above ${ExclusiveLevel.HW_SAFE_DB} dB can damage your hearing, earphones or DAC.\nTAKE HEADPHONES OFF YOUR EARS before agreeing."),
+            s("Đồng ý tăng", "Allow"),
+            onAction = { ExclusiveUsb.allowLoud(); ExclusiveUsb.setHardwareDb(ctx, want); ask = null },
+            onDismiss = { ask = null }, warning = true, secondary = s("Giữ mức nhỏ", "Keep it low"),
+        )
     }
 }
 
