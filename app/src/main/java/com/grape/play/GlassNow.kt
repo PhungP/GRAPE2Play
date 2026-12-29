@@ -1,6 +1,12 @@
 @file:OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
 package com.grape.play
 
+import kotlinx.coroutines.delay
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.core.LinearEasing
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.ScrollState
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -106,8 +112,9 @@ private fun GlassControls(t: Track, onOut: () -> Unit, onQueue: () -> Unit) {
     val showBp = bitPerfectShown(res.status)
     val usbDac = hasUsbOutput()
     Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(4.dp)) {
-        TM(t.nowTitle, 24, C.Text, Modifier.fillMaxWidth(), serif = true, bold = true)
-        T(t.nowSub, 17, C.Muted, lines = 2)
+        // Tên bài và thông tin luôn 1 dòng để ảnh bìa cùng cỡ ở mọi bài.
+        ScrollLine(t.nowTitle, 24, C.Text, serif = true, bold = true)
+        ScrollLine(t.nowSub, 17, C.Muted)
         // Thông tin file và nhãn Bit-perfect cùng một hàng, căn giữa theo chiều dọc (mặc định các phần tử của FlowRow dính mép TRÊN nên nhãn thấp hơn bị lệch xuống; mỗi phần tử tự align(CenterVertically) vì bản Compose này chưa có itemVerticalAlignment).
         // Nhãn chỉ có khi VERIFIED; khi ẩn, hàng chỉ còn thông tin file và được căn giữa theo chiều ngang.
         FlowRow(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp, Alignment.CenterHorizontally), verticalArrangement = Arrangement.Center) {
@@ -129,6 +136,24 @@ private fun GlassControls(t: Track, onOut: () -> Unit, onQueue: () -> Unit) {
         GlassAction(Icons.Filled.QueueMusic, "Danh sách", C.Muted) { onQueue() }
     }
     PlaybackNotice(err)
+}
+
+/** 1 dòng: chữ ngắn đứng yên và căn giữa; chữ dài đứng 2 giây, chạy tới hết, dừng, rồi chạy về đầu. */
+@Composable
+private fun ScrollLine(s: String, size: Int, color: Color, serif: Boolean = false, bold: Boolean = false) {
+    val scroll = remember(s) { ScrollState(0) }
+    val density = LocalDensity.current.density
+    LaunchedEffect(scroll, scroll.maxValue) {
+        val end = scroll.maxValue
+        scroll.scrollTo(0)
+        if (end <= 0 || end == Int.MAX_VALUE) return@LaunchedEffect   // chữ vừa khung, hoặc chưa đo xong
+        val spec = tween<Float>((end / (density * 30f) * 1000).toInt(), easing = LinearEasing)   // 30 dp mỗi giây
+        while (true) {
+            delay(2000); scroll.animateScrollTo(end, spec)
+            delay(1200); scroll.animateScrollTo(0, spec)
+        }
+    }
+    Box(Modifier.horizontalScroll(scroll, enabled = false)) { TM(s, size, color, serif = serif, bold = bold, run = false) }
 }
 
 /** Thanh tiến trình vàng chuyển sắc: chạm để nhảy tới, kéo để tua. Chỉ phần này đọc vị trí phát. */
