@@ -132,8 +132,9 @@ private fun GlassControls(t: Track, onOut: () -> Unit, onQueue: () -> Unit) {
             T(t.nowSub, 17, C.Muted, lines = 2)
         } else {
             // Tên bài và thông tin luôn 1 dòng để ảnh bìa cùng cỡ ở mọi bài.
-            TitleLine(t.path, t.phoneTitle)
-            InfoLine(t.phoneSub)
+            var titleBusy by remember { mutableStateOf(false) }
+            TitleLine(t.path, t.phoneTitle) { titleBusy = it }
+            InfoLine(t.phoneSub, GlassTheme.infoScroll.value) { titleBusy }
         }
         // Thông tin file và nhãn Bit-perfect cùng một hàng, căn giữa theo chiều dọc (mặc định các phần tử của FlowRow dính mép TRÊN nên nhãn thấp hơn bị lệch xuống; mỗi phần tử tự align(CenterVertically) vì bản Compose này chưa có itemVerticalAlignment).
         // Nhãn chỉ có khi VERIFIED; khi ẩn, hàng chỉ còn thông tin file và được căn giữa theo chiều ngang.
@@ -164,12 +165,14 @@ private fun GlassControls(t: Track, onOut: () -> Unit, onQueue: () -> Unit) {
  * dừng, rồi đứng yên ở đầu với "…". Chạm vào để chạy lại.
  */
 @Composable
-private fun TitleLine(track: String, s: String) {
+private fun TitleLine(track: String, s: String, onBusy: (Boolean) -> Unit) {
     var long by remember(track, s) { mutableStateOf(false) }
     var replay by remember(track, s) { mutableIntStateOf(0) }
     var running by remember(track, s) { mutableStateOf(false) }
     val scroll = remember(track, s, replay) { ScrollState(0) }
     val density = LocalDensity.current.density
+    var done by remember(track, s) { mutableStateOf(false) }
+    SideEffect { onBusy(running || (long && !done)) }
     LaunchedEffect(scroll, long) {
         running = false
         if (!long) return@LaunchedEffect
@@ -179,6 +182,7 @@ private fun TitleLine(track: String, s: String) {
         scroll.animateScrollTo(end, tween((end / (density * 30f) * 1000).toInt(), easing = LinearEasing))   // 30 dp mỗi giây
         delay(1500)
         running = false
+        done = true
     }
     Box(Modifier.fillMaxWidth().clickable(enabled = long) { replay++ }, contentAlignment = Alignment.Center) {
         if (running) Box(Modifier.fillMaxWidth().horizontalScroll(scroll, enabled = false)) { LineText(s, 24, C.Text, TextOverflow.Clip, serif = true, bold = true) }
@@ -186,10 +190,28 @@ private fun TitleLine(track: String, s: String) {
     }
 }
 
-/** Ca sỹ · Album: luôn đứng yên, dài quá thì mờ dần ở mép phải. Chạm để mở "Thông tin". */
+/**
+ * Ca sỹ · Album: mặc định đứng yên, dài quá thì mờ dần ở mép phải. Bật "chữ chạy" thì chạy một lượt khi đổi bài,
+ * sau khi tên bài chạy xong để hai dòng không chuyển động cùng lúc. Chạm để mở "Thông tin".
+ */
 @Composable
-private fun InfoLine(s: String) {
+private fun InfoLine(s: String, scrolling: Boolean, titleBusy: () -> Boolean) {
     var long by remember(s) { mutableStateOf(false) }
+    var running by remember(s, scrolling) { mutableStateOf(false) }
+    val scroll = remember(s, scrolling) { ScrollState(0) }
+    val density = LocalDensity.current.density
+    LaunchedEffect(scroll, long) {
+        running = false
+        if (!scrolling || !long) return@LaunchedEffect
+        delay(2000)
+        snapshotFlow { titleBusy() }.first { !it }
+        delay(500)
+        running = true
+        val end = snapshotFlow { scroll.maxValue }.first { it > 0 && it != Int.MAX_VALUE }
+        scroll.animateScrollTo(end, tween((end / (density * 30f) * 1000).toInt(), easing = LinearEasing))   // 30 dp mỗi giây
+        delay(1500)
+        running = false
+    }
     val fade = if (!long) Modifier else Modifier
         .graphicsLayer(compositingStrategy = CompositingStrategy.Offscreen)
         .drawWithContent {
@@ -197,7 +219,8 @@ private fun InfoLine(s: String) {
             drawRect(Brush.horizontalGradient(listOf(Color.Black, Color.Transparent), startX = size.width - 40.dp.toPx(), endX = size.width), blendMode = BlendMode.DstIn)
         }
     Box(Modifier.fillMaxWidth().clickable { Overlay.info.value = true }, contentAlignment = Alignment.Center) {
-        LineText(s, 17, C.Muted, TextOverflow.Clip, modifier = fade) { long = it }
+        if (running) Box(Modifier.fillMaxWidth().horizontalScroll(scroll, enabled = false)) { LineText(s, 17, C.Muted, TextOverflow.Clip) }
+        else LineText(s, 17, C.Muted, TextOverflow.Clip, modifier = fade) { long = it }
     }
 }
 

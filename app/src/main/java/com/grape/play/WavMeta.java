@@ -110,7 +110,7 @@ public final class WavMeta {
         return (z >= 0 ? v.substring(0, z) : v).trim();
     }
 
-    private static void readId3(byte[] b, Meta m, boolean withPicture) {
+    static void readId3(byte[] b, Meta m, boolean withPicture) {
         if (b.length < 10 || !ascii(b, 0, 3).equals("ID3")) return;
         int ver = b[3];
         if (ver != 3 && ver != 4) return;

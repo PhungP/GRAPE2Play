@@ -68,7 +68,7 @@ object Covers {
     // Khoá cache tách riêng ảnh người dùng / ảnh riêng của file / ảnh thư mục — xem [CoverKeys], [CoverResolver].
     private val resolver = CoverResolver<Bitmap>(
         40L * 1024 * 1024, { it.byteCount }, ::userId,
-        loadUser = ::fromUser, loadOwn = { t -> fromArt(t) ?: fromFlacPicture(t) ?: fromWavPicture(t) ?: fromEmbedded(t) },
+        loadUser = ::fromUser, loadOwn = { t -> fromArt(t) ?: fromFlacPicture(t) ?: fromWavPicture(t) ?: fromDsdPicture(t) ?: fromEmbedded(t) },
         loadFolder = ::fromFolder, hasUser = ::hasUser,
     )
     private const val SIZE = 720
@@ -121,6 +121,11 @@ object Covers {
     private fun fromWavPicture(t: Track): Bitmap? = if (t.ext != "wav") null else io(t) {
         val rd = Remote.reader(t.path)
         try { WavMeta.read(ReaderSource(rd), true)?.picture?.let { decode(it) } } finally { rd.close() }
+    }
+
+    private fun fromDsdPicture(t: Track): Bitmap? = if (t.ext != "dsf" && t.ext != "dff") null else io(t) {
+        val rd = Remote.reader(t.path)
+        try { DsdPcm.readPicture(ReaderSource(rd))?.let { decode(it) } } finally { rd.close() }
     }
 
     private fun fromEmbedded(t: Track): Bitmap? = io(t) { Media.withMmr(t.path) { r -> r.embeddedPicture?.let { decode(it) } } }
