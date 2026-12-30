@@ -301,7 +301,7 @@ object Library {
         val mx = ScanMetrics("local"); val tTotal = System.nanoTime()     // B-0: chỉ ĐO (nhật ký), không đổi hành vi quét
         fun usedMem() = Runtime.getRuntime().let { it.totalMemory() - it.freeMemory() }
         try {
-            status.value = "Đang quét bộ nhớ TV & USB…"
+            status.value = if (Device.tv) "Đang quét bộ nhớ TV & USB…" else "Đang quét bộ nhớ máy & thẻ nhớ…"
             val old = oldList.associateBy { it.path }
             val view = IncrementalView(oldList, { it.path }, 1000L, System.currentTimeMillis())
             val out = ArrayList<Track>()

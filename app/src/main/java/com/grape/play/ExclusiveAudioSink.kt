@@ -26,6 +26,8 @@ class ExclusiveAudioSink(
     /** Mở phiên USB cho tần số và độ sâu bit này (2 = 16-bit, 3 = 24-bit); null = không mở được (đã tự ghi lý do) -> dùng AudioTrack. */
     private val openWriter: (rate: Int, bytesPerSample: Int) -> IsoWriter?,
     private val log: (String) -> Unit = {},
+    /** Đường được chọn cho bài hiện tại: null = USB độc quyền; khác null = lý do đang đi AudioTrack. Gọi ở mỗi lần chọn, để giao diện không hiện thanh âm lượng DAC vô tác dụng. */
+    private val onPath: (String?) -> Unit = {},
 ) : AudioSink {
     private class Seg(val startFrame: Long, val startMediaUs: Long)
     private class Target(val rate: Int, val bps: Int, val format: Format, val bufferSize: Int, val outCh: IntArray?)
@@ -62,6 +64,7 @@ class ExclusiveAudioSink(
             fallback.skipSilenceEnabled -> "bỏ qua khoảng lặng đang bật"
             else -> allowed()
         }
+        onPath(why)
         if (why != null) { if (why != lastReason) { lastReason = why; log("AudioTrack: $why") }; return 0 }
         lastReason = ""
         return f.sampleRate
@@ -102,7 +105,7 @@ class ExclusiveAudioSink(
     private fun openNow(t: Target) {
         val keep = deferredOpen; deferredOpen = false   // keep = mở từ trạng thái hoãn: giữ dữ liệu/mốc vị trí đã đệm
         val w = try { openWriter(t.rate, t.bps) } catch (e: Exception) { log("Mở phiên USB lỗi: ${e.message}"); null }
-        if (w == null) { log("Không mở được phiên USB độc quyền -> AudioTrack"); holdLen = 0; written = 0; segs.clear(); curBps = 0; rate = 0; fallback.configure(t.format, t.bufferSize, t.outCh); if (playing) fallback.play(); return }
+        if (w == null) { onPath("không mở được phiên USB"); log("Không mở được phiên USB độc quyền -> AudioTrack"); holdLen = 0; written = 0; segs.clear(); curBps = 0; rate = 0; fallback.configure(t.format, t.bufferSize, t.outCh); if (playing) fallback.play(); return }
         writer = w; rate = t.rate; curBps = t.bps; fb = 2 * t.bps
         if (!keep) { written = 0; segs.clear(); needSeg = true; inputEnded = false }
         awaitingData = true; w.setHold(true)

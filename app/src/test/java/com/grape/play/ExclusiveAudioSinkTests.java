@@ -45,6 +45,7 @@ public class ExclusiveAudioSinkTests {
     final List<FakeWriter> writers = new ArrayList<>();
     int writerCap = 1000; boolean failOpen = false;
     AudioSink fallback; ExclusiveAudioSink sink;
+    final List<String> paths = new ArrayList<>();         // lý do đi đường thường sau mỗi lần chọn (null = độc quyền)
 
     @Before public void setUp() {
         fallback = (AudioSink) Proxy.newProxyInstance(AudioSink.class.getClassLoader(), new Class[] {AudioSink.class}, (p, m, a) -> {
@@ -57,7 +58,7 @@ public class ExclusiveAudioSinkTests {
         });
         sink = new ExclusiveAudioSink(fallback, () -> why, (rate, bps) -> {
             if (failOpen) return null; opened.add(rate); openedBps.add(bps); FakeWriter w = new FakeWriter(writerCap, 2 * bps); writers.add(w); return w;
-        }, s -> Unit.INSTANCE);
+        }, s -> Unit.INSTANCE, w -> { paths.add(w); return Unit.INSTANCE; });
     }
 
     static Format fmt(int enc, int ch, int rate) {
@@ -145,6 +146,17 @@ public class ExclusiveAudioSinkTests {
     @Test public void idleSwitchToFallbackClosesWriter() throws Exception {
         sink.play(); sink.configure(pcm16(44100), 0, null); sink.configure(fmt(C.ENCODING_PCM_24BIT, 2, 176400), 0, null);
         assertTrue(w0().closed); assertTrue(fbHas("configure"));
+    }
+
+    @Test public void reportsNormalPathForDsdRateAndOpenFailure() throws Exception {
+        sink.play(); sink.configure(pcm16(44100), 0, null);
+        assertNull(paths.get(paths.size() - 1));
+        sink.configure(fmt(C.ENCODING_PCM_24BIT, 2, 176400), 0, null);   // DSD chuyển sang PCM
+        assertNotNull(paths.get(paths.size() - 1));
+        sink.configure(pcm16(44100), 0, null);
+        assertNull(paths.get(paths.size() - 1));
+        failOpen = true; sink.configure(pcm16(48000), 0, null);
+        assertNotNull(paths.get(paths.size() - 1));
     }
 
     @Test public void resetAndReleaseCloseWriter() throws Exception {

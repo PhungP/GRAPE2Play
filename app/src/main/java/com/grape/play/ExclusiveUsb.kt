@@ -107,6 +107,9 @@ object ExclusiveUsb {
     /** Mức âm lượng phần cứng DAC khi Bit-perfect; mỗi lần bật lại bắt đầu ở -40 dB. */
     val hwDb = MutableStateFlow(ExclusiveLevel.HW_DEFAULT_DB)
 
+    /** Khác null = bài đang phát đi đường thường (vd DSD chuyển sang PCM 176,4 kHz): âm lượng DAC không tác dụng nên giao diện ẩn thanh trượt. */
+    val normalPath = MutableStateFlow<String?>(null)
+
     /** Người dùng đã đồng ý mức trên [ExclusiveLevel.HW_SAFE_DB] cho lần bật này. */
     @Volatile private var loudAllowed = false
     fun allowLoud() { loudAllowed = true }
@@ -220,6 +223,7 @@ object ExclusiveUsb {
         hwDb.value = ExclusiveLevel.HW_DEFAULT_DB
         loudAllowed = false
         lastNotice = ""
+        normalPath.value = null   // player dựng lại bên dưới sẽ báo lại đường của bài hiện tại
         if (on) watchUnplug(ctx.applicationContext)
         bitPerfect.value = on; DspParams.locked.value = on
         note(ctx, "Bit-perfect " + if (on) "BẬT (âm lượng phần cứng ${hwDb.value} dB)" else "TẮT")

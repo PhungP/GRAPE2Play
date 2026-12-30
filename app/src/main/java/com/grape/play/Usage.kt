@@ -76,7 +76,7 @@ object SourceOrder {
     }
     /** Các nguồn đang hiện (id, nhãn) theo thứ tự ưu tiên. */
     fun chips(sources: List<Source>, hidden: Set<String>): List<Pair<String, String>> {
-        val rows = (listOf("local" to (if (Device.tv) "Bộ nhớ TV & USB" else "Bộ nhớ máy & USB")) + sources.map { it.id to it.name }).filter { it.first !in hidden }
+        val rows = (listOf("local" to (if (Device.tv) "Bộ nhớ TV & USB" else "Bộ nhớ máy & thẻ nhớ")) + sources.map { it.id to it.name }).filter { it.first !in hidden }
         val ids = ordered(rows.map { it.first })
         return ids.map { id -> rows.first { it.first == id } }
     }

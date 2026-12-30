@@ -37,7 +37,7 @@ private fun typeLabel(t: String) = when (t) { "smb" -> "SMB"; "ftp" -> "FTP/FTPS
 private class SrcType(val id: String, val icon: ImageVector, val title: String, val subtitle: String)
 
 private fun srcTypes() = listOf(
-    SrcType("local", Icons.Outlined.Usb, if (Device.tv) "Bộ nhớ TV & USB" else "Bộ nhớ máy & USB", "Tự động thêm"),
+    SrcType("local", if (Device.tv) Icons.Outlined.Usb else Icons.Outlined.SdCard, if (Device.tv) "Bộ nhớ TV & USB" else "Bộ nhớ máy & thẻ nhớ", "Tự động thêm"),
     SrcType("smb", Icons.Outlined.Dns, "NAS · SMB", "Synology, QNAP, thư mục chia sẻ Windows"),
     SrcType("ftp", Icons.Outlined.Dns, "NAS · FTP / FTPS", "Synology, QNAP và NAS có bật dịch vụ FTP (không phải SFTP)"),
     SrcType("dlna", Icons.Outlined.SettingsInputAntenna, "Máy chủ UPnP / DLNA", "Minimserver, Plex, Jellyfin…"),
@@ -210,7 +210,7 @@ fun SourcesPage(onNav: (Screen) -> Unit) {
         }
         when {
             type == "local" -> {
-                T(if (Device.tv) "Nhạc trong bộ nhớ TV và USB được quét tự động mỗi khi mở app. Cắm USB vào là phát được ngay." else "Nhạc trong bộ nhớ máy và USB được quét tự động mỗi khi mở app.", 17, C.Muted, lines = 4)
+                T(if (Device.tv) "Nhạc trong bộ nhớ TV và USB được quét tự động mỗi khi mở app. Cắm USB vào là phát được ngay." else "Nhạc trong bộ nhớ máy và thẻ nhớ được quét tự động mỗi khi mở app.", 17, C.Muted, lines = 4)
                 NoteBox { T("${all.count { it.src == "local" }} bài trong thư viện", 18, C.Text, bold = true) }
                 Row(horizontalArrangement = Arrangement.End, modifier = Modifier.fillMaxWidth()) { GhostButton("Quét lại") { Library.rescanAllAsync(ctx) } }
             }

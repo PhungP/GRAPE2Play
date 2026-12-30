@@ -68,27 +68,41 @@ fun GlassNowPhone(onOut: () -> Unit, onQueue: () -> Unit) {
         Box(Modifier.fillMaxSize().padding(32.dp), contentAlignment = Alignment.Center) { T("Chưa có bài nào đang phát. Mở Thư viện để chọn nhạc.", 20, C.Muted, lines = 3) }
         return
     }
-    if (land) Row(Modifier.fillMaxSize().padding(16.dp), horizontalArrangement = Arrangement.spacedBy(24.dp), verticalAlignment = Alignment.CenterVertically) {
-        GlassCover(t, Modifier.fillMaxHeight(0.92f).aspectRatio(1f))
+    val heart = !GlassTheme.classic.value || Device.tv   // Classic giữ trái tim ở thanh dưới như rc11
+    if (land) Row(Modifier.fillMaxSize().padding(horizontal = 16.dp, vertical = 4.dp), horizontalArrangement = Arrangement.spacedBy(24.dp), verticalAlignment = Alignment.CenterVertically) {
+        GlassCover(t, Modifier.fillMaxHeight().aspectRatio(1f), heart)
         Column(Modifier.weight(1f).verticalScroll(rememberScrollState())) { GlassControls(t, onOut, onQueue) }
     } else Column(
         // Dọc: toàn bộ nội dung vừa một màn hình, không cuộn. Ảnh bìa nhận phần cao còn lại (co lại trên máy thấp), điều khiển giữ nguyên cỡ.
-        Modifier.fillMaxSize().padding(start = 20.dp, end = 20.dp, top = 8.dp, bottom = 10.dp),
+        Modifier.fillMaxSize().padding(start = 8.dp, end = 8.dp, top = 2.dp, bottom = 6.dp),
         horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(10.dp),
     ) {
-        Box(Modifier.fillMaxWidth().weight(1f).goldHalo(), contentAlignment = Alignment.Center) {
-            GlassCover(t, Modifier.fillMaxHeight().widthIn(max = 420.dp).aspectRatio(1f))
+        // Ảnh bìa sát thanh menu và rộng gần hết màn hình; điều khiển giữ lề riêng như trước.
+        Box(Modifier.fillMaxWidth().weight(1f).goldHalo(), contentAlignment = Alignment.TopCenter) {
+            GlassCover(t, Modifier.widthIn(max = 640.dp).aspectRatio(1f), heart)
         }
-        GlassControls(t, onOut, onQueue)
+        Column(Modifier.fillMaxWidth().padding(horizontal = 12.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            GlassControls(t, onOut, onQueue)
+        }
     }
 }
 
 /** Ảnh bìa lớn, bo mềm, viền vàng mảnh, một bóng đổ duy nhất. */
 @Composable
-private fun GlassCover(t: Track, modifier: Modifier) {
+private fun GlassCover(t: Track, modifier: Modifier, heart: Boolean) {
     val sh = RoundedCornerShape(12.dp)
     Box(modifier.goldHalo().then(if (GlassTheme.lite.value) Modifier else Modifier.shadow(22.dp, sh, ambientColor = Color.Black, spotColor = Color.Black)).border(1.dp, Brush.linearGradient(listOf(Color(0x99F4DFA8), Color(0x14FFFFFF), Color(0x66EAC25C))), sh)) {
         CoverImage(t, Modifier.fillMaxSize(), 12, hiRes = true)
+        if (heart) CoverHeart(t, Modifier.align(Alignment.TopEnd).padding(8.dp))
+    }
+}
+
+/** Nút yêu thích ở góc trên bên phải ảnh bìa: nền tối mờ để đọc được trên mọi ảnh. */
+@Composable
+private fun CoverHeart(t: Track, modifier: Modifier) {
+    val fav = t.path in Favorites.paths.value
+    Box(modifier.size(44.dp).clip(CircleShape).background(Color(0x99000000)).border(1.dp, if (fav) C.Gold else Color(0x40FFFFFF), CircleShape).clickable { Favorites.toggle(t) }, contentAlignment = Alignment.Center) {
+        Icon(if (fav) Icons.Filled.Favorite else Icons.Filled.FavoriteBorder, "Yêu thích", tint = if (fav) C.Gold else Color.White, modifier = Modifier.size(24.dp))
     }
 }
 
@@ -127,14 +141,15 @@ private fun GlassControls(t: Track, onOut: () -> Unit, onQueue: () -> Unit) {
     val dockBp = !classic && !Device.tv
     var dock by remember { mutableStateOf<androidx.compose.ui.geometry.Rect?>(null) }
     Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(4.dp)) {
-        if (classic) {
+        if (classic && !GlassTheme.infoScroll.value) {
             TM(t.nowTitle, 24, C.Text, Modifier.fillMaxWidth(), serif = true, bold = true)
             T(t.nowSub, 17, C.Muted, lines = 2)
         } else {
             // Tên bài và thông tin luôn 1 dòng để ảnh bìa cùng cỡ ở mọi bài.
             var titleBusy by remember { mutableStateOf(false) }
-            TitleLine(t.path, t.phoneTitle) { titleBusy = it }
-            InfoLine(t.phoneSub, GlassTheme.infoScroll.value) { titleBusy }
+            // Classic bật chữ chạy cũng dùng hai dòng này để tên bài chạy xong rồi mới tới dòng ca sỹ.
+            TitleLine(t.path, if (classic) t.nowTitle else t.phoneTitle) { titleBusy = it }
+            InfoLine(if (classic) t.nowSub else t.phoneSub, GlassTheme.infoScroll.value) { titleBusy }
         }
         // Thông tin file và nhãn Bit-perfect cùng một hàng, căn giữa theo chiều dọc (mặc định các phần tử của FlowRow dính mép TRÊN nên nhãn thấp hơn bị lệch xuống; mỗi phần tử tự align(CenterVertically) vì bản Compose này chưa có itemVerticalAlignment).
         // Nhãn chỉ có khi VERIFIED; khi ẩn, hàng chỉ còn thông tin file và được căn giữa theo chiều ngang.
@@ -145,17 +160,21 @@ private fun GlassControls(t: Track, onOut: () -> Unit, onQueue: () -> Unit) {
                 T("✓ " + gl + "  ⓘ", 12, grade.color, lines = 1)
             }
         }
-        if (remote != null) T("Đang phát tới: $outName", 13, C.PlumSoft, lines = 2)
+        if (remote != null && !dockBp) T("Đang phát tới: $outName", 13, C.PlumSoft, lines = 2)
     }
     GlassProgress()
     GlassTransport()
     if (usbDac && !dockBp) NowBitPerfectVolume()
-    Row(Modifier.fillMaxWidth().onGloballyPositioned { dock = it.boundsInWindow() }.glassPanel(24.dp).padding(horizontal = 6.dp, vertical = 6.dp), horizontalArrangement = Arrangement.SpaceEvenly, verticalAlignment = Alignment.CenterVertically) {
-        GlassAction(if (fav) Icons.Filled.Favorite else Icons.Filled.FavoriteBorder, "Yêu thích", if (fav) C.Gold else C.Muted, if (dockBp) Modifier.weight(1f) else Modifier) { Favorites.toggle(t) }
-        GlassAction(Icons.Filled.Speaker, "Đầu ra", if (remote != null) C.Gold else C.Muted, if (dockBp) Modifier.weight(1f) else Modifier) { onOut() }
-        if (dockBp) BitPerfectDockButton(dock, usbDac, Modifier.weight(1f))
-        GlassAction(Icons.Filled.Info, "Thông tin", C.Muted, if (dockBp) Modifier.weight(1f) else Modifier) { Overlay.info.value = true }
-        GlassAction(Icons.Filled.QueueMusic, "Danh sách", C.Muted, if (dockBp) Modifier.weight(1f) else Modifier) { onQueue() }
+    Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+        if (dockBp) BitPerfectSlot(usbDac)
+        Row(Modifier.fillMaxWidth().onGloballyPositioned { dock = it.boundsInWindow() }.glassPanel(24.dp).padding(horizontal = 6.dp, vertical = 6.dp), horizontalArrangement = Arrangement.SpaceEvenly, verticalAlignment = Alignment.CenterVertically) {
+            if (classic) GlassAction(if (fav) Icons.Filled.Favorite else Icons.Filled.FavoriteBorder, "Yêu thích", if (fav) C.Gold else C.Muted) { Favorites.toggle(t) }
+            GlassAction(Icons.Filled.Speaker, "Đầu ra", if (remote != null) C.Gold else C.Muted, if (dockBp) Modifier.weight(1f) else Modifier) { onOut() }
+            if (dockBp) BitPerfectDockButton(dock, usbDac, Modifier.weight(1f))
+            GlassAction(Icons.Filled.Info, "Thông tin", C.Muted, if (dockBp) Modifier.weight(1f) else Modifier) { Overlay.info.value = true }
+            GlassAction(Icons.Filled.QueueMusic, "Danh sách", C.Muted, if (dockBp) Modifier.weight(1f) else Modifier) { onQueue() }
+        }
+        if (dockBp) OutputLine(remote, outName, onOut)
     }
     PlaybackNotice(err)
 }

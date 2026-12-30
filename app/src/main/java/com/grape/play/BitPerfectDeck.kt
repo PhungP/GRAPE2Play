@@ -43,6 +43,7 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.Slider
 import androidx.compose.material3.SliderDefaults
@@ -143,7 +144,6 @@ fun BitPerfectDockButton(anchor: Rect?, usb: Boolean, modifier: Modifier = Modif
     val exclusive = usb && ExclusiveUsb.deviceSupported(ctx)
     val bp by ExclusiveUsb.bitPerfect.collectAsState()
     val fmt by Playback.level.exclusiveFmt.collectAsState()
-    val db by ExclusiveUsb.hwDb.collectAsState()
     val info by UsbBitPerfect.info.collectAsState()
     val failed by ExclusiveUsb.enableError.collectAsState()
     var systemOn by remember { mutableStateOf(AudioSettings.usbBp) }
@@ -155,16 +155,19 @@ fun BitPerfectDockButton(anchor: Rect?, usb: Boolean, modifier: Modifier = Modif
     val h = info.headline
     val systemUsable = usb && !exclusive && h != Headline.API_UNAVAILABLE && h != Headline.NO_USB_ROUTE && h != Headline.NOT_SUPPORTED
     val on = if (exclusive) bp else systemUsable && systemOn
+    val normal by ExclusiveUsb.normalPath.collectAsState()
+    val bypass = on && exclusive && normal != null   // bật nhưng bài này đi đường thường
     val running = if (exclusive) fmt != null else on
-    val label = when { !on -> "Bit-perfect"; exclusive -> "$db dB"; else -> s("Đang bật", "On") }
+    val label = when { !on -> "Bit-perfect"; bypass -> s("Không chạy", "Inactive"); else -> s("Đang bật", "On") }
     val sh = RoundedCornerShape(12.dp)
-    val tint = if (on) C.Gold else C.Muted
+    val tint = if (on && !bypass) C.Gold else C.Muted
     Column(
-        modifier.clip(sh).then(if (on) Modifier.border(1.dp, C.Gold, sh) else Modifier).then(if (on && running) Modifier.background(C.Gold.copy(alpha = 0.18f)) else Modifier)
+        modifier.clip(sh).then(if (on && !bypass) Modifier.border(1.dp, C.Gold, sh) else Modifier).then(if (on && running) Modifier.background(C.Gold.copy(alpha = 0.18f)) else Modifier)
             .clickable {
                 when {
                     exclusive && !bp -> confirm = true
-                    exclusive || systemUsable -> panel = true
+                    exclusive -> ExclusiveUsb.setBitPerfect(ctx, false)   // âm lượng đã có thanh trượt ngay trên thanh dưới
+                    systemUsable -> panel = true
                     else -> notice = if (!usb) s("Chưa cắm USB DAC.", "No USB DAC is connected.") else ExclusiveUsb.unsupportedReason(ctx)
                 }
             }
@@ -176,20 +179,33 @@ fun BitPerfectDockButton(anchor: Rect?, usb: Boolean, modifier: Modifier = Modif
         T(label, 12, tint)
     }
     if (confirm) EnableDialog({ confirm = false; notice = ExclusiveUsb.enableBitPerfect(ctx) }, { confirm = false })
-    if (panel && (exclusive && bp || systemUsable)) AboveDock(anchor, { panel = false }) {
+    if (panel && systemUsable) AboveDock(anchor, { panel = false }) {
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
             Text("Bit-perfect", Modifier.weight(1f), color = C.Text, fontSize = 18.sp, fontWeight = FontWeight.Bold)
             Switch(
                 checked = on,
-                onCheckedChange = { v -> if (exclusive) { panel = false; ExclusiveUsb.setBitPerfect(ctx, false) } else { systemOn = v; UsbBitPerfect.setEnabled(v) } },
+                onCheckedChange = { v -> systemOn = v; UsbBitPerfect.setEnabled(v) },
                 colors = SwitchDefaults.colors(checkedThumbColor = Color(0xFF141006), checkedTrackColor = C.Gold),
             )
         }
-        if (exclusive) HardwareVolume(big = true)
-        else Text(s("DAC này dùng đường bit-perfect của Android.", "This DAC uses Android's bit-perfect path."), Modifier.fillMaxWidth(), color = C.Muted, fontSize = 14.sp, textAlign = TextAlign.Center)
+        Text(s("DAC này dùng đường bit-perfect của Android.", "This DAC uses Android's bit-perfect path."), Modifier.fillMaxWidth(), color = C.Muted, fontSize = 14.sp, textAlign = TextAlign.Center)
         Text(s("Chạm ra ngoài để đóng", "Tap outside to close"), Modifier.fillMaxWidth(), color = C.Muted, fontSize = 12.sp, textAlign = TextAlign.Center)
     }
     (notice ?: failed)?.let { Notice(it) { notice = null; ExclusiveUsb.enableError.value = null } }
+}
+
+/**
+ * Chỗ dành cho thanh âm lượng DAC ngay trên thanh dock. Cao cố định kể cả khi trống để bật/tắt Bit-perfect các nút không nhảy.
+ * Thanh chỉ hiện khi đường độc quyền đang dùng được cho bài này.
+ */
+@Composable
+fun BitPerfectSlot(usb: Boolean) {
+    val bp by ExclusiveUsb.bitPerfect.collectAsState()
+    val normal by ExclusiveUsb.normalPath.collectAsState()
+    val ctx = LocalContext.current
+    Box(Modifier.fillMaxWidth().height(36.dp).padding(horizontal = 8.dp), contentAlignment = Alignment.Center) {
+        if (usb && bp && normal == null && ExclusiveUsb.deviceSupported(ctx)) HardwareVolume()
+    }
 }
 
 /** Cửa sổ nằm ngay trên thanh dock, canh giữa theo dock, có mũi nhọn chỉ xuống nút ở giữa. */
@@ -252,18 +268,23 @@ fun PlaybackNotice(message: String?) {
 
 /** Âm lượng trong DAC khi Bit-perfect. Vượt [ExclusiveLevel.HW_SAFE_DB] phải đồng ý một lần cho mỗi lần bật. */
 @Composable
-fun HardwareVolume(big: Boolean = false) {
+fun HardwareVolume() {
     val ctx = LocalContext.current
     val db by ExclusiveUsb.hwDb.collectAsState()
     var drag by remember { mutableStateOf<Float?>(null) }
     var ask by remember { mutableStateOf<Int?>(null) }
+    val normal by ExclusiveUsb.normalPath.collectAsState()
+    if (normal != null) {
+        Text(s("Bài này đang phát đường thường. Chỉnh âm lượng bằng phím của máy.", "This track plays through the normal path. Use the device volume keys."),
+            Modifier.fillMaxWidth(), color = C.Muted, fontSize = 14.sp, textAlign = TextAlign.Center)
+        return
+    }
     fun apply(want: Int) {
         if (ExclusiveUsb.needsLoudConsent(want)) ask = want else ExclusiveUsb.setHardwareDb(ctx, want)
     }
     val shown = "${drag?.let { Math.round(it) } ?: db} dB"
-    if (big) Text(shown, Modifier.fillMaxWidth(), color = C.Gold, fontSize = 34.sp, fontWeight = FontWeight.Bold, textAlign = TextAlign.Center)
     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {
-        if (big) Icon(Icons.Filled.VolumeUp, null, tint = C.Muted, modifier = Modifier.size(20.dp)) else T("♪", 16, C.Muted)
+        Icon(Icons.Filled.VolumeUp, null, tint = C.Muted, modifier = Modifier.size(20.dp))
         Slider(
             value = drag ?: db.toFloat(), onValueChange = { drag = it },
             onValueChangeFinished = { drag?.let { apply(Math.round(it)) }; drag = null },
@@ -271,7 +292,7 @@ fun HardwareVolume(big: Boolean = false) {
             colors = SliderDefaults.colors(thumbColor = C.Gold, activeTrackColor = C.Gold, inactiveTrackColor = C.Line),
             modifier = Modifier.weight(1f).semantics { contentDescription = "Âm lượng DAC" },
         )
-        if (!big) Text(shown, color = C.Gold, fontSize = 14.sp, fontWeight = FontWeight.Bold, maxLines = 1)
+        Text(shown, color = C.Gold, fontSize = 14.sp, fontWeight = FontWeight.Bold, maxLines = 1)
     }
     ask?.let { want ->
         PromptDialog(

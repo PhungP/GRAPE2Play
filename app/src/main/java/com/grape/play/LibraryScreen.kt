@@ -52,7 +52,7 @@ fun LibraryScreen(hasPerm: Boolean, askPerm: () -> Unit, onNav: (Screen) -> Unit
     val srcLabel = when {
         visibleIds.size == baseIds.size -> "Tất cả"
         visibleIds.isEmpty() -> "Chưa chọn nguồn"
-        visibleIds.size == 1 -> if (visibleIds[0] == "local") "Bộ nhớ TV & USB" else (onlySource?.name ?: "1 nguồn")
+        visibleIds.size == 1 -> if (visibleIds[0] == "local") (if (Device.tv) "Bộ nhớ TV & USB" else "Bộ nhớ máy & thẻ nhớ") else (onlySource?.name ?: "1 nguồn")
         else -> "${visibleIds.size}/${baseIds.size} nguồn"
     }
     val groups = remember(all, tab) { Library.groups(tab, all) }
@@ -111,7 +111,7 @@ fun LibraryScreen(hasPerm: Boolean, askPerm: () -> Unit, onNav: (Screen) -> Unit
             Box(Modifier.weight(1f).fillMaxWidth()) {
                 when {
                     !hasPerm && rawTracks.isEmpty() -> Column(verticalArrangement = Arrangement.spacedBy(16.dp)) {
-                        T("GRAPE2Play cần quyền đọc bộ nhớ để tìm nhạc trên TV/USB.", 26)
+                        T(if (Device.tv) "GRAPE2Play cần quyền đọc bộ nhớ để tìm nhạc trên TV/USB." else "GRAPE2Play cần quyền đọc bộ nhớ để tìm nhạc trong máy và thẻ nhớ.", 26)
                         Focusable(askPerm, Modifier.width(300.dp)) { T("Cấp quyền", 22, C.Gold, Modifier.padding(18.dp, 12.dp)) }
                         T("Hoặc thêm nguồn NAS ở menu “Nguồn nhạc”.", 18, C.Muted)
                     }
@@ -122,7 +122,7 @@ fun LibraryScreen(hasPerm: Boolean, askPerm: () -> Unit, onNav: (Screen) -> Unit
                     visibleIds.isEmpty() -> T("Chưa chọn nguồn nào. Bấm “Nguồn” ở đầu trang để tick nguồn muốn hiện.", 24, C.Muted, lines = 2)
                     tab == Tab.FOLDER && all.isEmpty() && visibleIds.any { SourceStore.get(it)?.type == "ftp" } ->
                         FolderBrowser(all, onNav, onScope = { folderScope = it }, grid = grid, wanted = visibleIds.filter { it != "local" })
-                    all.isEmpty() -> T(if (scanning) "Đang quét nhạc…" else "Không tìm thấy nhạc trong các nguồn đã chọn. Cắm USB rồi quét lại (trong hộp “Nguồn”), hoặc thêm nguồn ở menu “Nguồn nhạc”.", 24, C.Muted, lines = 3)
+                    all.isEmpty() -> T(if (scanning) "Đang quét nhạc…" else if (Device.tv) "Không tìm thấy nhạc trong các nguồn đã chọn. Cắm USB rồi quét lại (trong hộp “Nguồn”), hoặc thêm nguồn ở menu “Nguồn nhạc”." else "Không tìm thấy nhạc trong các nguồn đã chọn. Lắp thẻ nhớ rồi quét lại (trong hộp “Nguồn”), hoặc thêm nguồn ở menu “Nguồn nhạc”.", 24, C.Muted, lines = 3)
                     tab == Tab.FOLDER -> FolderBrowser(all, onNav, onScope = { folderScope = it }, grid = grid, wanted = visibleIds.filter { it != "local" })
                     sel != null -> Detail(sel!!, onNav)
                     tab == Tab.SONG -> SongList(all, cur, 4.dp, onNav)

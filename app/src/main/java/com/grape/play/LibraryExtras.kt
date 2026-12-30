@@ -22,7 +22,7 @@ fun SourceVisibilityDialog(sources: List<Source>, onClose: () -> Unit) {
     val first = remember { FocusRequester() }
     LaunchedEffect(Unit) { runCatching { first.requestFocus() } }
     val order by SourceOrder.order
-    val base = listOf("local" to (if (Device.tv) "Bộ nhớ TV & USB" else "Bộ nhớ máy & USB")) + sources.map { it.id to it.name }
+    val base = listOf("local" to (if (Device.tv) "Bộ nhớ TV & USB" else "Bộ nhớ máy & thẻ nhớ")) + sources.map { it.id to it.name }
     val ids = base.map { it.first }
     val rows = SourceOrder.ordered(ids).also { order.size }.map { id -> base.first { it.first == id } }
     val list: @Composable () -> Unit = {
@@ -76,7 +76,7 @@ fun SourcePickerDialog(sources: List<Source>, scanning: Boolean, onRescan: () ->
     val first = remember { FocusRequester() }
     LaunchedEffect(Unit) { runCatching { first.requestFocus() } }
     val order by SourceOrder.order
-    val base = listOf("local" to (if (Device.tv) "Bộ nhớ TV & USB" else "Bộ nhớ máy & USB")) + sources.map { it.id to it.name }
+    val base = listOf("local" to (if (Device.tv) "Bộ nhớ TV & USB" else "Bộ nhớ máy & thẻ nhớ")) + sources.map { it.id to it.name }
     val ids = base.map { it.first }
     val rows = SourceOrder.ordered(ids).also { order.size }.map { id -> base.first { it.first == id } }
     val allOn = ids.none { it in hidden }

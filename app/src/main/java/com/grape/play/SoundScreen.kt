@@ -121,13 +121,11 @@ private fun NowLayoutCard() {
             Opt("Mặc định", !classic) { GlassTheme.setClassic(false) }
             Opt("Classic", classic) { GlassTheme.setClassic(true) }
         }
-        T("Mặc định: nút Bit-perfect nằm trên thanh dưới, ảnh bìa lớn. Classic: huy hiệu Bit-perfect cạnh thông tin file, thanh âm lượng DAC hiện sẵn.", 14, C.Muted, lines = 3)
-        if (!classic) {
-            T("CHỮ CHẠY DÒNG CA SỸ · ALBUM", 13, C.Muted, spaced = true)
-            FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                Opt("Bật", scrollInfo) { GlassTheme.setInfoScroll(true) }
-                Opt("Tắt", !scrollInfo) { GlassTheme.setInfoScroll(false) }
-            }
+        T("Mặc định: nút Bit-perfect nằm trên thanh dưới, thanh âm lượng DAC hiện ngay trên đó khi đang chạy. Classic: huy hiệu Bit-perfect cạnh thông tin file.", 14, C.Muted, lines = 3)
+        T("CHỮ CHẠY DÒNG CA SỸ · ALBUM", 13, C.Muted, spaced = true)
+        FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+            Opt("Bật", scrollInfo) { GlassTheme.setInfoScroll(true) }
+            Opt("Tắt", !scrollInfo) { GlassTheme.setInfoScroll(false) }
         }
     }
 }

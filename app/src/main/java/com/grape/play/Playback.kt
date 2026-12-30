@@ -340,7 +340,7 @@ object Playback {
                     if (AudioSettings.usbExcl || ExclusiveUsb.bitPerfect.value) ExclusiveUsb.note(appCtx, it) else AppLog.i("UsbExcl", it)
                     if (it.startsWith("AudioTrack: ")) ExclusiveUsb.notifyFallback(appCtx, it.removePrefix("AudioTrack: "))
                     else if (it.startsWith("Không mở được phiên USB")) ExclusiveUsb.notifyFallback(appCtx, ExclusiveUsb.openFailure() ?: "không mở được DAC")
-                })
+                }, { ExclusiveUsb.normalPath.value = it })
                 return object : ForwardingAudioSink(chooser) {
                     override fun configure(inputFormat: Format, specifiedBufferSize: Int, outputChannels: IntArray?) {
                         level.configure(inputFormat, AudioSettings.hires)
