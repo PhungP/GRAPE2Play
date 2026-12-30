@@ -21,8 +21,12 @@ struct PacketPlan {
     uint32_t rate;
     uint32_t perSec = 8000;
     uint32_t acc = 0;
+    uint32_t fbQ16 = 0, accQ16 = 0;   // DAC bất đồng bộ: số khung mỗi vi khung (16.16) do DAC báo; 0 = dùng tần số danh định
     explicit PacketPlan(uint32_t r) : rate(r) {}
-    uint32_t next() { acc += rate; uint32_t f = acc / perSec; acc -= f * perSec; return f; }
+    uint32_t next() {
+        if (fbQ16) { accQ16 += fbQ16; uint32_t f = accQ16 >> 16; accQ16 &= 0xffffu; return f; }
+        acc += rate; uint32_t f = acc / perSec; acc -= f * perSec; return f;
+    }
 };
 
 // Sin 16-bit hai kênh giống nhau, có tăng/giảm dần (fade) để không có tiếng "tách" ở đầu/cuối.

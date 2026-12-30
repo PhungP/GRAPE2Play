@@ -75,6 +75,42 @@ public final class UsbClockProbe {
         }
         return out.toArray(new int[0][]);
     }
+    /** Các kênh (0 = master) mà Feature Unit cho biết có điều khiển âm lượng; DAC có thể chỉ khai ở từng kênh, không ở master. */
+    public static int[] volumeChannels(byte[] d, int unitId) {
+        if (d == null) return new int[0];
+        int i = 0;
+        while (i + 2 < d.length) {
+            int len = u8(d, i);
+            if (len < 2 || i + len > d.length) break;
+            if (len >= 10 && u8(d, i + 1) == 0x24 && u8(d, i + 2) == 0x06 && u8(d, i + 3) == unitId) {
+                java.util.ArrayList<Integer> out = new java.util.ArrayList<>();
+                for (int ch = 0; ch < (len - 6) / 4; ch++) if ((u8(d, i + 5 + ch * 4) & 0x0c) != 0) out.add(ch);
+                int[] a = new int[out.size()];
+                for (int k = 0; k < a.length; k++) a[k] = out.get(k);
+                return a;
+            }
+            i += len;
+        }
+        return new int[0];
+    }
+    /** Âm lượng UAC2: số 16-bit có dấu, đơn vị 1/256 dB; 0x8000 = tắt tiếng hẳn. */
+    public static String volumeDb(byte[] b, int at) {
+        if (b == null || at + 2 > b.length) return "không đọc được";
+        short v = (short) (u8(b, at) | u8(b, at + 1) << 8);
+        return v == Short.MIN_VALUE ? "-inf" : String.format(java.util.Locale.US, "%.2f dB", v / 256.0);
+    }
+    /** GET_RANGE âm lượng: số dải (2 byte) rồi mỗi dải MIN, MAX, RES. */
+    public static String volumeRange(byte[] b, int length) {
+        if (b == null || length < 8) return "không đọc được";
+        int n = u8(b, 0) | u8(b, 1) << 8;
+        StringBuilder s = new StringBuilder();
+        for (int k = 0; k < n && 2 + 6 * (k + 1) <= length; k++) {
+            if (k > 0) s.append("; ");
+            s.append(volumeDb(b, 2 + 6 * k)).append(" .. ").append(volumeDb(b, 4 + 6 * k)).append(" bước ").append(volumeDb(b, 6 + 6 * k));
+        }
+        return s.length() == 0 ? "không đọc được" : s.toString();
+    }
+    public static int wValueVolume(int channel) { return 0x0200 | channel; }
     /** wValue cho MUTE (CS=1) kênh master (0) và CLOCK_VALID (CS=2). */
     public static int wValueMute() { return 0x0100; }
     public static int wValueClockValid() { return 0x0200; }

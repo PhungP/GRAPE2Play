@@ -24,4 +24,15 @@ public class NowTextTests {
         assertEquals("Song", NowText.big("http://10.0.0.2/item/55.flac", "", "Song"));
         assertEquals("", NowText.sub("Song", "Song", NA, "Tệp ngoài"));
     }
+
+    @Test public void phoneShowsTagTitleThenArtistAlbumOnly() {
+        assertEquals("Tấm Ảnh", NowText.song("01. Tam Anh", "Tấm Ảnh"));
+        assertEquals("Ca Sỹ · Mùa Thu", NowText.artistAlbum("Ca Sỹ", "Mùa Thu"));
+    }
+
+    @Test public void phoneFallsBackToFileNameAndHidesPlaceholders() {
+        assertEquals("01. Tam Anh", NowText.song("01. Tam Anh", " "));
+        assertEquals("01. Tam Anh", NowText.song("01. Tam Anh", "Không tên"));
+        assertEquals("", NowText.artistAlbum(NA, "Không rõ album"));
+    }
 }

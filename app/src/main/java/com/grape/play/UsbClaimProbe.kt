@@ -197,7 +197,7 @@ object UsbClaimProbe {
         if (ok || !auto) { try { flagFile(ctx).delete() } catch (_: Exception) {} } else log.add("CHƯA xác nhận phục hồi → giữ cờ để thử lại.")
         lastRecoverOk = ok
         log.add("Xong. Hãy phát nhạc thường và báo có tiếng không; nếu vẫn câm thì rút/cắm DAC và báo lại.")
-        return "Phục hồi xong. Hãy phát nhạc thường: có tiếng không? Nếu vẫn câm, rút/cắm DAC rồi thử lại, và GỬI LOG S3."
+        return "Phục hồi xong. Hãy phát nhạc thường: có tiếng không? Nếu vẫn câm, rút/cắm DAC rồi thử lại, và bấm GỬI LOG."
     }
 
     private fun logName(tone: Boolean, s3: Boolean, s4: Boolean = false) = if (s4) "GRAPE2Play-usb-s4.txt" else if (s3) "GRAPE2Play-usb-s3.txt" else if (tone) "GRAPE2Play-usb-s2.txt" else "GRAPE2Play-usb-s1.txt"
@@ -206,20 +206,34 @@ object UsbClaimProbe {
     fun stop() { if (UsbIsoNative.available) UsbIsoNative.cancel() }
 
     /** Chia sẻ nhật ký S3 gần nhất + lịch sử các lần bấm; đầu file ghi giờ sửa cuối của log để biết có phải log mới không. */
+    /**
+     * Gộp mọi log USB đang có thành một bản gửi đi; null khi chưa có log nào.
+     * Từng chỉ xét log S3 nên máy chỉ dùng P2.2 bấm gửi mà không gửi được gì.
+     */
+    internal fun usbLogText(dir: File, nowMs: Long): String? {
+        val fmt = java.text.SimpleDateFormat("MM-dd HH:mm:ss", java.util.Locale.US)
+        val parts = listOf(
+            "GRAPE2Play-usb-p22.txt" to "Log P2.2 phát nhạc độc quyền",
+            "GRAPE2Play-usb-s3-attempts.txt" to "Lịch sử các lần bấm S3 (giờ thật)",
+            logName(true, true) to "Log S3",
+            "GRAPE2Play-usb-s4.txt" to "Log S4",
+            "GRAPE2Play-usb-s3c.txt" to "Log phục hồi S3c",
+        ).map { (name, title) -> File(dir, name) to title }.filter { it.first.exists() }
+        if (parts.isEmpty()) return null
+        return "== Gửi lúc ${fmt.format(java.util.Date(nowMs))} ==\n" + parts.joinToString("") { (f, title) ->
+            "== $title (sửa lần cuối ${fmt.format(java.util.Date(f.lastModified()))}) ==\n" + f.readText()
+        }
+    }
+
     fun shareLastS3(ctx: Context): String {
         val dir = File(ctx.cacheDir, "logs")
-        val f = File(dir, logName(true, true))
-        val att = File(dir, "GRAPE2Play-usb-s3-attempts.txt")
-        if (!f.exists() && !att.exists()) return "Chưa có nhật ký S3 và chưa có lần bấm nào được ghi."
-        val fmt = java.text.SimpleDateFormat("MM-dd HH:mm:ss", java.util.Locale.US)
-        val now = fmt.format(java.util.Date())
-        val head = if (f.exists()) "Log S3 sửa lần cuối: ${fmt.format(java.util.Date(f.lastModified()))}, ${f.length()} byte (bây giờ: $now)" else "Chưa có file log S3 (bây giờ: $now)"
+        val text = usbLogText(dir, System.currentTimeMillis()) ?: return "Chưa có log nào. Bật P2.2 và phát một bài rồi bấm lại."
         val out = File(dir, "GRAPE2Play-usb-s3-share.txt")
-        out.writeText("== $head ==\n== Lịch sử các lần bấm S3 (giờ thật) ==\n" + (if (att.exists()) att.readText() else "(trống)\n") + "== Nội dung log S3 ==\n" + (if (f.exists()) f.readText() else "(không có)\n") + File(dir, "GRAPE2Play-usb-s4.txt").let { c -> if (c.exists()) "== Log S4 (sửa lần cuối ${fmt.format(java.util.Date(c.lastModified()))}) ==\n" + c.readText() else "" } + File(dir, "GRAPE2Play-usb-s3c.txt").let { c -> if (c.exists()) "== Log phục hồi S3c (sửa lần cuối ${fmt.format(java.util.Date(c.lastModified()))}) ==\n" + c.readText() else "" } + File(dir, "GRAPE2Play-usb-p22.txt").let { c -> if (c.exists()) "== Log P2.2 phát nhạc độc quyền (sửa lần cuối ${fmt.format(java.util.Date(c.lastModified()))}) ==\n" + c.readText() else "" })
+        out.writeText(text)
         val uri = FileProvider.getUriForFile(ctx, ctx.packageName + ".fileprovider", out)
         val send = Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_STREAM, uri).addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
-        ctx.startActivity(Intent.createChooser(send, "USB S3").addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
-        return head
+        ctx.startActivity(Intent.createChooser(send, "USB log").addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+        return "Đã mở bảng chia sẻ log."
     }
 
     private fun usbOut(am: AudioManager): String =

@@ -94,12 +94,12 @@ int main() {
       // flush: fade-in lại
       for (int u = 0; u < 30; u++) f.fillUrb(out.data(), 40, pb); r.requestFlush(0); std::vector<int16_t> s2(2 * 4000, 10000); f.fillUrb(out.data(), 40, pb); r.write((const uint8_t*)s2.data(), 4000); f.fillUrb(out.data(), 40, pb);
       CHECK(std::abs(((const int16_t*)out.data())[0]) <= 1, "flush: du lieu moi fade-in tu 0"); }
-    // 8b) 24-bit va kẹp gain: yêu cầu +6 dB vẫn bị kẹp -20 dB.
+    // 8b) 24-bit va kẹp gain: yêu cầu +6 dB vẫn bị kẹp -15 dB.
     { stream::Ring r(6, 100000); stream::Feeder f(r, 96000); f.enableGain(2, 3, +6.0, 1.0); std::vector<uint8_t> src(6 * 4000); for (int i = 0; i < 8000; i++) { int32_t v = 4000000; src[size_t(i) * 3] = v & 255; src[size_t(i) * 3 + 1] = (v >> 8) & 255; src[size_t(i) * 3 + 2] = (v >> 16) & 255; }
       r.write(src.data(), 4000); std::vector<uint8_t> out(40 * 6 * 16); uint32_t pb[40]; f.fillUrb(out.data(), 40, pb); f.fillUrb(out.data(), 40, pb); size_t at = 6 * 200;
       int32_t v = int32_t(uint32_t(out[at]) | (uint32_t(out[at + 1]) << 8) | (uint32_t(out[at + 2]) << 16)); if (v & 0x800000) v -= 0x1000000;
-      CHECK(v <= 400001 + 1 && v >= 1, "gain 24-bit: +6 dB bi kep -20 dB (<= 10% bien do)"); }
-    // 9) P2.4: doi muc khi dang phat: muot (khong nhay), dung dich, bi kep [-60, -20] dB.
+      CHECK(v <= 711312 + 1 && v >= 1, "gain 24-bit: +6 dB bi kep -15 dB (<= 17,8% bien do)"); }
+    // 9) P2.4: doi muc khi dang phat: muot (khong nhay), dung dich, bi kep [-60, -15] dB.
     { stream::Ring r(4, 200000); stream::Feeder f(r, 48000); f.enableGain(2, 2, -40.0, 1.0); f.setHold(false);
       std::vector<int16_t> src(2 * 100000, 10000); r.write((const uint8_t*)src.data(), 100000);
       std::vector<uint8_t> out(40 * 4 * 8); uint32_t pb[40]; auto last = [&]() { return int(((const int16_t*)out.data())[2 * 200]); };
@@ -109,8 +109,30 @@ int main() {
       for (int u = 0; u < 4; u++) { f.fillUrb(out.data(), 40, pb); const int16_t* q = (const int16_t*)out.data(); size_t n = 0; for (uint32_t i = 0; i < 40; i++) n += pb[i] / 4;
         for (size_t k = 0; k < n; k++) { int v = q[2 * k]; if (v < prev) mono = false; if (v - prev > maxJump) maxJump = v - prev; prev = v; } }
       CHECK(mono && maxJump <= 2, "gain: doi muc muot, khong nhay (moi mau tang <= 2)"); CHECK(prev >= 315 && prev <= 318, "gain: -30 dB -> ~316");
-      f.setGainDb(+10.0); for (int u = 0; u < 8; u++) f.fillUrb(out.data(), 40, pb); CHECK(last() >= 999 && last() <= 1001, "gain: +10 dB bi kep -20 dB -> ~1000");
+      f.setGainDb(+10.0); for (int u = 0; u < 16; u++) f.fillUrb(out.data(), 40, pb); CHECK(last() >= 1777 && last() <= 1780, "gain: +10 dB bi kep -15 dB -> ~1778");
       f.setGainDb(-100.0); for (int u = 0; u < 40; u++) f.fillUrb(out.data(), 40, pb); CHECK(last() >= 9 && last() <= 11, "gain: -100 dB bi kep -60 dB -> ~10"); }
+    // 10) Bit-perfect (unity): sau fade-in mẫu ra bằng mẫu vào từng bit (16 và 24-bit), lệnh đổi mức bị bỏ qua.
+    for (int bps = 2; bps <= 3; bps++) {
+      stream::Ring r(2 * bps, 100000); stream::Feeder f(r, 48000); f.enableGain(2, bps, -40.0, 1.0); f.enableUnity(); f.setHold(false);
+      std::vector<uint8_t> src(size_t(2 * bps) * 20000); for (size_t i = 0; i < src.size(); i++) src[i] = uint8_t(i * 131 + 7);
+      r.write(src.data(), 20000); std::vector<uint8_t> out(40 * 2 * bps * 8); uint32_t pb[40];
+      f.fillUrb(out.data(), 40, pb); f.fillUrb(out.data(), 40, pb); f.setGainDb(-30.0); f.fillUrb(out.data(), 40, pb);
+      size_t n = 0; for (uint32_t i = 0; i < 40; i++) n += pb[i];
+      CHECK(std::memcmp(out.data(), src.data() + 2 * n, n) == 0, "unity: mau ra bang mau vao tung bit, khong doi theo setGainDb"); }
+    // 11) 24-bit/192 kHz: đúng 24 khung (144 byte) mỗi gói, unity giữ nguyên từng bit sau fade-in.
+    { stream::Ring r(6, 192000); stream::Feeder f(r, 192000); f.enableGain(2, 3, -40.0, 1.0); f.enableUnity(); f.setHold(false);
+      std::vector<uint8_t> src(6 * 100000); for (size_t i = 0; i < src.size(); i++) src[i] = uint8_t(i * 131 + 7);
+      r.write(src.data(), 100000); std::vector<uint8_t> out(40 * 24 * 6); uint32_t pb[40]; size_t done = 0;
+      for (int u = 0; u < 3; u++) { if (u) for (uint32_t i = 0; i < 40; i++) done += pb[i]; f.fillUrb(out.data(), 40, pb); }
+      bool sizes = true; size_t n = 0; for (uint32_t i = 0; i < 40; i++) { sizes &= pb[i] == 144; n += pb[i]; }
+      CHECK(sizes, "192k: moi goi 24 khung = 144 byte");
+      CHECK(std::memcmp(out.data(), src.data() + done, n) == 0 && f.underrunEvents() == 0, "192k: unity giu nguyen tung bit, khong underrun"); }
     { stream::Ring r(8, 10); stream::Feeder f(r, 48000); f.enableGain(2, 2, -30.0); CHECK(!f.gainEnabled(), "gain: tu choi khi kich thuoc khung khong khop (8 byte)"); }
+    // 12) Phản hồi của DAC bất đồng bộ: số khung mỗi gói theo giá trị DAC báo; giá trị vô lý bị bỏ qua.
+    { stream::Ring r(4, 400000); stream::Feeder f(r, 48000); std::vector<uint8_t> out(40 * 4 * 8); uint32_t pb[40];
+      auto run = [&]() { uint64_t n = 0; for (int u = 0; u < 200; u++) { f.fillUrb(out.data(), 40, pb); for (int i = 0; i < 40; i++) n += pb[i] / 4; } return n; };
+      CHECK(run() == 48000, "fb: chua co phan hoi -> danh dinh");
+      CHECK(f.setFeedbackQ16((6u << 16) + 655), "fb: nhan 6,01 khung/vi khung"); uint64_t n = run(); CHECK(n >= 48078 && n <= 48081, "fb: 6,01 -> ~48080 khung/giay");
+      CHECK(!f.setFeedbackQ16(7u << 16) && !f.setFeedbackQ16(0), "fb: lech qua 1% hoac 0 bi bo qua"); n = run(); CHECK(n >= 48078 && n <= 48081, "fb: giu gia tri hop le cuoi"); }
     printf(fails ? "CO LOI: %d\n" : "TAT CA DAT\n", fails); return fails ? 1 : 0;
 }

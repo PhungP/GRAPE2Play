@@ -6,6 +6,7 @@ import android.content.Intent
 import android.content.IntentFilter
 import android.media.MediaMetadataRetriever as MMR
 import android.os.Environment
+import android.provider.MediaStore
 import kotlinx.coroutines.*
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.sync.Mutex
@@ -21,7 +22,7 @@ import java.util.concurrent.atomic.AtomicInteger
 
 object Library {
     /** Tăng khi thêm trường metadata mới → bản ghi trong cache cũ được đọc lại một lần (nếu đọc lỗi vẫn giữ thẻ cũ). */
-    const val META_VER = 2
+    const val META_VER = 3   // 3: đọc thẻ WAV
     val tracks = MutableStateFlow<List<Track>>(emptyList())
     val scanning = MutableStateFlow(false)
     /** true khi cache của mọi nguồn đã được nạp (trước khi quét lại) — để khôi phục hàng đợi đã lưu. */
@@ -162,7 +163,7 @@ object Library {
         File("/storage").listFiles()?.forEach { if (it.name != "self" && it.name != "emulated" && it.isDirectory) add(it) }
         return r.values.toList()
     }
-    private fun rootLabel(f: File) = if (f.path.startsWith("/storage/emulated") || f.path.startsWith("/sdcard")) "TV" else StorageVolumes.label(f.path)
+    private fun rootLabel(f: File) = if (f.path.startsWith("/storage/emulated") || f.path.startsWith("/sdcard")) (if (Device.tv) "TV" else "Bộ nhớ máy") else StorageVolumes.label(f.path)
 
     /** Trạng thái quét từng thư mục của nguồn FTP/FTPS (file phụ, không đổi định dạng cache bài hát). */
     @Volatile private var fstore: FolderStateStore? = null
@@ -197,10 +198,11 @@ object Library {
         ensureCacheLoaded(ctx)
         // Vừa quét xong cách đây ít phút và đã có bài: không quét lại cả bộ nhớ lúc mở app (trước đây chạy lại 17–36 giây mỗi lần mở). "Quét lại"/cắm USB vẫn quét ngay.
         val last = ctx.getSharedPreferences("scanmeta", Context.MODE_PRIVATE).getLong("localDone", 0L)
-        if (!StartupScan.localRescanDue(last, System.currentTimeMillis(), cached("local").size, LOCAL_FRESH_MS)) { AppLog.i("Library", "quét khởi động: bỏ qua — lần quét bộ nhớ đầy đủ gần nhất còn mới"); return }
+        val vc = ctx.getSharedPreferences("scanmeta", Context.MODE_PRIVATE).getLong("localDoneApp", 0L)
+        if (vc == appVersion(ctx) && !StartupScan.localRescanDue(last, System.currentTimeMillis(), cached("local").size, LOCAL_FRESH_MS)) { AppLog.i("Library", "quét khởi động: bỏ qua — lần quét bộ nhớ đầy đủ gần nhất còn mới"); return }
         rescanLocal(ctx)
     }
-    private const val LOCAL_FRESH_MS = 10 * 60_000L
+    private const val LOCAL_FRESH_MS = 24 * 60 * 60_000L   // thay đổi hằng ngày do [applyLocalChanges] lo; quét cả bộ nhớ chỉ để rà lại
 
     /**
      * Quét khởi động: gọi mỗi lần Activity khởi tạo; chỉ chạy đúng một lần mỗi tiến trình, KỂ CẢ khi cache đã được nạp trước (xem [StartupScan]).
@@ -227,6 +229,59 @@ object Library {
         } finally { localBusy.set(false) }
     }
 
+    private fun appVersion(ctx: Context): Long = runCatching { ctx.packageManager.getPackageInfo(ctx.packageName, 0).lastUpdateTime }.getOrDefault(0L)
+
+    /**
+     * Cập nhật bộ nhớ máy/USB theo danh sách nhạc của Android, không duyệt cả bộ nhớ: chỉ đọc file mới/đã đổi, bỏ bài có file đã xoá.
+     * Trả false nếu đang quét đầy đủ (người gọi thử lại sau).
+     */
+    suspend fun applyLocalChanges(ctx: Context): Boolean = withContext(Dispatchers.IO) {
+        if (!localBusy.compareAndSet(false, true)) return@withContext false
+        try {
+            val old = cached("local")
+            if (old.isEmpty()) return@withContext true   // chưa có thư viện: để lần quét đầy đủ đầu tiên lo
+            val oldBy = old.associateBy { it.path }
+            val indexed = HashSet<String>()
+            val updates = LinkedHashMap<String, Track>()
+            var added = 0
+            @Suppress("DEPRECATION") val cols = arrayOf(MediaStore.Audio.Media.DATA, MediaStore.Audio.Media.SIZE, MediaStore.Audio.Media.DATE_MODIFIED)
+            val cursor = ctx.contentResolver.query(MediaStore.Audio.Media.EXTERNAL_CONTENT_URI, cols, null, null, null) ?: return@withContext true
+            cursor.use { c ->
+                while (c.moveToNext()) {
+                    val path = c.getString(0) ?: continue
+                    indexed.add(path)
+                    val o = oldBy[path]
+                    if (!LibraryDelta.maybeChanged(o?.size, o?.mtime ?: 0L, c.getLong(1), c.getLong(2))) continue
+                    val f = File(path)
+                    if (!LibraryDelta.visible(path) || !isAudioName(f.name) || !f.isFile) continue
+                    val size = f.length(); val mt = f.lastModified()
+                    if (o != null && o.size == size && o.mtime == mt) continue
+                    val disp = Recycle.displayDir(path)
+                    val n = readMeta(path, "local", disp).let { if (disp.isNotEmpty()) it.copy(dir = disp) else it }
+                    updates[path] = if (o != null && n.durationMs == 0L && o.durationMs > 0L) o.copy(size = size, mtime = mt) else n.copy(size = size, mtime = mt)
+                    if (o == null) added++
+                }
+            }
+            val online = HashMap<String, Boolean>()
+            val gone = old.filter { t ->
+                t.path !in indexed && !File(t.path).exists() &&
+                    LibraryDelta.volumeRoot(t.path)?.let { r -> online.getOrPut(r) { File(r).list() != null } } == true
+            }.mapTo(HashSet()) { it.path }
+            if (updates.isEmpty() && gone.isEmpty()) return@withContext true
+            val items = old.filter { it.path !in gone }.map { updates[it.path] ?: it } + updates.values.filter { it.path !in oldBy }
+            publish("local", items)
+            writeCache(ctx, "local", items)
+            runCatching { relink(old, items) }.onFailure { AppLog.i("Library", "relink lỗi: ${it.message}") }
+            val note = "thêm $added bài · đổi ${updates.size - added} · bỏ ${gone.size}"
+            AppLog.i("Library", "tự cập nhật bộ nhớ: $note")
+            status.value = "Đã cập nhật thư viện: $note"
+            true
+        } finally {
+            localBusy.set(false)
+            if (localPending.getAndSet(false)) scope.launch { rescanLocal(ctx.applicationContext) }   // yêu cầu quét đến trong lúc này
+        }
+    }
+
     private fun storageGranted(ctx: Context): Boolean {
         val p = if (android.os.Build.VERSION.SDK_INT >= 33) android.Manifest.permission.READ_MEDIA_AUDIO else android.Manifest.permission.READ_EXTERNAL_STORAGE
         return ctx.checkSelfPermission(p) == android.content.pm.PackageManager.PERMISSION_GRANTED
@@ -246,7 +301,7 @@ object Library {
         val mx = ScanMetrics("local"); val tTotal = System.nanoTime()     // B-0: chỉ ĐO (nhật ký), không đổi hành vi quét
         fun usedMem() = Runtime.getRuntime().let { it.totalMemory() - it.freeMemory() }
         try {
-            status.value = "Đang quét bộ nhớ TV & USB…"
+            status.value = if (Device.tv) "Đang quét bộ nhớ TV & USB…" else "Đang quét bộ nhớ máy & thẻ nhớ…"
             val old = oldList.associateBy { it.path }
             val view = IncrementalView(oldList, { it.path }, 1000L, System.currentTimeMillis())
             val out = ArrayList<Track>()
@@ -328,7 +383,7 @@ object Library {
             AppLog.i("ScanMetrics", mx.toLine())
             if (reread > 0 || failedRead > 0) AppLog.i("Library", "quét local: đọc lại $reread file, $failedRead file đọc lỗi (giữ thẻ cũ)")
             AppLog.i("Library", "quét local: ${res.outcome} · ${out.size} bài (cache ${res.previous}) · ${res.durationMs} ms · ${res.failures} lỗi/vùng không đọc được" + (if (rec.note.isNotEmpty()) " · ${rec.note}" else ""))
-            if (res.outcome == ScanResult.Outcome.COMPLETE) runCatching { ctx.getSharedPreferences("scanmeta", Context.MODE_PRIVATE).edit().putLong("localDone", System.currentTimeMillis()).apply() }
+            if (res.outcome == ScanResult.Outcome.COMPLETE) runCatching { ctx.getSharedPreferences("scanmeta", Context.MODE_PRIVATE).edit().putLong("localDone", System.currentTimeMillis()).putLong("localDoneApp", appVersion(ctx)).apply() }
             status.value = (if (res.outcome == ScanResult.Outcome.COMPLETE) "Đã quét: " else "Quét ${when (res.outcome) { ScanResult.Outcome.CANCELLED -> "đã dừng"; else -> "chưa đầy đủ" }}: ") + report.joinToString(" · ") + (if (rec.note.isNotEmpty()) " · ${rec.note}" else "")
         } catch (e: Exception) {
             publish("local", oldList)       // khôi phục bản hợp lệ trước đó (bản xem tăng dần chỉ thêm, nhưng giữ đúng nguyên trạng)
@@ -841,6 +896,18 @@ object Library {
         } finally { rd.close() }
     } catch (e: Throwable) { null }
 
+    /** WAV: thẻ LIST/INFO và id3 (MediaMetadataRetriever thường bỏ qua). Không có thẻ nào thì dùng tên file. */
+    private fun wavMeta(path: String, src: String, name: String, album: String): Track? = try {
+        val rd = if (path.startsWith("/")) LocalReader(path, 64) else Remote.reader(path)
+        try {
+            WavMeta.read(ReaderSource(rd), false)?.takeIf { it.durationMs() > 0 }?.let { m ->
+                Track(path, m.title.ifEmpty { name }, m.artist.ifEmpty { m.albumArtist }.ifEmpty { "Không rõ nghệ sĩ" },
+                    m.album.ifEmpty { album }, m.genre.ifEmpty { "Không rõ thể loại" }, m.durationMs(), m.track, src, "wav", "", "",
+                    m.sampleRate, m.bits, m.channels, (m.byteRate * 8 / 1000).toInt(), year = m.year, disc = m.disc, albumArtist = m.albumArtist, composer = m.composer, ver = META_VER)
+            }
+        } finally { rd.close() }
+    } catch (e: Throwable) { null }
+
     /** File trên đám mây: đường dẫn chỉ là id, nên tên file và thư mục phải truyền riêng. */
     private fun readCloudMeta(f: CloudFile, src: String): Track {
         val t = readMeta(f.path, src, f.dir.ifEmpty { SourceStore.name(src) }, f.name)
@@ -862,6 +929,7 @@ object Library {
         val album = dispDir.substringAfterLast('/').ifEmpty { dirLabel(path.substringBeforeLast('/')) }
         val low = (fileName ?: path).lowercase()
         if (low.endsWith(".flac")) flacMeta(path, src, name, album)?.let { return it }
+        if (low.endsWith(".wav")) wavMeta(path, src, name, album)?.let { return it }
         if (low.endsWith(".dsf") || low.endsWith(".dff")) dsdMeta(path, src, name, album, low.substringAfterLast('.'))?.let { return it }
         return try {
             Media.withMmr(path) { r ->
@@ -887,6 +955,9 @@ object Library {
             .put("yr", it.year).put("dc", it.disc).put("aa", it.albumArtist).put("cp", it.composer).put("v", it.ver).put("fn", it.file)) }
         return a.toString()
     }
+    /** Lược đồ 3 chỉ thêm thẻ WAV: bản ghi định dạng khác đã đọc ở lược đồ 2 không cần đọc lại. */
+    private fun metaVerOf(v: Int, format: String, path: String, file: String): Int =
+        if (v == 2 && format != "wav" && !path.endsWith(".wav", true) && !file.endsWith(".wav", true)) META_VER else v
     /** Đọc từng bản ghi riêng: bản ghi hỏng bị bỏ qua (có log) chứ không làm mất cả cache. Khóa mới đều tùy chọn → cache cũ đọc bình thường. */
     private fun fromJson(s: String): List<Track> {
         val a = JSONArray(s)
@@ -900,7 +971,7 @@ object Library {
                     o.optLong("d"), o.optInt("n"),
                     o.optString("s", "local"), o.optString("f"), o.optString("r"), o.optString("dr"), o.optInt("sr"), o.optInt("bt"), o.optInt("ch"), o.optInt("kb"),
                     o.optString("mi"), o.optLong("sz"), o.optLong("mt"),
-                    o.optInt("yr"), o.optInt("dc"), o.optString("aa"), o.optString("cp"), o.optInt("v"), o.optString("fn"))
+                    o.optInt("yr"), o.optInt("dc"), o.optString("aa"), o.optString("cp"), metaVerOf(o.optInt("v"), o.optString("f"), p, o.optString("fn")), o.optString("fn"))
             }.getOrNull()
             if (t != null) out += t else bad++
         }

@@ -57,9 +57,9 @@ private fun TrackMenuDialog(tg: TrackMenu.Target) {
     val cur by Playback.index.collectAsState()
     fun close() { TrackMenuDiag.log("TrackMenu.target = null"); TrackMenu.target.value = null }
     Frame(onDismiss = { TrackMenuDiag.log("onDismissRequest (Back/yêu cầu hệ thống)"); TrackMenuDiag.end("onDismissRequest"); close() }, ownOutside = true,
-        onOutside = { TrackMenuDiag.log("onOutside (nhấn ra ngoài)"); TrackMenuDiag.end("onOutside"); close() }) {
-        T(t.title, 20, serif = true, lines = 2)
-        T(t.artist, 14, C.Muted, lines = 1)
+        onOutside = { TrackMenuDiag.log("onOutside (nhấn ra ngoài)"); TrackMenuDiag.end("onOutside"); close() }, menu = true) {
+        if (Device.tv) { T(t.title, 20, serif = true, lines = 2); T(t.artist, 14, C.Muted, lines = 1) }
+        else { DialogTitle(t.title); DialogText(t.artist) }
         MenuItem(if (fav) "♥  Bỏ yêu thích" else "♡  Yêu thích", first) { Favorites.toggle(t); close() }
         when (val c = tg.ctx) {
             is TrackMenu.Ctx.Queue -> {
@@ -86,7 +86,7 @@ private fun TrackMenuDialog(tg: TrackMenu.Target) {
             }
         }
         MenuItem("📂  Thêm vào playlist…") { close(); TrackMenu.pickPlaylist.value = listOf(t) }
-        MenuItem("Đóng", color = C.Muted) { close() }
+        if (Device.tv) MenuItem("Đóng", color = C.Muted) { close() } else GoldButton("Đóng") { close() }
     }
 }
 
@@ -98,9 +98,10 @@ private fun PlaylistPickDialog(ts: List<Track>) {
     var msg by remember(ts) { mutableStateOf("") }
     val lists = UserPlaylists.list
     fun close() { TrackMenu.pickPlaylist.value = null }
-    Frame(onDismiss = ::close) {
-        T("Thêm vào playlist", 20, serif = true)
-        T(if (ts.size == 1) ts[0].title else "${ts.size} bài", 14, C.Muted, lines = 1)
+    Frame(onDismiss = ::close, menu = true) {
+        val what = if (ts.size == 1) ts[0].title else "${ts.size} bài"
+        if (Device.tv) { T("Thêm vào playlist", 20, serif = true); T(what, 14, C.Muted, lines = 1) }
+        else { DialogTitle("Thêm vào playlist"); DialogText(what) }
         lists.forEachIndexed { i, p ->
             MenuItem("${p.name}  ·  ${p.paths.size} bài", if (i == 0) first else null) { UserPlaylists.addTracks(p, ts); close() }
         }
@@ -112,8 +113,14 @@ private fun PlaylistPickDialog(ts: List<Track>) {
         }
         DevField("Playlist mới — tên", name, startOpen = lists.isEmpty(), onDone = { createNew() }) { name = it; msg = "" }
         if (msg.isNotEmpty()) T(msg, 14, C.Gold, lines = 3)
-        MenuItem("＋  Tạo playlist “${name.trim()}” và thêm ${if (ts.size == 1) "bài" else "${ts.size} bài"}", if (lists.isEmpty()) first else null, C.Gold) { createNew() }
-        MenuItem("Đóng", color = C.Muted) { close() }
+        val create = "Tạo playlist “${name.trim()}” và thêm ${if (ts.size == 1) "bài" else "${ts.size} bài"}"
+        if (Device.tv) {
+            MenuItem("＋  $create", if (lists.isEmpty()) first else null, C.Gold) { createNew() }
+            MenuItem("Đóng", color = C.Muted) { close() }
+        } else {
+            GoldButton(create) { createNew() }
+            TextAction("Đóng", Modifier.fillMaxWidth()) { close() }
+        }
     }
 }
 

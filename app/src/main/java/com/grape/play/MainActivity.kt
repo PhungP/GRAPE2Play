@@ -55,7 +55,7 @@ class MainActivity : ComponentActivity() {
     private val storagePerm: String get() = if (Build.VERSION.SDK_INT >= 33) Manifest.permission.READ_MEDIA_AUDIO else Manifest.permission.READ_EXTERNAL_STORAGE
     private val req = registerForActivityResult(ActivityResultContracts.RequestPermission()) { ok ->
         perm = ok; permDone = true
-        if (ok) Library.startupScanAsync(applicationContext)
+        if (ok) { Library.startupScanAsync(applicationContext); LibraryWatch.start(applicationContext) }
     }
     private val reqNotif = registerForActivityResult(ActivityResultContracts.RequestPermission()) { BackgroundAccess.requestBattery(this) }
 
@@ -221,6 +221,7 @@ class MainActivity : ComponentActivity() {
         super.onStart(); Playback.uiVisible = true; Playback.hiddenAt = 0L
         if (scanDeferred && startedOnce) { scanDeferred = false; if (perm) Library.startupScanAsync(applicationContext) else req.launch(storagePerm) }
         startedOnce = true
+        if (perm) LibraryWatch.start(applicationContext)
     }
     override fun onUserLeaveHint() {
         super.onUserLeaveHint()
@@ -277,11 +278,12 @@ class MainActivity : ComponentActivity() {
         return super.onKeyUp(keyCode, event)
     }
     override fun onKeyDown(keyCode: Int, event: KeyEvent): Boolean {
-        // P2.4: đang phát qua USB độc quyền thì phím âm lượng chỉnh mức phần mềm (âm lượng hệ thống không tác dụng trên đường này). Mỗi bước 2 dB, trần -20 dB.
+        // P2.4: đang phát qua USB độc quyền thì phím âm lượng chỉnh mức phần mềm (âm lượng hệ thống không tác dụng trên đường này). Mỗi bước 2 dB, trần -15 dB.
         if ((keyCode == KeyEvent.KEYCODE_VOLUME_UP || keyCode == KeyEvent.KEYCODE_VOLUME_DOWN) && ExclusiveUsb.isActive()) {
+            if (ExclusiveUsb.keysIgnored(this)) return true   // Bit-perfect: phím cứng không có tác dụng
             val n = ExclusiveUsb.stepLevel(this, if (keyCode == KeyEvent.KEYCODE_VOLUME_UP) 2 else -2, "phím trong app")
             volToast?.cancel()   // Toast xếp hàng làm số hiện chậm/nhảy cóc khi bấm nhanh: huỷ cái cũ, chỉ hiện số mới nhất
-            volToast = android.widget.Toast.makeText(this, "Mức USB độc quyền: $n dB" + (if (n == -20) " (tối đa)" else if (n == -50) " (tối thiểu)" else ""), android.widget.Toast.LENGTH_SHORT).also { it.show() }
+            volToast = android.widget.Toast.makeText(this, "Mức USB độc quyền: $n dB" + (if (n == ExclusiveLevel.MAX_DB) " (tối đa)" else if (n == ExclusiveLevel.MIN_DB) " (tối thiểu)" else ""), android.widget.Toast.LENGTH_SHORT).also { it.show() }
             return true
         }
         if (HidMediaKeys.handle(this, event)) return true   // HID của USB DAC: chưa làm gì khi nhấn (phím kẹt không được thành lệnh)

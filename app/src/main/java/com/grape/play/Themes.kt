@@ -4,6 +4,9 @@ import android.content.Context
 import android.content.SharedPreferences
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.toArgb
+
+internal fun tune(c: Color): Color = Color(ColorTune.tune(c.toArgb()))
 
 /** Bảng màu của một giao diện. `accent` là màu nhấn (vàng ở giao diện mặc định). */
 class Palette(
@@ -40,7 +43,12 @@ object Themes {
     /** Chữ đơn cách cho Robot / Denon, chữ serif cho các hãng cổ điển. */
     val isMono: Boolean get() = style.value == 5 || Brands.cur?.mono == true
     val isSerif: Boolean get() = Brands.cur?.serif == true
-    val eff: Palette get() = when (style.value) { 5 -> SciFi.palette; GlassTheme.ID -> GlassTheme.palette; in 6..15 -> Brands.palette; 4 -> AluTheme.palette; else -> cur.value }
+    val eff: Palette get() = if (style.value == GlassTheme.ID) GlassTheme.palette else tuned(when (style.value) { 5 -> SciFi.palette; in 6..15 -> Brands.palette; 4 -> AluTheme.palette; else -> cur.value })
+    private val tunedCache = java.util.IdentityHashMap<Palette, Palette>()
+    /** Tương phản và bão hoà +10% (xem [ColorTune]). Giao diện Glass đã chỉnh sẵn ở [HiEnd]. */
+    private fun tuned(p: Palette): Palette = synchronized(tunedCache) {
+        tunedCache.getOrPut(p) { Palette(p.id, p.name, tune(p.bg), tune(p.panel), tune(p.side), tune(p.line), tune(p.dim), tune(p.sel), tune(p.accent), tune(p.text), tune(p.muted), tune(p.plum), tune(p.plumSoft)) }
+    }
     /** Bố cục màn Đang phát: 0 mặc định, 1 Cổ điển, 2 Toàn ảnh (đã bỏ), 3 Nền màu (kiểu Symfonium), 4 Nhôm phay xước (chỉ TV/máy tính bảng ngang; điện thoại dùng bố cục mặc định). */
     val style = mutableStateOf(0)
     private lateinit var sp: SharedPreferences

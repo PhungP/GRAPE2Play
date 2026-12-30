@@ -77,6 +77,10 @@ public final class UsbDescParser {
                     o.append(String.format(Locale.US, "  Feature unit id=%d, nguồn=%d, điều khiển master=0x%08x (mute: %s, volume: %s)\n", u8(d, p + 3), u8(d, p + 4),
                             (u8(d, p + 5) | u8(d, p + 6) << 8 | u8(d, p + 7) << 16) | (long) u8(d, p + 8) << 24,
                             (mc & 3) == 3 ? "có" : (mc & 3) == 1 ? "chỉ đọc" : "không", ((mc >> 2) & 3) == 3 ? "có" : ((mc >> 2) & 3) == 1 ? "chỉ đọc" : "không"));
+                    for (int ch = 1; ch < (len - 6) / 4; ch++) {
+                        int c = u8(d, p + 5 + ch * 4);
+                        o.append(String.format(Locale.US, "    kênh %d: mute: %s, volume: %s\n", ch, (c & 3) == 3 ? "có" : (c & 3) == 1 ? "chỉ đọc" : "không", ((c >> 2) & 3) == 3 ? "có" : ((c >> 2) & 3) == 1 ? "chỉ đọc" : "không"));
+                    }
                 } else if (curSub == 1 && sub == 1 && len >= 5) { uac = u16(d, p + 3) >= 0x0200 ? 2 : 1; o.append(String.format(Locale.US, "  AC header: bcdADC=0x%04x (UAC%d)\n", u16(d, p + 3), uac)); }
                 else if (curSub == 2 && sub == 1) {
                     if (uac == 2 && len >= 16) o.append(String.format(Locale.US, "  AS_GENERAL (UAC2): terminalLink=%d, formatType=%d, bmFormats=0x%08x (bit0=PCM, bit1=PCM8, bit2=IEEE_FLOAT, bit31=RAW_DATA/DSD), kênh=%d\n",

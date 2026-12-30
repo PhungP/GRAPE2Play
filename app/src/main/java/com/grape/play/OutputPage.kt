@@ -23,7 +23,9 @@ import kotlinx.coroutines.launch
 /** Một lựa chọn đầu ra: thiết bị âm thanh của TV/máy (tv = true) hoặc thiết bị stream không dây. */
 private class OutItem(val key: String, val icon: ImageVector, val title: String, val sub: String, val tv: Boolean, val type: Int = 0, val r: Renderer? = null, val devKey: String = "")
 
-private fun iconFor(type: Int): ImageVector = when (type) {
+internal fun outputIcon(kind: String): ImageVector = if (kind == "cast") Icons.Outlined.Cast else Icons.Outlined.SettingsInputAntenna
+
+internal fun outputIcon(type: Int): ImageVector = when (type) {
     AudioDeviceInfo.TYPE_HDMI, AudioDeviceInfo.TYPE_HDMI_ARC -> Icons.Outlined.SettingsInputHdmi
     AudioDeviceInfo.TYPE_USB_DEVICE, AudioDeviceInfo.TYPE_USB_HEADSET -> Icons.Outlined.Usb
     AudioDeviceInfo.TYPE_LINE_DIGITAL -> Icons.Outlined.SettingsInputComponent
@@ -53,6 +55,7 @@ fun OutputPage(onNav: (Screen) -> Unit) {
         onDispose { am.unregisterAudioDeviceCallback(cb) }
     }
     val fmt by Playback.level.fmt.collectAsState()
+    val exclusiveFmt by Playback.level.exclusiveFmt.collectAsState()
     val remote by Playback.remote.collectAsState()
     var found by remember { mutableStateOf<List<Renderer>>(emptyList()) }
     var scanning by remember { mutableStateOf(false) }
@@ -75,12 +78,12 @@ fun OutputPage(onNav: (Screen) -> Unit) {
             val name = d.productName?.toString()?.takeIf { it.isNotBlank() }
             val rate = d.sampleRates.maxOrNull()?.takeIf { it > 0 }?.let { "PCM tối đa ${khz(it)}" }
             val k = AudioSettings.keyOf(d)
-            add(OutItem("tv:$k", iconFor(d.type), AudioSettings.title(d, devices), listOfNotNull(name, rate).joinToString(" · ").ifEmpty { "Đầu ra do Android báo" }, true, d.type, null, k))
+            add(OutItem("tv:$k", outputIcon(d.type), AudioSettings.title(d, devices), listOfNotNull(name, rate).joinToString(" · ").ifEmpty { "Đầu ra do Android báo" }, true, d.type, null, k))
         }
         // Thiết bị đã chọn nhưng đang rút ra: vẫn hiện để biết app đang chờ nó (app tạm dùng mặc định hệ thống và tự chuyển khi cắm lại)
         if (dev.isNotEmpty() && devices.none { AudioSettings.keyOf(it) == dev } && AudioSettings.match(dev, devices) == null) {
             val t = AudioSettings.typeOf(dev)
-            add(OutItem("tv:$dev", iconFor(t), AudioSettings.currentName(ctx), "Chưa kết nối — app tạm dùng mặc định hệ thống và tự chuyển lại khi cắm", true, t, null, dev))
+            add(OutItem("tv:$dev", outputIcon(t), AudioSettings.currentName(ctx), "Chưa kết nối — app tạm dùng mặc định hệ thống và tự chuyển lại khi cắm", true, t, null, dev))
         }
         // Bluetooth luôn có mặt trong danh sách (kể cả khi chưa kết nối): chọn trước, ghép đôi sau — app tự chuyển sang khi loa/tai nghe kết nối
         if (devices.none { it.type == AudioDeviceInfo.TYPE_BLUETOOTH_A2DP } && AudioSettings.typeOf(dev) != AudioDeviceInfo.TYPE_BLUETOOTH_A2DP) {
@@ -89,7 +92,7 @@ fun OutputPage(onNav: (Screen) -> Unit) {
         }
     }
     val renderers = (found + listOfNotNull(remote).filter { r -> found.none { it.id == r.id } })
-    val rnItems = renderers.map { r -> OutItem("rn:${r.id}", if (r.kind == "cast") Icons.Outlined.Cast else Icons.Outlined.SettingsInputAntenna, r.name,
+    val rnItems = renderers.map { r -> OutItem("rn:${r.id}", outputIcon(r.kind), r.name,
         (if (r.kind == "cast") "Google Cast" else "UPnP / OpenHome") + " · " + r.host, false, 0, r) }
 
     // Khoá thẻ đang dùng: thiết bị đã lưu có thể khớp một thiết bị cắm lại với địa chỉ khác → dùng khoá của thiết bị khớp
@@ -144,7 +147,7 @@ fun OutputPage(onNav: (Screen) -> Unit) {
                 T("File gốc được gửi nguyên bản (không chuyển mã) qua Wi-Fi/LAN; thiết bị nhận tự giải mã. Thanh âm lượng của ${if (Device.tv) "TV" else "máy"} không ảnh hưởng.", 16, C.Text, lines = 4)
             }
         } else {
-            Tag(if (hires) "Yêu cầu đầu ra float 32-bit" else "PCM 16-bit")
+            Tag(outputTag(hires, exclusiveFmt))
             // Chế độ PCM
             SectionLabel("CHẾ ĐỘ PCM")
             OptionCard(Icons.Outlined.GraphicEq, "Tương thích (PCM 16-bit)", "Chế độ tương thích, ổn định nhất — mọi thiết bị đều ra tiếng. Dữ liệu 24-bit bị hạ xuống 16-bit.", !hires) { hires = false; commit() }
@@ -182,7 +185,13 @@ fun OutputPage(onNav: (Screen) -> Unit) {
         }
     }
     pending?.let { p ->
-        androidx.compose.ui.window.Dialog(onDismissRequest = { pending = null }, properties = androidx.compose.ui.window.DialogProperties(usePlatformDefaultWidth = false)) {
+        val choose = {
+            pending = null
+            if (p.tv) { dev = p.devKey; commit(); if (remote != null) Playback.setTarget(null) } else p.r?.let { Playback.setTarget(it) }
+            Unit
+        }
+        if (!Device.tv) PromptDialog("Chọn đầu ra này?", p.title + "\n" + p.sub, "Chọn", choose, { pending = null }, secondary = "Huỷ")
+        else androidx.compose.ui.window.Dialog(onDismissRequest = { pending = null }, properties = androidx.compose.ui.window.DialogProperties(usePlatformDefaultWidth = false)) {
             val ok = remember { FocusRequester() }
             LaunchedEffect(Unit) { runCatching { ok.requestFocus() } }
             val sm = !compact
@@ -196,13 +205,14 @@ fun OutputPage(onNav: (Screen) -> Unit) {
                 T(p.sub, if (sm) 12 else 15, C.Muted, lines = 2)
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp, Alignment.End)) {
                     Focusable({ pending = null }) { T("Huỷ", if (sm) 14 else 18, C.Muted, Modifier.padding(if (sm) 18.dp else 24.dp, if (sm) 7.dp else 10.dp), bold = true) }
-                    Focusable({
-                        pending = null
-                        if (p.tv) { dev = p.devKey; commit(); if (remote != null) Playback.setTarget(null) } else p.r?.let { Playback.setTarget(it) }
-                    }, requester = ok) { T("Chọn", if (sm) 14 else 18, C.Gold, Modifier.padding(if (sm) 18.dp else 24.dp, if (sm) 7.dp else 10.dp), bold = true) }
+                    Focusable(choose, requester = ok) { T("Chọn", if (sm) 14 else 18, C.Gold, Modifier.padding(if (sm) 18.dp else 24.dp, if (sm) 7.dp else 10.dp), bold = true) }
                 }
             }
         }
     }
 
 }
+
+/** Nhãn đầu panel: khi đang có phiên USB độc quyền thì theo DAC thật, không theo cài đặt Hi-Res. */
+internal fun outputTag(hires: Boolean, exclusiveFmt: String?): String =
+    if (exclusiveFmt != null) "USB độc quyền · $exclusiveFmt" else if (hires) "Yêu cầu đầu ra float 32-bit" else "PCM 16-bit"

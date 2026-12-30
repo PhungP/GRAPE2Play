@@ -19,10 +19,10 @@ object AudioSettings {
     var usbExcl: Boolean
         get() = ::sp.isInitialized && sp.getBoolean("usbExcl", false)
         set(v) { sp.edit().putBoolean("usbExcl", v).apply() }
-    /** P2.2: mức gain cố định (dB) của đường độc quyền, kẹp -50..-20 (native cũng kẹp <= -20). Mặc định -30. */
+    /** P2.2: mức gain cố định (dB) của đường độc quyền, kẹp -50..-15 (native cũng kẹp <= -15). Mặc định -30. */
     var usbExclDb: Int
-        get() = if (::sp.isInitialized) sp.getInt("usbExclDb", -40).coerceIn(-50, -20) else -40
-        set(v) { sp.edit().putInt("usbExclDb", v.coerceIn(-50, -20)).apply() }
+        get() = if (::sp.isInitialized) sp.getInt("usbExclDb", -40).coerceIn(ExclusiveLevel.MIN_DB, ExclusiveLevel.MAX_DB) else ExclusiveLevel.DEFAULT_DB
+        set(v) { sp.edit().putInt("usbExclDb", ExclusiveLevel.clamp(v)).apply() }
 
     /** false = PCM 16-bit (tương thích, mặc định); true = giữ 24-bit dạng float 32-bit. */
     var hires: Boolean

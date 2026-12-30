@@ -45,6 +45,7 @@ public class ExclusiveAudioSinkTests {
     final List<FakeWriter> writers = new ArrayList<>();
     int writerCap = 1000; boolean failOpen = false;
     AudioSink fallback; ExclusiveAudioSink sink;
+    final List<String> paths = new ArrayList<>();         // lý do đi đường thường sau mỗi lần chọn (null = độc quyền)
 
     @Before public void setUp() {
         fallback = (AudioSink) Proxy.newProxyInstance(AudioSink.class.getClassLoader(), new Class[] {AudioSink.class}, (p, m, a) -> {
@@ -57,7 +58,7 @@ public class ExclusiveAudioSinkTests {
         });
         sink = new ExclusiveAudioSink(fallback, () -> why, (rate, bps) -> {
             if (failOpen) return null; opened.add(rate); openedBps.add(bps); FakeWriter w = new FakeWriter(writerCap, 2 * bps); writers.add(w); return w;
-        }, s -> Unit.INSTANCE);
+        }, s -> Unit.INSTANCE, w -> { paths.add(w); return Unit.INSTANCE; });
     }
 
     static Format fmt(int enc, int ch, int rate) {
@@ -115,7 +116,8 @@ public class ExclusiveAudioSinkTests {
     }
 
     @Test public void pausePlayControlsHold() throws Exception {
-        sink.configure(pcm16(48000), 0, null); sink.play(); assertFalse(w0().hold);
+        sink.configure(pcm16(48000), 0, null); sink.play(); assertTrue("chưa có dữ liệu: còn giữ", w0().hold);
+        sink.handleBuffer(frames(0, 50), 0, 1); assertFalse(w0().hold);
         sink.pause(); assertTrue(w0().hold); assertFalse("không đụng AudioTrack khi đang độc quyền", fbHas("play") || fbHas("pause"));
     }
 
@@ -142,8 +144,19 @@ public class ExclusiveAudioSinkTests {
     }
 
     @Test public void idleSwitchToFallbackClosesWriter() throws Exception {
-        sink.play(); sink.configure(pcm16(44100), 0, null); sink.configure(fmt(C.ENCODING_PCM_24BIT, 2, 192000), 0, null);
+        sink.play(); sink.configure(pcm16(44100), 0, null); sink.configure(fmt(C.ENCODING_PCM_24BIT, 2, 176400), 0, null);
         assertTrue(w0().closed); assertTrue(fbHas("configure"));
+    }
+
+    @Test public void reportsNormalPathForDsdRateAndOpenFailure() throws Exception {
+        sink.play(); sink.configure(pcm16(44100), 0, null);
+        assertNull(paths.get(paths.size() - 1));
+        sink.configure(fmt(C.ENCODING_PCM_24BIT, 2, 176400), 0, null);   // DSD chuyển sang PCM
+        assertNotNull(paths.get(paths.size() - 1));
+        sink.configure(pcm16(44100), 0, null);
+        assertNull(paths.get(paths.size() - 1));
+        failOpen = true; sink.configure(pcm16(48000), 0, null);
+        assertNotNull(paths.get(paths.size() - 1));
     }
 
     @Test public void resetAndReleaseCloseWriter() throws Exception {
@@ -163,6 +176,20 @@ public class ExclusiveAudioSinkTests {
     }
 
     static Format pcm24(int rate) { return fmt(C.ENCODING_PCM_24BIT, 2, rate); }
+
+    @Test public void stays_heldUntilFirstDataAfterOpenAndFlush() throws Exception {
+        sink.play(); sink.configure(pcm16(44100), 0, null);
+        assertTrue(w0().hold);
+        assertTrue(sink.handleBuffer(frames(0, 50), 0, 1)); assertFalse(w0().hold);
+        sink.flush(); assertTrue(w0().hold);
+        assertTrue(sink.handleBuffer(frames(0, 50), 0, 1)); assertFalse(w0().hold);
+    }
+
+    @Test public void uses192kOnlyFor24bit() throws Exception {
+        sink.play(); sink.configure(pcm24(192000), 0, null);
+        assertEquals(java.util.Collections.singletonList(192000), opened);
+        assertEquals(java.util.Collections.singletonList(3), openedBps);
+    }
 
     @Test public void uses24bitAnd96k() throws Exception {
         sink.play(); sink.configure(pcm24(96000), 0, null);
@@ -186,9 +213,10 @@ public class ExclusiveAudioSinkTests {
     }
 
     @Test public void flushFadesOutBeforeClearingAndRestoresHold() throws Exception {
-        sink.configure(pcm16(44100), 0, null); sink.play(); w0().ops.clear();
-        sink.flush(); assertEquals(List.of("hold", "flush", "release"), w0().ops);
-        sink.pause(); w0().ops.clear(); sink.flush(); assertEquals("đang pause: vẫn giữ sau flush", List.of("hold", "flush", "hold"), w0().ops);
+        sink.configure(pcm16(44100), 0, null); sink.play(); sink.handleBuffer(frames(0, 50), 0, 1); w0().ops.clear();
+        sink.flush(); assertEquals(List.of("hold", "flush"), w0().ops);
+        sink.handleBuffer(frames(0, 50), 0, 1); assertEquals("có dữ liệu mới thì thả", List.of("hold", "flush", "release"), w0().ops);
+        sink.pause(); w0().ops.clear(); sink.flush(); assertEquals("đang pause: vẫn giữ sau flush", List.of("hold", "flush"), w0().ops); assertTrue(w0().hold);
     }
 
     // ---- P2.2 mở chậm: chưa bấm phát thì KHÔNG mở phiên USB ----

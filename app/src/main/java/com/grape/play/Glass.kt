@@ -23,15 +23,15 @@ object HiEnd {
     /** Đen thuần chỉ cho nền gốc (AMOLED tắt điểm ảnh); DeepBlack giữ cho chữ/biểu tượng trên nền vàng. */
     val PureBlack = Color(0xFF000000)
     val DeepBlack = Color(0xFF080808)
-    val Graphite = Color(0xFF191919)
+    val Graphite = tune(Color(0xFF191919))
     // Bảng v3.8.5: bão hòa vàng +~10% (giữ nguyên sắc độ), chữ/bạc sáng hơn ~10% so với nền để tăng tương phản.
-    val Champagne = Color(0xFFEAC25C)   // trước: D9B96C (sáng hơn theo ảnh mẫu)
-    val WarmGold = Color(0xFFF8D97E)    // trước: EACB82
-    val MutedGold = Color(0xFF9C8040)   // trước: 806B40
-    val Silver = Color(0xFFB7B5AF)      // trước: A9A7A2
-    val TextMain = Color(0xFFFAF7EF)    // trước: F3F0E8
+    val Champagne = tune(Color(0xFFEAC25C))   // trước: D9B96C (sáng hơn theo ảnh mẫu)
+    val WarmGold = tune(Color(0xFFF8D97E))    // trước: EACB82
+    val MutedGold = tune(Color(0xFF9C8040))   // trước: 806B40
+    val Silver = tune(Color(0xFFB7B5AF))      // trước: A9A7A2
+    val TextMain = tune(Color(0xFFFAF7EF))    // trước: F3F0E8
     /** Vàng chuyển sắc dùng cho thanh tiến trình, nút Phát/Dừng. */
-    val GoldBrush: Brush get() = Brush.horizontalGradient(listOf(Color(0xFFC79A3E), Champagne, WarmGold))   // v3.8.7: đầu thanh vàng đậm ấm (không còn nâu xám) như ảnh mẫu
+    val GoldBrush: Brush get() = Brush.horizontalGradient(listOf(tune(Color(0xFFC79A3E)), Champagne, WarmGold))   // v3.8.7: đầu thanh vàng đậm ấm (không còn nâu xám) như ảnh mẫu
     /** Viền + nền nút/phân đoạn đang chọn (viên thuốc vàng như ảnh mẫu). */
     val SelFill: Brush get() = Brush.verticalGradient(listOf(Color(0x66E2B04A), Color(0x33B98425)))
     val SelStroke: Brush get() = Brush.linearGradient(listOf(Color(0xFFF8D97E), Color(0x99C79A3E), Color(0xFFEAC25C)))
@@ -49,10 +49,28 @@ object GlassTheme {
         if (sp != null) return
         val p = ctx.getSharedPreferences("glass", android.content.Context.MODE_PRIVATE)
         sp = p
+        classic.value = p.getBoolean("nowClassic", false)
+        infoScroll.value = p.getBoolean("infoScroll", false)
+        hideMenuDefault.value = p.getBoolean("hideMenuDefault", true)
+        hideMenuClassic.value = p.getBoolean("hideMenuClassic", false)
         lite.value = if (p.contains("lite")) p.getBoolean("lite", false)
             else (ctx.getSystemService(android.content.Context.ACTIVITY_SERVICE) as? android.app.ActivityManager)?.isLowRamDevice == true
     }
     fun setLite(v: Boolean) { lite.value = v; sp?.edit()?.putBoolean("lite", v)?.apply() }
+    /** Điện thoại, máy tính bảng: màn Đang phát Classic (bố cục bản 3.9.3-rc11) thay cho mặc định (nút Bit-perfect trên thanh dock). */
+    val classic = androidx.compose.runtime.mutableStateOf(false)
+    fun setClassic(v: Boolean) { classic.value = v; sp?.edit()?.putBoolean("nowClassic", v)?.apply() }
+    /** Màn Đang phát mặc định: cho dòng ca sỹ · album chạy chữ khi quá dài (mặc định tắt). */
+    /** Thanh menu ở màn Đang phát: true = ẩn (phương án B), false = thu gọn còn biểu tượng (phương án A). Mỗi bố cục nhớ riêng. */
+    val hideMenuDefault = androidx.compose.runtime.mutableStateOf(true)
+    val hideMenuClassic = androidx.compose.runtime.mutableStateOf(false)
+    val hideMenu: Boolean get() = if (classic.value) hideMenuClassic.value else hideMenuDefault.value
+    fun setHideMenu(v: Boolean) {
+        if (classic.value) { hideMenuClassic.value = v; sp?.edit()?.putBoolean("hideMenuClassic", v)?.apply() }
+        else { hideMenuDefault.value = v; sp?.edit()?.putBoolean("hideMenuDefault", v)?.apply() }
+    }
+    val infoScroll = androidx.compose.runtime.mutableStateOf(false)
+    fun setInfoScroll(v: Boolean) { infoScroll.value = v; sp?.edit()?.putBoolean("infoScroll", v)?.apply() }
     val palette: Palette get() = pal
     val base: Color get() = HiEnd.PureBlack
     val on: Boolean get() = Themes.style.value == ID

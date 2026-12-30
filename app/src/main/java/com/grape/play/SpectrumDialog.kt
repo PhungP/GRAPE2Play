@@ -249,6 +249,10 @@ fun SpectrumDialog(onClose: () -> Unit) {
 /** Xác nhận thoát: dừng nhạc và đóng app. */
 @Composable
 fun ExitDialog(onStay: () -> Unit, onExit: () -> Unit) {
+    if (!Device.tv) {
+        PromptDialog("Thoát GRAPE2Play?", "Nhạc đang phát sẽ dừng và app sẽ đóng.", "Thoát", onExit, onStay, secondary = "Ở lại")
+        return
+    }
     val stay = remember { FocusRequester() }
     LaunchedEffect(Unit) { runCatching { stay.requestFocus() } }
     Dialog(onDismissRequest = onStay, properties = DialogProperties(usePlatformDefaultWidth = false)) {

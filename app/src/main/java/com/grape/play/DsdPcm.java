@@ -96,6 +96,39 @@ public final class DsdPcm implements PcmStream {
         throw new IOException("Không phải DSD");
     }
 
+    private static final int MAX_PICTURE_TAG = 8 << 20;
+
+    /** Ảnh bìa nhúng trong thẻ ID3v2 (khung APIC): DSF trỏ tới thẻ từ header, DFF để trong chunk "ID3 " cấp ngoài cùng. null = không có ảnh. */
+    public static byte[] readPicture(ByteSource s) throws IOException {
+        byte[] h = new byte[28];
+        if (s.readAt(0, h, 0, h.length) < h.length) return null;
+        long len = s.length(), pos = 0;
+        if (h[0] == 'D' && h[1] == 'S' && h[2] == 'D' && h[3] == ' ') pos = le64(h, 20);
+        else if (h[0] == 'F' && h[1] == 'R' && h[2] == 'M' && h[3] == '8') {
+            byte[] ch = new byte[12];
+            long p = 16;
+            for (int i = 0; i < 64 && p >= 16 && p + 12 <= len; i++) {
+                readFully(s, p, ch, 0, 12);
+                long size = be64(ch, 4);
+                if (ch[0] == 'I' && ch[1] == 'D' && ch[2] == '3' && ch[3] == ' ') { pos = p + 12; break; }
+                if (size < 0 || size > len) break;
+                p += 12 + size + (size & 1);
+            }
+        }
+        if (pos <= 0 || pos + 10 > len) return null;
+        byte[] head = new byte[10];
+        readFully(s, pos, head, 0, 10);
+        if (!(head[0] == 'I' && head[1] == 'D' && head[2] == '3')) return null;
+        int size = ((head[6] & 0x7f) << 21) | ((head[7] & 0x7f) << 14) | ((head[8] & 0x7f) << 7) | (head[9] & 0x7f);
+        long total = Math.min(10L + size, len - pos);
+        if (total > MAX_PICTURE_TAG) return null;
+        byte[] tag = new byte[(int) total];
+        readFully(s, pos, tag, 0, tag.length);
+        WavMeta.Meta m = new WavMeta.Meta();
+        WavMeta.readId3(tag, m, true);
+        return m.picture;
+    }
+
     /** Thẻ ID3v2 (DSF để ở cuối file): chỉ lấy tiêu đề, nghệ sĩ, album, thể loại. */
     private static void readId3(ByteSource s, long pos, Meta m) throws IOException {
         byte[] h = new byte[10];

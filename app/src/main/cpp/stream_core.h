@@ -74,7 +74,7 @@ private:
 };
 
 // P2.2: gain tối đa cho nhạc thật (so với file gốc). Cứng, bất kể tham số. Chốt chính thức ở P2.4.
-constexpr double kMaxMusicGainDb = -20.0;
+constexpr double kMaxMusicGainDb = -15.0;
 constexpr double kMinMusicGainDb = -60.0;   // P2.4: sàn của mức chỉnh bằng phím âm lượng
 
 // Kết quả điền một URB; gen dùng để loại URB cũ (phát trước flush) khỏi đồng hồ vị trí.
@@ -128,11 +128,20 @@ public:
         gainOn_ = channels >= 1 && (bytesPerSample == 2 || bytesPerSample == 3) && fb_ == channels * bytesPerSample;
     }
     bool gainEnabled() const { return gainOn_; }
+    // Bit-perfect: gain đúng 1,0 (mẫu ra == mẫu vào khi không fade); mức nghe do âm lượng phần cứng của DAC. Gọi ngay sau enableGain, trước khi chạy luồng.
+    void enableUnity() { if (!gainOn_) return; unity_ = true; gain_ = 1.0; gainTarget_.store(1.0f, std::memory_order_relaxed); }
     // P2.4: đổi mức khi đang phát (gọi từ luồng bất kỳ). Luôn bị kẹp vào [kMinMusicGainDb, kMaxMusicGainDb]; lõi tự làm mượt.
     void setGainDb(double db) {
+        if (unity_) return;
         if (!(db == db)) db = kMinMusicGainDb;
         db = std::max(kMinMusicGainDb, std::min(db, kMaxMusicGainDb));
         gainTarget_.store(float(std::pow(10.0, db / 20.0)), std::memory_order_relaxed);
+    }
+    // Phản hồi của DAC bất đồng bộ (16.16 khung mỗi vi khung). Giá trị lệch quá 1% so với danh định bị bỏ qua. Chỉ gọi trên luồng điền URB.
+    bool setFeedbackQ16(uint32_t v) {
+        const uint32_t nom = uint32_t((uint64_t(rate_) << 16) / 8000);
+        if (v < nom - nom / 100 || v > nom + nom / 100) return false;
+        plan_.fbQ16 = v; return true;
     }
     void setHold(bool v) { hold_.store(v, std::memory_order_relaxed); }
     bool heldSilent() const { return heldSilent_.load(std::memory_order_relaxed); }   // true khi đã fade-out xong và đang không đọc ring
@@ -174,7 +183,7 @@ private:
     uint32_t underrunEvents_ = 0;
     std::atomic<bool> expectSilence_{false};
     std::atomic<uint64_t> pos_{0};
-    bool gainOn_ = false; uint32_t chan_ = 0, bps_ = 0; double gain_ = 0.0, gstep_ = 0.0, step_ = 1.0, ramp_ = 0.0;
+    bool gainOn_ = false, unity_ = false; uint32_t chan_ = 0, bps_ = 0; double gain_ = 0.0, gstep_ = 0.0, step_ = 1.0, ramp_ = 0.0;
     std::atomic<float> gainTarget_{0.0f};
     std::atomic<bool> hold_{false}, heldSilent_{false};
 };

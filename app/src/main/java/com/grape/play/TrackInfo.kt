@@ -86,7 +86,7 @@ fun TrackInfoDialog(onClose: () -> Unit) {
             InfoRow("Dung lượng", "File size", if (t.size > 0) "%.1f MB".format(Locale.US, t.size / 1048576.0) else "")
             InfoRow("Ngày sửa", "Modified", if (t.mtime > 0) SimpleDateFormat("yyyy-MM-dd HH:mm", Locale.US).format(Date(t.mtime)) else "")
             InfoRow("Nguồn", "Source", t.sourceName)
-            InfoRow("Tên file", "File name", t.path.substringAfterLast('/').substringBefore('?'))
+            InfoRow("Tên file", "File name", t.file.ifEmpty { t.path.substringAfterLast('/').substringBefore('?') })
             InfoRow("Đường dẫn", "Path", AppLog.safe(t.path.substringBeforeLast('/', "")))
         }
         // Ô lời: chỉ hiện khi bài CÓ lời (thu nhỏ); không có lời (hoặc đang đọc) thì bỏ hẳn, không chiếm chỗ

@@ -57,6 +57,20 @@ fun LogDialog(onClose: () -> Unit) {
         while (true) { delay(2000); lines = AppLog.tail(40) }
     }
 
+    if (!Device.tv) {
+        PhoneCard(onClose) {
+            DialogTitle("Nhật ký sử dụng ứng dụng")
+            LogBox(lines, compact = true, size = 11, empty = 14)
+            if (msg.isNotEmpty()) DialogText(msg)
+            DialogText("Email nhà phát triển: ${AppLog.DEV_EMAIL}")
+            GoldButton("Gửi") { msg = AppLog.share(ctx).orEmpty() }
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                TextAction("Xoá", Modifier.weight(1f)) { AppLog.clear(); lines = AppLog.tail(40); msg = "Đã xoá nhật ký." }
+                TextAction("Đóng", Modifier.weight(1f), onClick = onClose)
+            }
+        }
+        return
+    }
     Dialog(onDismissRequest = onClose, properties = DialogProperties(usePlatformDefaultWidth = false)) {
         Column(
             (if (compact) Modifier.dlgW(620) else Modifier.dlgFrac(0.5f)).clip(RoundedCornerShape(14.dp)).background(C.Dlg)
@@ -65,14 +79,7 @@ fun LogDialog(onClose: () -> Unit) {
         ) {
             T("NHẬT KÝ LỖI", f(13), C.Muted, spaced = true)
             T("Nhật ký sử dụng ứng dụng", f(26), serif = true, bold = true, lines = 2)
-            Box(Modifier.fillMaxWidth().height(if (compact) 220.dp else 260.dp).clip(RoundedCornerShape(8.dp)).background(C.Inset).border(1.dp, C.Line, RoundedCornerShape(8.dp)).padding(8.dp)) {
-                val sc = rememberScrollState()
-                LaunchedEffect(lines.size) { sc.scrollTo(sc.maxValue) }
-                Column(Modifier.verticalScroll(sc)) {
-                    if (lines.isEmpty()) T("Chưa có dòng nhật ký nào.", f(15), C.Muted)
-                    for (l in lines) Text(l, color = if (" E/" in l) C.Gold else C.Muted, fontSize = (if (compact) 11 else f(12)).sp, fontFamily = FontFamily.Monospace, lineHeight = (if (compact) 14 else f(15)).sp)
-                }
-            }
+            LogBox(lines, compact, f(12), f(15))
             if (!compact) {
                 val u = url
                 if (u != null) {
@@ -89,6 +96,18 @@ fun LogDialog(onClose: () -> Unit) {
                 }
                 Focusable(onClose, requester = first) { T("Đóng", f(18), C.Gold, Modifier.padding(if (big) 22.dp else 14.dp, if (big) 10.dp else 6.dp), bold = true) }
             }
+        }
+    }
+}
+
+@Composable
+private fun LogBox(lines: List<String>, compact: Boolean, size: Int, empty: Int) {
+    Box(Modifier.fillMaxWidth().height(if (compact) 220.dp else 260.dp).clip(RoundedCornerShape(8.dp)).background(C.Inset).border(1.dp, C.Line, RoundedCornerShape(8.dp)).padding(8.dp)) {
+        val sc = rememberScrollState()
+        LaunchedEffect(lines.size) { sc.scrollTo(sc.maxValue) }
+        Column(Modifier.verticalScroll(sc)) {
+            if (lines.isEmpty()) T("Chưa có dòng nhật ký nào.", empty, C.Muted)
+            for (l in lines) Text(l, color = if (" E/" in l) C.Gold else C.Muted, fontSize = (if (compact) 11 else size).sp, fontFamily = FontFamily.Monospace, lineHeight = (if (compact) 14 else empty).sp)
         }
     }
 }

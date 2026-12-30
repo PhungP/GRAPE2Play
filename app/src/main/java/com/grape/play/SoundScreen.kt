@@ -1,6 +1,7 @@
 @file:OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
 package com.grape.play
 
+import androidx.compose.ui.draw.alpha
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -77,7 +78,7 @@ fun Card(modifier: Modifier = Modifier, content: @Composable ColumnScope.() -> U
 
 @Composable
 fun Opt(text: String, sel: Boolean, modifier: Modifier = Modifier, onClick: () -> Unit) =
-    Focusable(onClick, modifier, RoundedCornerShape(8.dp), selected = sel) { T((if (Themes.style.value == 5) (if (sel) "◆ " else "◇ ") else if (sel) "● " else "○ ") + text, 18, if (sel) C.Gold else C.Text, Modifier.padding(14.dp, 9.dp)) }
+    Focusable(onClick, modifier, RoundedCornerShape(8.dp), selected = sel) { T((if (Themes.style.value == 5) (if (sel) "◆ " else "◇ ") else if (sel) "● " else "○ ") + text, 18, if (sel) C.Gold else C.Text, Modifier.padding(14.dp, 9.dp), lines = if (Device.tv) 1 else 2) }
 
 @Composable
 fun ThemeCard() {
@@ -96,7 +97,7 @@ fun ThemeCard() {
 /** Một nơi duy nhất chọn giao diện (Mặc định, Nhôm phay xước, Robot / Sci-Fi, Cổ điển) + thẻ tuỳ biến riêng của giao diện đó. */
 @Composable
 fun AppearanceCards() {
-    if (!Device.tv) { GlassStyleCard(); return }   // điện thoại: một giao diện duy nhất, không có lựa chọn quay lại cổ điển
+    if (!Device.tv) { NowLayoutCard(); GlassStyleCard(); return }   // điện thoại: một giao diện duy nhất, chỉ chọn bố cục màn Đang phát
     StyleCard()
     when (Themes.style.value) {
         4 -> AluStyleCard()
@@ -109,6 +110,31 @@ fun AppearanceCards() {
 
 @Composable
 private fun ThemeNone() {}
+
+@Composable
+private fun NowLayoutCard() {
+    val classic by GlassTheme.classic
+    val scrollInfo by GlassTheme.infoScroll
+    Card {
+        T("MÀN ĐANG PHÁT", 13, C.Muted, spaced = true)
+        FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+            Opt("Mặc định", !classic) { GlassTheme.setClassic(false) }
+            Opt("Classic", classic) { GlassTheme.setClassic(true) }
+        }
+        T("Mặc định: nút Bit-perfect nằm trên thanh dưới, thanh âm lượng DAC hiện ngay trên đó khi đang chạy. Classic: huy hiệu Bit-perfect cạnh thông tin file.", 14, C.Muted, lines = 3)
+        T("THANH MENU Ở MÀN ĐANG PHÁT", 13, C.Muted, spaced = true)
+        FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+            Opt("Thu gọn", !GlassTheme.hideMenu) { GlassTheme.setHideMenu(false) }
+            Opt("Ẩn", GlassTheme.hideMenu) { GlassTheme.setHideMenu(true) }
+        }
+        T("Ẩn: về Thư viện bằng nút ⌄ ở góc ảnh bìa hoặc vuốt ảnh bìa xuống; Cài đặt mở từ màn Thư viện. Mặc định và Classic nhớ lựa chọn riêng. Chỉ áp dụng khi cầm dọc.", 14, C.Muted, lines = 4)
+        T("CHỮ CHẠY DÒNG CA SỸ · ALBUM", 13, C.Muted, spaced = true)
+        FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+            Opt("Bật", scrollInfo) { GlassTheme.setInfoScroll(true) }
+            Opt("Tắt", !scrollInfo) { GlassTheme.setInfoScroll(false) }
+        }
+    }
+}
 
 @Composable
 private fun GlassStyleCard() {
@@ -216,14 +242,14 @@ fun DsdCard() {
             Opt("88.2 kHz", rate == 88200) { rate = 88200; AudioSettings.dsdRate = 88200; AudioSettings.resetDsdLimits() }
             Opt("176.4 kHz", rate == 176400) { rate = 176400; AudioSettings.dsdRate = 176400; AudioSettings.resetDsdLimits() }
         }
-        T("Cổng quang S/PDIF thường chỉ nhận tới 48 kHz. Nếu đầu ra không nhận tốc độ đã chọn, app tự hạ xuống mức thấp hơn cho riêng đầu ra đó và phát lại. Áp dụng từ bài kế tiếp.", 14, C.Muted, lines = 2)
+        T("Cổng quang S/PDIF thường chỉ nhận tới 48 kHz. Nếu đầu ra không nhận tốc độ đã chọn, app tự hạ xuống mức thấp hơn cho riêng đầu ra đó và phát lại. Áp dụng từ bài kế tiếp.", 14, C.Muted, lines = if (Device.tv) 2 else 8)
         Spacer(Modifier.height(10.dp))
-        T("KHI PHÁT TỚI THIẾT BỊ UPnP (WiiM, Network Player…)", 13, C.Muted, spaced = true)
+        T("KHI PHÁT TỚI THIẾT BỊ UPnP (WiiM, Network Player…)", 13, C.Muted, spaced = true, lines = if (Device.tv) 1 else 3)
         FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
             Opt("Gửi file DSD gốc", dsdMode == AudioSettings.DSD_RAW) { if (dsdMode != AudioSettings.DSD_RAW) { dsdMode = AudioSettings.DSD_RAW; AudioSettings.dsdRemote = AudioSettings.DSD_RAW; Playback.reloadRemoteDsd() } }
             Opt("DoP (DSD64 → PCM 24-bit/176,4 kHz)", dsdMode == AudioSettings.DSD_DOP) { if (dsdMode != AudioSettings.DSD_DOP) { dsdMode = AudioSettings.DSD_DOP; AudioSettings.dsdRemote = AudioSettings.DSD_DOP; Playback.reloadRemoteDsd() } }
         }
-        T("DoP gói nguyên bit DSD64 vào PCM để thiết bị chuyển tiếp cho DAC ngoài tự giải mã DSD (WiiM Ultra không giải mã DSD gốc, chỉ chuyển sang PCM). Cần DAC hỗ trợ DoP, tắt EQ và để âm lượng thiết bị 100%. DAC không hỗ trợ DoP sẽ phát tiếng nhiễu rất to: hạ âm lượng trước khi thử. Chỉ áp dụng cho DSD64; DSD128 trở lên vẫn gửi file gốc. Đổi chế độ khi đang phát: bài hiện tại tự nạp lại ngay theo chế độ mới.", 14, C.Muted, lines = 6)
+        T("DoP gói nguyên bit DSD64 vào PCM để thiết bị chuyển tiếp cho DAC ngoài tự giải mã DSD (WiiM Ultra không giải mã DSD gốc, chỉ chuyển sang PCM). Cần DAC hỗ trợ DoP, tắt EQ và để âm lượng thiết bị 100%. DAC không hỗ trợ DoP sẽ phát tiếng nhiễu rất to: hạ âm lượng trước khi thử. Chỉ áp dụng cho DSD64; DSD128 trở lên vẫn gửi file gốc. Đổi chế độ khi đang phát: bài hiện tại tự nạp lại ngay theo chế độ mới.", 14, C.Muted, lines = if (Device.tv) 6 else 16)
     }
 }
 
@@ -277,16 +303,18 @@ private fun RawText(s: String, c: Color) = androidx.compose.material3.Text(s, co
 // ---------------------------------------------------------------- EQ
 @Composable
 private fun EqPanel(modifier: Modifier) {
+    val locked by DspParams.locked.collectAsState()
     val on by DspParams.on.collectAsState()
     val bands by DspParams.bands.collectAsState()
     val bal by DspParams.balance.collectAsState()
     val pre by DspParams.preamp.collectAsState()
     val labels = listOf("31", "62", "125", "250", "500", "1k", "2k", "4k", "8k", "16k")
-    Column((if (Themes.style.value == 5) modifier.sfPanel() else modifier.clip(RoundedCornerShape(12.dp)).background(C.Panel).border(1.dp, C.Line, RoundedCornerShape(12.dp))).padding(24.dp).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+    Column((if (Themes.style.value == 5) modifier.sfPanel() else modifier.clip(RoundedCornerShape(12.dp)).background(C.Panel).border(1.dp, C.Line, RoundedCornerShape(12.dp))).alpha(if (locked) 0.45f else 1f).padding(24.dp).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(12.dp)) {
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
             T("BỘ CÂN BẰNG (EQ)", 13, C.Muted, spaced = true)
             Focusable({ DspParams.setOn(!on) }, shape = RoundedCornerShape(8.dp)) { T((if (on) "● " else "○ ") + "Bật bộ cân bằng", 18, if (on) C.Gold else C.Text, Modifier.padding(14.dp, 8.dp)) }
         }
+        if (locked) EqLockNotice()
         EqWarning(on, bands, pre)
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
             val names = listOf("Phẳng", "Ấm", "Giọng hát", "Trầm+")
@@ -482,4 +510,9 @@ private fun AboutRow(label: String, value: String, phone: Boolean = false) {
         T(label, if (phone) 11 else 10, C.Muted, spaced = true)
         T(value, if (phone) 15 else 12, C.Text, bold = !phone, lines = 2)
     }
+}
+
+@Composable
+fun EqLockNotice() {
+    T(if (Lang.en.value) "Bit-perfect is on: EQ is locked" else "Đang bật Bit-perfect: EQ bị khoá", 17, C.Gold, bold = true)
 }

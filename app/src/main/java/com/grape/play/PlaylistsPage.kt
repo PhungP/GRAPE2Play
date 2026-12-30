@@ -1,3 +1,4 @@
+@file:OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
 package com.grape.play
 
 import androidx.compose.foundation.background
@@ -107,7 +108,7 @@ fun TrackPickerDialog(all: List<Track>, already: Set<String>, playlistName: Stri
     LaunchedEffect(firstPath) { if (firstPath != null) repeat(3) { delay(300); runCatching { firstRow.requestFocus() } } }   // cửa sổ hộp thoại cần vài khung hình mới nhận được tiêu điểm
     Dialog(onDismissRequest = onClose, properties = DialogProperties(usePlatformDefaultWidth = false)) {
         Column(
-            Modifier.dlgFrac(0.82f).dlgHFrac(0.94f).clip(RoundedCornerShape(14.dp)).background(C.Dlg).border(1.dp, C.Line, RoundedCornerShape(14.dp)).padding(14.dp, 10.dp),
+            Modifier.dlgFrac(if (LocalCompact.current) 0.95f else 0.82f).dlgHFrac(0.94f).clip(RoundedCornerShape(14.dp)).background(C.Dlg).border(1.dp, C.Line, RoundedCornerShape(14.dp)).padding(14.dp, 10.dp),
             verticalArrangement = Arrangement.spacedBy(3.dp),
         ) {
             T("THÊM BÀI VÀO “${playlistName.uppercase()}”", 10, C.Muted, spaced = true, lines = 1)
@@ -121,7 +122,8 @@ fun TrackPickerDialog(all: List<Track>, already: Set<String>, playlistName: Stri
                 } + if (!review && sel.size() > 0) " · đã chọn ${sel.size()}" + (if (hidden > 0) " ($hidden nằm ngoài kết quả này)" else "") else "",
                 11, C.Muted, lines = 2,
             )
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+            // Xuống dòng khi không đủ chỗ: trên điện thoại một hàng làm mất nút "Chọn hết" / "Bỏ chọn".
+            FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                 Focusable({ scopePick = "genre" }, selected = sGenre.isNotEmpty()) { T(if (sGenre.isEmpty()) "Thể loại ▾" else "Thể loại: $sGenre ▾", 12, if (sGenre.isEmpty()) C.Text else C.Gold, Modifier.padding(10.dp, 4.dp), lines = 1) }
                 Focusable({ scopePick = "artist" }, selected = sArtist.isNotEmpty()) { T(if (sArtist.isEmpty()) "Nghệ sĩ ▾" else "Nghệ sĩ: $sArtist ▾", 12, if (sArtist.isEmpty()) C.Text else C.Gold, Modifier.padding(10.dp, 4.dp), lines = 1) }
                 if (sGenre.isNotEmpty() || sArtist.isNotEmpty()) Focusable({ sGenre = ""; sArtist = "" }) { T("✕ Bỏ lọc", 12, C.Gold, Modifier.padding(10.dp, 4.dp)) }

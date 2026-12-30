@@ -10,7 +10,7 @@
 App ghi âm thanh trực tiếp tới USB DAC (usbfs, bỏ qua AudioTrack) cho nhạc thật 16/24-bit ở 44,1/48/96 kHz. **Chỉ DAC có VID:PID 06cb:1594** (Synaptics CX31993). DAC khác, định dạng khác, EQ bật, Android TV: tự dùng AudioTrack.
 
 ## Không phải
-- Không phải bit-perfect: có gain mềm, mức nghe cố định trong -50…-20 dB (mặc định -40 dB mỗi phiên).
+- Không phải bit-perfect: có gain mềm, mức nghe cố định trong -50…-15 dB (mặc định -40 dB mỗi phiên).
 - Chưa "Hardware Verified". Chưa thử trên nhiều máy/DAC. Chưa chạy dài hơn vài chục phút liên tục trên nhiều thiết bị.
 - Máy có thể **nóng hơn bình thường** (luồng USB chạy liên tục): nếu nóng, tắt tính năng.
 
@@ -27,7 +27,7 @@ App ghi âm thanh trực tiếp tới USB DAC (usbfs, bỏ qua AudioTrack) cho n
 Nếu luồng USB khựng lặp lại (≥ 3 lần khựng hoặc ≥ 5 đợt underrun trong 10 phút) app tự đóng phiên, trả DAC về hệ thống và phát tiếp bằng AudioTrack. Log ghi dòng "TỰ LÙI về AudioTrack".
 
 ## Báo lỗi
-Bấm GỬI LOG S3, gửi file log kèm: giờ xảy ra, mô tả, mẫu điện thoại và DAC (nếu bạn muốn chia sẻ), có nóng máy không. **Không** đăng log công khai nếu bạn không muốn lộ thông tin thiết bị.
+Bấm GỬI LOG, gửi file log kèm: giờ xảy ra, mô tả, mẫu điện thoại và DAC (nếu bạn muốn chia sẻ), có nóng máy không. **Không** đăng log công khai nếu bạn không muốn lộ thông tin thiết bị.
 
 ## Đã biết (xem `USB_EXCLUSIVE_FEASIBILITY_ANDROID12.md`, `V39X_STAGE2_DESIGN.md`)
 - Chưa kiểm chứng: UPnP/Cast/WiiM cùng lúc, máy/DAC thứ hai, 192/384 kHz, 32-bit, EQ trong đường độc quyền.
