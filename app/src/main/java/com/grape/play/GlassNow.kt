@@ -93,16 +93,16 @@ private fun GlassCover(t: Track, modifier: Modifier, heart: Boolean) {
     val sh = RoundedCornerShape(12.dp)
     Box(modifier.goldHalo().then(if (GlassTheme.lite.value) Modifier else Modifier.shadow(22.dp, sh, ambientColor = Color.Black, spotColor = Color.Black)).border(1.dp, Brush.linearGradient(listOf(Color(0x99F4DFA8), Color(0x14FFFFFF), Color(0x66EAC25C))), sh)) {
         CoverImage(t, Modifier.fillMaxSize(), 12, hiRes = true)
-        if (heart) CoverHeart(t, Modifier.align(Alignment.TopEnd).padding(8.dp))
+        if (heart) CoverHeart(t, Modifier.align(Alignment.TopEnd).padding(10.dp).fillMaxWidth(0.075f).aspectRatio(1f))
     }
 }
 
-/** Nút yêu thích ở góc trên bên phải ảnh bìa: nền tối mờ để đọc được trên mọi ảnh. */
+/** Nút yêu thích ở góc trên bên phải ảnh bìa, nhỏ hơn nhãn Hi-Res (10% bề rộng bìa). Vùng chạm vẫn đủ 48dp nhờ Compose. */
 @Composable
 private fun CoverHeart(t: Track, modifier: Modifier) {
     val fav = t.path in Favorites.paths.value
-    Box(modifier.size(44.dp).clip(CircleShape).background(Color(0x99000000)).border(1.dp, if (fav) C.Gold else Color(0x40FFFFFF), CircleShape).clickable { Favorites.toggle(t) }, contentAlignment = Alignment.Center) {
-        Icon(if (fav) Icons.Filled.Favorite else Icons.Filled.FavoriteBorder, "Yêu thích", tint = if (fav) C.Gold else Color.White, modifier = Modifier.size(24.dp))
+    Box(modifier.clip(CircleShape).background(Color(0x99000000)).border(1.dp, if (fav) C.Gold else Color(0x40FFFFFF), CircleShape).clickable { Favorites.toggle(t) }, contentAlignment = Alignment.Center) {
+        Icon(if (fav) Icons.Filled.Favorite else Icons.Filled.FavoriteBorder, "Yêu thích", tint = if (fav) C.Gold else Color.White, modifier = Modifier.fillMaxSize(0.6f))
     }
 }
 

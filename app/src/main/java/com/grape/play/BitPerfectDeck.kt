@@ -143,7 +143,6 @@ fun BitPerfectDockButton(anchor: Rect?, usb: Boolean, modifier: Modifier = Modif
     val ctx = LocalContext.current
     val exclusive = usb && ExclusiveUsb.deviceSupported(ctx)
     val bp by ExclusiveUsb.bitPerfect.collectAsState()
-    val fmt by Playback.level.exclusiveFmt.collectAsState()
     val info by UsbBitPerfect.info.collectAsState()
     val failed by ExclusiveUsb.enableError.collectAsState()
     var systemOn by remember { mutableStateOf(AudioSettings.usbBp) }
@@ -157,12 +156,12 @@ fun BitPerfectDockButton(anchor: Rect?, usb: Boolean, modifier: Modifier = Modif
     val on = if (exclusive) bp else systemUsable && systemOn
     val normal by ExclusiveUsb.normalPath.collectAsState()
     val bypass = on && exclusive && normal != null   // bật nhưng bài này đi đường thường
-    val running = if (exclusive) fmt != null else on
-    val label = when { !on -> "Bit-perfect"; bypass -> s("Không chạy", "Inactive"); else -> s("Đang bật", "On") }
+    val lit = on && !bypass   // đang bật thì nút sáng lên, chữ giữ nguyên
+    val label = if (bypass) s("Không chạy", "Inactive") else "Bit-perfect"
     val sh = RoundedCornerShape(12.dp)
-    val tint = if (on && !bypass) C.Gold else C.Muted
+    val tint = if (lit) C.Gold else C.Muted
     Column(
-        modifier.clip(sh).then(if (on && !bypass) Modifier.border(1.dp, C.Gold, sh) else Modifier).then(if (on && running) Modifier.background(C.Gold.copy(alpha = 0.18f)) else Modifier)
+        modifier.clip(sh).then(if (lit) Modifier.background(C.Gold.copy(alpha = 0.22f)).border(1.dp, C.Gold, sh) else Modifier)
             .clickable {
                 when {
                     exclusive && !bp -> confirm = true
