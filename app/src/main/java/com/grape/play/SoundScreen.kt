@@ -122,6 +122,12 @@ private fun NowLayoutCard() {
             Opt("Classic", classic) { GlassTheme.setClassic(true) }
         }
         T("Mặc định: nút Bit-perfect nằm trên thanh dưới, thanh âm lượng DAC hiện ngay trên đó khi đang chạy. Classic: huy hiệu Bit-perfect cạnh thông tin file.", 14, C.Muted, lines = 3)
+        T("THANH MENU Ở MÀN ĐANG PHÁT", 13, C.Muted, spaced = true)
+        FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+            Opt("Thu gọn", !GlassTheme.hideMenu) { GlassTheme.setHideMenu(false) }
+            Opt("Ẩn", GlassTheme.hideMenu) { GlassTheme.setHideMenu(true) }
+        }
+        T("Ẩn: về Thư viện bằng nút ⌄ ở góc ảnh bìa hoặc vuốt ảnh bìa xuống; Cài đặt mở từ màn Thư viện. Mặc định và Classic nhớ lựa chọn riêng. Chỉ áp dụng khi cầm dọc.", 14, C.Muted, lines = 4)
         T("CHỮ CHẠY DÒNG CA SỸ · ALBUM", 13, C.Muted, spaced = true)
         FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
             Opt("Bật", scrollInfo) { GlassTheme.setInfoScroll(true) }

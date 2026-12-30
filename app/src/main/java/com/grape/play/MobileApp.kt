@@ -76,7 +76,7 @@ fun MobileApp(hasPerm: Boolean, askPerm: () -> Unit, screen: Screen, onNav: (Scr
         androidx.compose.animation.Crossfade(screen, animationSpec = if (fade) androidx.compose.animation.core.tween(160) else androidx.compose.animation.core.snap(), label = "page") { screen ->
         when (screen) {
             Screen.LIB, Screen.PLAYLISTS -> MobileLibrary(hasPerm, askPerm, onNav, onAdd, onOut)
-            Screen.NOW, Screen.WIIM -> MobileNow(onOut)   // WiiM Mode chỉ có trên TV/máy tính bảng ngang: điện thoại không có lối vào
+            Screen.NOW, Screen.WIIM -> MobileNow(onOut) { onNav(Screen.LIB) }   // WiiM Mode chỉ có trên TV/máy tính bảng ngang: điện thoại không có lối vào
             Screen.SOUND -> MobileSettings(onOut)
             Screen.SOURCES -> SourcesPage(onNav)
             Screen.OUTPUT -> OutputPage(onNav)
@@ -100,7 +100,8 @@ fun MobileApp(hasPerm: Boolean, askPerm: () -> Unit, screen: Screen, onNav: (Scr
             if (cur != null && screen != Screen.NOW) MiniPlayer(cur, onNav)
         }
     } else Column(Modifier.fillMaxSize().pageBg()) {
-        MobileTopBar(screen, onNav)
+        // Ẩn hẳn chỉ khi đang có bài (màn trống vẫn cần menu để đi tiếp).
+        if (!(screen == Screen.NOW && GlassTheme.on && GlassTheme.hideMenu && cur != null)) MobileTopBar(screen, onNav)
         Page(Modifier.weight(1f).fillMaxWidth())
         if (cur != null && screen != Screen.NOW) MiniPlayer(cur, onNav)
     }
@@ -118,18 +119,22 @@ private val NAV = listOf(
 private fun MobileTopBar(cur: Screen, onNav: (Screen) -> Unit) {
     val shape = RoundedCornerShape(14.dp)
     val active = if (cur == Screen.SOURCES || cur == Screen.OUTPUT) Screen.LIB else cur
-    Box(Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 8.dp)) {
-        Row(Modifier.fillMaxWidth().then(if (GlassTheme.on) Modifier.glassPanel(24.dp) else Modifier.clip(shape).background(C.Panel).border(1.dp, C.Line, shape)).padding(4.dp), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+    // Màn Đang phát: chỉ còn biểu tượng để dành chiều cao cho ảnh bìa. Vùng chạm vẫn đủ 48dp nhờ Compose.
+    val compact = cur == Screen.NOW && GlassTheme.on
+    Box(Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = if (compact) 2.dp else 8.dp)) {
+        Row(Modifier.fillMaxWidth().then(if (GlassTheme.on) Modifier.glassPanel(24.dp) else Modifier.clip(shape).background(C.Panel).border(1.dp, C.Line, shape)).padding(if (compact) 3.dp else 4.dp), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
             NAV.forEach { n ->
                 val sel = n.s == active
                 val seg = if (GlassTheme.on) RoundedCornerShape(10.dp) else RoundedCornerShape(10.dp)
                 Row(
-                    Modifier.weight(1f).clip(seg).then(if (sel && GlassTheme.on) Modifier.background(HiEnd.SelFill).border(1.dp, HiEnd.SelStroke, seg) else Modifier.background(if (sel) C.Sel else Color.Transparent)).clickable { onNav(n.s) }.padding(vertical = 9.dp),
+                    Modifier.weight(1f).clip(seg).then(if (sel && GlassTheme.on) Modifier.background(HiEnd.SelFill).border(1.dp, HiEnd.SelStroke, seg) else Modifier.background(if (sel) C.Sel else Color.Transparent)).clickable { onNav(n.s) }.padding(vertical = if (compact) 5.dp else 9.dp),
                     horizontalArrangement = Arrangement.Center, verticalAlignment = Alignment.CenterVertically,
                 ) {
-                    Icon(n.icon, null, tint = if (sel) C.Gold else C.Muted, modifier = Modifier.size(20.dp))
-                    Spacer(Modifier.width(6.dp))
-                    T(n.label, 14, if (sel) C.Gold else C.Muted, bold = sel)
+                    Icon(n.icon, if (compact) n.label else null, tint = if (sel) C.Gold else C.Muted, modifier = Modifier.size(20.dp))
+                    if (!compact) {
+                        Spacer(Modifier.width(6.dp))
+                        T(n.label, 14, if (sel) C.Gold else C.Muted, bold = sel)
+                    }
                 }
             }
         }
@@ -332,7 +337,7 @@ private fun MFavorites(all: List<Track>, cur: Track?, onNav: (Screen) -> Unit) {
 
 // ---------------------------------------------------------------- Đang phát
 @Composable
-private fun MobileNow(onOut: () -> Unit) {
+private fun MobileNow(onOut: () -> Unit, onLib: () -> Unit) {
     val queue by Playback.queue.collectAsState()
     val idx by Playback.index.collectAsState()
     val t = queue.getOrNull(idx)
@@ -342,7 +347,7 @@ private fun MobileNow(onOut: () -> Unit) {
     val style by Themes.style
     if (style in 5..15) { SciFiPhoneNow(onOut) { showQueue = true }; if (showQueue) QueueDialog { showQueue = false }; return }
     if (style == 4) { AluPhoneNow(onOut) { showQueue = true }; if (showQueue) QueueDialog { showQueue = false }; return }
-    if (style == GlassTheme.ID) { GlassNowPhone(onOut) { showQueue = true }; if (showQueue) QueueDialog { showQueue = false }; return }
+    if (style == GlassTheme.ID) { GlassNowPhone(onOut, onLib) { showQueue = true }; if (showQueue) QueueDialog { showQueue = false }; return }
     if (style != 0) { SymNow(style, {}, onOut); return }
     if (t == null) {
         Box(Modifier.fillMaxSize().padding(32.dp), contentAlignment = Alignment.Center) {

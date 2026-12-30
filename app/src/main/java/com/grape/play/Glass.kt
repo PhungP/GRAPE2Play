@@ -51,6 +51,8 @@ object GlassTheme {
         sp = p
         classic.value = p.getBoolean("nowClassic", false)
         infoScroll.value = p.getBoolean("infoScroll", false)
+        hideMenuDefault.value = p.getBoolean("hideMenuDefault", true)
+        hideMenuClassic.value = p.getBoolean("hideMenuClassic", false)
         lite.value = if (p.contains("lite")) p.getBoolean("lite", false)
             else (ctx.getSystemService(android.content.Context.ACTIVITY_SERVICE) as? android.app.ActivityManager)?.isLowRamDevice == true
     }
@@ -59,6 +61,14 @@ object GlassTheme {
     val classic = androidx.compose.runtime.mutableStateOf(false)
     fun setClassic(v: Boolean) { classic.value = v; sp?.edit()?.putBoolean("nowClassic", v)?.apply() }
     /** Màn Đang phát mặc định: cho dòng ca sỹ · album chạy chữ khi quá dài (mặc định tắt). */
+    /** Thanh menu ở màn Đang phát: true = ẩn (phương án B), false = thu gọn còn biểu tượng (phương án A). Mỗi bố cục nhớ riêng. */
+    val hideMenuDefault = androidx.compose.runtime.mutableStateOf(true)
+    val hideMenuClassic = androidx.compose.runtime.mutableStateOf(false)
+    val hideMenu: Boolean get() = if (classic.value) hideMenuClassic.value else hideMenuDefault.value
+    fun setHideMenu(v: Boolean) {
+        if (classic.value) { hideMenuClassic.value = v; sp?.edit()?.putBoolean("hideMenuClassic", v)?.apply() }
+        else { hideMenuDefault.value = v; sp?.edit()?.putBoolean("hideMenuDefault", v)?.apply() }
+    }
     val infoScroll = androidx.compose.runtime.mutableStateOf(false)
     fun setInfoScroll(v: Boolean) { infoScroll.value = v; sp?.edit()?.putBoolean("infoScroll", v)?.apply() }
     val palette: Palette get() = pal

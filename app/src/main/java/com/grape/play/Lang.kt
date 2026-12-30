@@ -217,6 +217,8 @@ object Lang {
         "TRANG CHỦ TV" to "TV HOME", "Hiện nhanh trên màn hình chính của TV" to "Quick view on the TV home screen",
         "Thêm hàng “GRAPE2Play” lên màn hình chính Android TV: bài yêu thích và nhạc phát gần đây kèm ảnh bìa, bấm vào là phát ngay." to "Adds a “GRAPE2Play” row to the Android TV home screen: favorite tracks and recently played music with cover art; select one to play right away.",
         "Bật" to "On", "Tắt" to "Off",
+        "THANH MENU Ở MÀN ĐANG PHÁT" to "MENU BAR ON NOW PLAYING", "Thu gọn" to "Compact", "Ẩn" to "Hidden",
+        "Ẩn: về Thư viện bằng nút ⌄ ở góc ảnh bìa hoặc vuốt ảnh bìa xuống; Cài đặt mở từ màn Thư viện. Mặc định và Classic nhớ lựa chọn riêng. Chỉ áp dụng khi cầm dọc." to "Hidden: go to the Library with the ⌄ button on the cover or by swiping the cover down; open Settings from the Library. Default and Classic remember their own choice. Portrait only.",
         "Nếu chưa thấy hàng này, vào Tuỳ chỉnh kênh trên màn hình chính của TV rồi bật “GRAPE2Play”." to "If you do not see the row, open Customize channels on the TV home screen and turn on “GRAPE2Play”.",
         // đầu ra mặc định
         "ĐẦU RA MẶC ĐỊNH KHI MỞ APP" to "DEFAULT OUTPUT AT APP START", "Giữ lựa chọn lần dùng trước" to "Keep the last used output",

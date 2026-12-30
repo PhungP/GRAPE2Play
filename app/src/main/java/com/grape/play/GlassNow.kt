@@ -49,6 +49,7 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.foundation.gestures.detectVerticalDragGestures
 import androidx.compose.ui.unit.dp
 import androidx.media3.common.Player
 
@@ -58,7 +59,7 @@ import androidx.media3.common.Player
  * Vị trí phát chỉ được đọc bên trong GlassProgress nên mỗi nhịp tiến trình không vẽ lại cả màn hình.
  */
 @Composable
-fun GlassNowPhone(onOut: () -> Unit, onQueue: () -> Unit) {
+fun GlassNowPhone(onOut: () -> Unit, onLib: () -> Unit, onQueue: () -> Unit) {
     val queue by Playback.queue.collectAsState()
     val idx by Playback.index.collectAsState()
     val t = queue.getOrNull(idx)
@@ -69,19 +70,22 @@ fun GlassNowPhone(onOut: () -> Unit, onQueue: () -> Unit) {
         return
     }
     val heart = !GlassTheme.classic.value || Device.tv   // Classic giữ trái tim ở thanh dưới như rc11
+    val compact = !GlassTheme.classic.value && !Device.tv   // Mặc định: dồn các khoảng cách để ảnh bìa lớn hơn
+    val gap = if (compact) 6.dp else 10.dp
+    val toLib = if (!land && !Device.tv && GlassTheme.hideMenu) onLib else null   // menu đang ẩn: đặt lối về Thư viện trên ảnh bìa
     if (land) Row(Modifier.fillMaxSize().padding(horizontal = 16.dp, vertical = 4.dp), horizontalArrangement = Arrangement.spacedBy(24.dp), verticalAlignment = Alignment.CenterVertically) {
         GlassCover(t, Modifier.fillMaxHeight().aspectRatio(1f), heart)
         Column(Modifier.weight(1f).verticalScroll(rememberScrollState())) { GlassControls(t, onOut, onQueue) }
     } else Column(
         // Dọc: toàn bộ nội dung vừa một màn hình, không cuộn. Ảnh bìa nhận phần cao còn lại (co lại trên máy thấp), điều khiển giữ nguyên cỡ.
-        Modifier.fillMaxSize().padding(start = 8.dp, end = 8.dp, top = 2.dp, bottom = 6.dp),
-        horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(10.dp),
+        Modifier.fillMaxSize().padding(start = 8.dp, end = 8.dp, top = if (toLib != null) 8.dp else 2.dp, bottom = 6.dp),
+        horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(gap),
     ) {
         // Ảnh bìa sát thanh menu và rộng gần hết màn hình; điều khiển giữ lề riêng như trước.
         Box(Modifier.fillMaxWidth().weight(1f).goldHalo(), contentAlignment = Alignment.TopCenter) {
-            GlassCover(t, Modifier.widthIn(max = 640.dp).aspectRatio(1f), heart)
+            GlassCover(t, Modifier.widthIn(max = 640.dp).aspectRatio(1f), heart, toLib)
         }
-        Column(Modifier.fillMaxWidth().padding(horizontal = 12.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        Column(Modifier.fillMaxWidth().padding(horizontal = 12.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(gap)) {
             GlassControls(t, onOut, onQueue)
         }
     }
@@ -89,10 +93,17 @@ fun GlassNowPhone(onOut: () -> Unit, onQueue: () -> Unit) {
 
 /** Ảnh bìa lớn, bo mềm, viền vàng mảnh, một bóng đổ duy nhất. */
 @Composable
-private fun GlassCover(t: Track, modifier: Modifier, heart: Boolean) {
+private fun GlassCover(t: Track, modifier: Modifier, heart: Boolean, toLib: (() -> Unit)? = null) {
     val sh = RoundedCornerShape(12.dp)
-    Box(modifier.goldHalo().then(if (GlassTheme.lite.value) Modifier else Modifier.shadow(22.dp, sh, ambientColor = Color.Black, spotColor = Color.Black)).border(1.dp, Brush.linearGradient(listOf(Color(0x99F4DFA8), Color(0x14FFFFFF), Color(0x66EAC25C))), sh)) {
+    val swipe = if (toLib == null) Modifier else Modifier.pointerInput(toLib) {
+        var dy = 0f
+        detectVerticalDragGestures(onDragStart = { dy = 0f }, onDragEnd = { if (dy > 64.dp.toPx()) toLib() }) { _, d -> dy += d }
+    }
+    Box(modifier.then(swipe).goldHalo().then(if (GlassTheme.lite.value) Modifier else Modifier.shadow(22.dp, sh, ambientColor = Color.Black, spotColor = Color.Black)).border(1.dp, Brush.linearGradient(listOf(Color(0x99F4DFA8), Color(0x14FFFFFF), Color(0x66EAC25C))), sh)) {
         CoverImage(t, Modifier.fillMaxSize(), 12, hiRes = true)
+        if (toLib != null) Box(Modifier.align(Alignment.TopStart).padding(10.dp).fillMaxWidth(0.075f).aspectRatio(1f).clip(CircleShape).background(Color(0x99000000)).border(1.dp, Color(0x40FFFFFF), CircleShape).clickable(onClick = toLib), contentAlignment = Alignment.Center) {
+            Icon(Icons.Filled.KeyboardArrowDown, "Về Thư viện", tint = Color.White, modifier = Modifier.fillMaxSize(0.75f))
+        }
         if (heart) CoverHeart(t, Modifier.align(Alignment.TopEnd).padding(10.dp).fillMaxWidth(0.075f).aspectRatio(1f))
     }
 }
@@ -162,8 +173,11 @@ private fun GlassControls(t: Track, onOut: () -> Unit, onQueue: () -> Unit) {
         }
         if (remote != null && !dockBp) T("Đang phát tới: $outName", 13, C.PlumSoft, lines = 2)
     }
-    GlassProgress()
-    GlassTransport()
+    // Thanh tiến trình và hàng nút phát đi liền nhau thành một khối.
+    Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(if (dockBp) 0.dp else 10.dp)) {
+        GlassProgress(if (dockBp) 24 else 26)
+        GlassTransport(if (dockBp) 0 else 6)
+    }
     if (usbDac && !dockBp) NowBitPerfectVolume()
     Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(3.dp)) {
         if (dockBp) BitPerfectSlot(usbDac)
@@ -256,14 +270,14 @@ private fun LineText(s: String, size: Int, color: Color, overflow: TextOverflow,
 
 /** Thanh tiến trình vàng chuyển sắc: chạm để nhảy tới, kéo để tua. Chỉ phần này đọc vị trí phát. */
 @Composable
-private fun GlassProgress() {
+private fun GlassProgress(barHeight: Int) {
     val pos by Playback.position.collectAsState()
     val dur by Playback.duration.collectAsState()
     var drag by remember { mutableStateOf<Float?>(null) }
     val frac = drag ?: if (dur > 0) (pos.toFloat() / dur).coerceIn(0f, 1f) else 0f
     Column(Modifier.fillMaxWidth()) {
         Box(
-            Modifier.fillMaxWidth().height(26.dp)
+            Modifier.fillMaxWidth().height(barHeight.dp)
                 .pointerInput(dur) { detectTapGestures { o -> if (dur > 0) Playback.seekTo((o.x / size.width).coerceIn(0f, 1f).times(dur).toLong()) } }
                 .pointerInput(dur) {
                     detectHorizontalDragGestures(
@@ -291,11 +305,11 @@ private fun GlassProgress() {
 }
 
 @Composable
-private fun GlassTransport() {
+private fun GlassTransport(padV: Int) {
     val playing by Playback.playing.collectAsState()
     val shuffle by Playback.shuffle.collectAsState()
     val repeat by Playback.repeat.collectAsState()
-    Row(Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 6.dp), horizontalArrangement = Arrangement.SpaceEvenly, verticalAlignment = Alignment.CenterVertically) {   // không còn khối kính nổi sau dãy nút điều khiển
+    Row(Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = padV.dp), horizontalArrangement = Arrangement.SpaceEvenly, verticalAlignment = Alignment.CenterVertically) {   // không còn khối kính nổi sau dãy nút điều khiển
         GlassIcon(Icons.Filled.Shuffle, "Ngẫu nhiên", 36, if (shuffle) C.Gold else C.Muted) { Playback.toggleShuffle() }
         GlassIcon(Icons.Filled.SkipPrevious, "Bài trước", 36, C.Text) { Playback.prev() }
         val src = remember { MutableInteractionSource() }
