@@ -163,7 +163,7 @@ object Library {
         File("/storage").listFiles()?.forEach { if (it.name != "self" && it.name != "emulated" && it.isDirectory) add(it) }
         return r.values.toList()
     }
-    private fun rootLabel(f: File) = if (f.path.startsWith("/storage/emulated") || f.path.startsWith("/sdcard")) "TV" else StorageVolumes.label(f.path)
+    private fun rootLabel(f: File) = if (f.path.startsWith("/storage/emulated") || f.path.startsWith("/sdcard")) (if (Device.tv) "TV" else "Bộ nhớ máy") else StorageVolumes.label(f.path)
 
     /** Trạng thái quét từng thư mục của nguồn FTP/FTPS (file phụ, không đổi định dạng cache bài hát). */
     @Volatile private var fstore: FolderStateStore? = null

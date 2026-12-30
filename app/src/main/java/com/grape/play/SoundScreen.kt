@@ -78,7 +78,7 @@ fun Card(modifier: Modifier = Modifier, content: @Composable ColumnScope.() -> U
 
 @Composable
 fun Opt(text: String, sel: Boolean, modifier: Modifier = Modifier, onClick: () -> Unit) =
-    Focusable(onClick, modifier, RoundedCornerShape(8.dp), selected = sel) { T((if (Themes.style.value == 5) (if (sel) "◆ " else "◇ ") else if (sel) "● " else "○ ") + text, 18, if (sel) C.Gold else C.Text, Modifier.padding(14.dp, 9.dp)) }
+    Focusable(onClick, modifier, RoundedCornerShape(8.dp), selected = sel) { T((if (Themes.style.value == 5) (if (sel) "◆ " else "◇ ") else if (sel) "● " else "○ ") + text, 18, if (sel) C.Gold else C.Text, Modifier.padding(14.dp, 9.dp), lines = if (Device.tv) 1 else 2) }
 
 @Composable
 fun ThemeCard() {
@@ -242,14 +242,14 @@ fun DsdCard() {
             Opt("88.2 kHz", rate == 88200) { rate = 88200; AudioSettings.dsdRate = 88200; AudioSettings.resetDsdLimits() }
             Opt("176.4 kHz", rate == 176400) { rate = 176400; AudioSettings.dsdRate = 176400; AudioSettings.resetDsdLimits() }
         }
-        T("Cổng quang S/PDIF thường chỉ nhận tới 48 kHz. Nếu đầu ra không nhận tốc độ đã chọn, app tự hạ xuống mức thấp hơn cho riêng đầu ra đó và phát lại. Áp dụng từ bài kế tiếp.", 14, C.Muted, lines = 2)
+        T("Cổng quang S/PDIF thường chỉ nhận tới 48 kHz. Nếu đầu ra không nhận tốc độ đã chọn, app tự hạ xuống mức thấp hơn cho riêng đầu ra đó và phát lại. Áp dụng từ bài kế tiếp.", 14, C.Muted, lines = if (Device.tv) 2 else 8)
         Spacer(Modifier.height(10.dp))
-        T("KHI PHÁT TỚI THIẾT BỊ UPnP (WiiM, Network Player…)", 13, C.Muted, spaced = true)
+        T("KHI PHÁT TỚI THIẾT BỊ UPnP (WiiM, Network Player…)", 13, C.Muted, spaced = true, lines = if (Device.tv) 1 else 3)
         FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
             Opt("Gửi file DSD gốc", dsdMode == AudioSettings.DSD_RAW) { if (dsdMode != AudioSettings.DSD_RAW) { dsdMode = AudioSettings.DSD_RAW; AudioSettings.dsdRemote = AudioSettings.DSD_RAW; Playback.reloadRemoteDsd() } }
             Opt("DoP (DSD64 → PCM 24-bit/176,4 kHz)", dsdMode == AudioSettings.DSD_DOP) { if (dsdMode != AudioSettings.DSD_DOP) { dsdMode = AudioSettings.DSD_DOP; AudioSettings.dsdRemote = AudioSettings.DSD_DOP; Playback.reloadRemoteDsd() } }
         }
-        T("DoP gói nguyên bit DSD64 vào PCM để thiết bị chuyển tiếp cho DAC ngoài tự giải mã DSD (WiiM Ultra không giải mã DSD gốc, chỉ chuyển sang PCM). Cần DAC hỗ trợ DoP, tắt EQ và để âm lượng thiết bị 100%. DAC không hỗ trợ DoP sẽ phát tiếng nhiễu rất to: hạ âm lượng trước khi thử. Chỉ áp dụng cho DSD64; DSD128 trở lên vẫn gửi file gốc. Đổi chế độ khi đang phát: bài hiện tại tự nạp lại ngay theo chế độ mới.", 14, C.Muted, lines = 6)
+        T("DoP gói nguyên bit DSD64 vào PCM để thiết bị chuyển tiếp cho DAC ngoài tự giải mã DSD (WiiM Ultra không giải mã DSD gốc, chỉ chuyển sang PCM). Cần DAC hỗ trợ DoP, tắt EQ và để âm lượng thiết bị 100%. DAC không hỗ trợ DoP sẽ phát tiếng nhiễu rất to: hạ âm lượng trước khi thử. Chỉ áp dụng cho DSD64; DSD128 trở lên vẫn gửi file gốc. Đổi chế độ khi đang phát: bài hiện tại tự nạp lại ngay theo chế độ mới.", 14, C.Muted, lines = if (Device.tv) 6 else 16)
     }
 }
 

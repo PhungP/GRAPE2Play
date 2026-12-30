@@ -79,8 +79,8 @@ internal fun OutputLine(remote: Renderer?, outName: String, onClick: () -> Unit)
     }
     if (label == null) return
     val tint = if (label.detail != "Chưa kết nối") C.Gold else C.Muted
-    Row(Modifier.fillMaxWidth().clickable(onClick = onClick), horizontalArrangement = Arrangement.spacedBy(4.dp, Alignment.CenterHorizontally), verticalAlignment = Alignment.CenterVertically) {
+    Row(Modifier.fillMaxWidth().clickable(onClick = onClick).padding(vertical = 3.dp), horizontalArrangement = Arrangement.spacedBy(4.dp, Alignment.CenterHorizontally), verticalAlignment = Alignment.CenterVertically) {
         Icon(if (remote != null) outputIcon(remote.kind) else outputIcon(type), "Đang đưa ra", tint = tint, modifier = Modifier.size(12.dp))
-        T(listOf(label.name, label.detail).filter { it.isNotEmpty() }.joinToString(" · ") { Lang.tr(it) }, 11, C.Muted, lines = 1)
+        T(listOf(label.name, label.detail).filter { it.isNotEmpty() }.joinToString(" · ") { Lang.tr(it) }, 15, C.Muted, lines = 1)
     }
 }

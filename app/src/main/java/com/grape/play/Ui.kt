@@ -49,8 +49,8 @@ fun OptionCard(
             Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 12.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(14.dp)) {
                 Icon(icon, null, tint = if (selected) C.Gold else C.Muted, modifier = Modifier.size(28.dp))
                 Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                    T(title, 20, if (selected) C.Gold else C.Text, lines = 1)
-                    if (subtitle.isNotEmpty()) T(subtitle, 14, C.Muted, lines = 1)
+                    T(title, 20, if (selected) C.Gold else C.Text, lines = if (Device.tv) 1 else 2)
+                    if (subtitle.isNotEmpty()) T(subtitle, 14, C.Muted, lines = if (Device.tv) 1 else 3)
                 }
                 if (tag.isNotEmpty()) T(tag, 12, if (selected) C.Gold else C.Muted, spaced = true, bold = true)
             }
