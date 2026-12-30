@@ -3,6 +3,8 @@ package com.grape.play
 
 import androidx.compose.material3.Text
 import androidx.compose.ui.unit.sp
+import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.layout.boundsInWindow
 import kotlinx.coroutines.flow.first
 import androidx.compose.ui.graphics.CompositingStrategy
 import androidx.compose.ui.graphics.BlendMode
@@ -120,16 +122,25 @@ private fun GlassControls(t: Track, onOut: () -> Unit, onQueue: () -> Unit) {
     val (grade, gl) = signalOf(res)
     val showBp = bitPerfectShown(res.status)
     val usbDac = hasUsbOutput()
+    val classicPick by GlassTheme.classic
+    val classic = classicPick && !Device.tv
+    val dockBp = !classic && !Device.tv
+    var dock by remember { mutableStateOf<androidx.compose.ui.geometry.Rect?>(null) }
     Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(4.dp)) {
-        // Tên bài và thông tin luôn 1 dòng để ảnh bìa cùng cỡ ở mọi bài.
-        TitleLine(t.path, t.phoneTitle)
-        InfoLine(t.phoneSub)
+        if (classic) {
+            TM(t.nowTitle, 24, C.Text, Modifier.fillMaxWidth(), serif = true, bold = true)
+            T(t.nowSub, 17, C.Muted, lines = 2)
+        } else {
+            // Tên bài và thông tin luôn 1 dòng để ảnh bìa cùng cỡ ở mọi bài.
+            TitleLine(t.path, t.phoneTitle)
+            InfoLine(t.phoneSub)
+        }
         // Thông tin file và nhãn Bit-perfect cùng một hàng, căn giữa theo chiều dọc (mặc định các phần tử của FlowRow dính mép TRÊN nên nhãn thấp hơn bị lệch xuống; mỗi phần tử tự align(CenterVertically) vì bản Compose này chưa có itemVerticalAlignment).
         // Nhãn chỉ có khi VERIFIED; khi ẩn, hàng chỉ còn thông tin file và được căn giữa theo chiều ngang.
         FlowRow(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp, Alignment.CenterHorizontally), verticalArrangement = Arrangement.Center) {
             T(glassMeta(t, info), 14, C.Gold, Modifier.align(Alignment.CenterVertically), lines = 1)
-            if (usbDac) NowBitPerfectBadge(Modifier.align(Alignment.CenterVertically))
-            else if (showBp) Row(Modifier.align(Alignment.CenterVertically).clip(RoundedCornerShape(6.dp)).clickable { BitPerfectUi.open.value = true }.padding(horizontal = 6.dp, vertical = 2.dp), verticalAlignment = Alignment.CenterVertically) {
+            if (usbDac && !dockBp) NowBitPerfectBadge(Modifier.align(Alignment.CenterVertically))
+            else if (!usbDac && showBp) Row(Modifier.align(Alignment.CenterVertically).clip(RoundedCornerShape(6.dp)).clickable { BitPerfectUi.open.value = true }.padding(horizontal = 6.dp, vertical = 2.dp), verticalAlignment = Alignment.CenterVertically) {
                 T("✓ " + gl + "  ⓘ", 12, grade.color, lines = 1)
             }
         }
@@ -137,12 +148,13 @@ private fun GlassControls(t: Track, onOut: () -> Unit, onQueue: () -> Unit) {
     }
     GlassProgress()
     GlassTransport()
-    if (usbDac) NowBitPerfectVolume()
-    Row(Modifier.fillMaxWidth().glassPanel(24.dp).padding(horizontal = 6.dp, vertical = 6.dp), horizontalArrangement = Arrangement.SpaceEvenly) {
-        GlassAction(if (fav) Icons.Filled.Favorite else Icons.Filled.FavoriteBorder, "Yêu thích", if (fav) C.Gold else C.Muted) { Favorites.toggle(t) }
-        GlassAction(Icons.Filled.Speaker, "Đầu ra", if (remote != null) C.Gold else C.Muted) { onOut() }
-        GlassAction(Icons.Filled.Info, "Thông tin", C.Muted) { Overlay.info.value = true }
-        GlassAction(Icons.Filled.QueueMusic, "Danh sách", C.Muted) { onQueue() }
+    if (usbDac && !dockBp) NowBitPerfectVolume()
+    Row(Modifier.fillMaxWidth().onGloballyPositioned { dock = it.boundsInWindow() }.glassPanel(24.dp).padding(horizontal = 6.dp, vertical = 6.dp), horizontalArrangement = Arrangement.SpaceEvenly, verticalAlignment = Alignment.CenterVertically) {
+        GlassAction(if (fav) Icons.Filled.Favorite else Icons.Filled.FavoriteBorder, "Yêu thích", if (fav) C.Gold else C.Muted, if (dockBp) Modifier.weight(1f) else Modifier) { Favorites.toggle(t) }
+        GlassAction(Icons.Filled.Speaker, "Đầu ra", if (remote != null) C.Gold else C.Muted, if (dockBp) Modifier.weight(1f) else Modifier) { onOut() }
+        if (dockBp) BitPerfectDockButton(dock, usbDac, Modifier.weight(1f))
+        GlassAction(Icons.Filled.Info, "Thông tin", C.Muted, if (dockBp) Modifier.weight(1f) else Modifier) { Overlay.info.value = true }
+        GlassAction(Icons.Filled.QueueMusic, "Danh sách", C.Muted, if (dockBp) Modifier.weight(1f) else Modifier) { onQueue() }
     }
     PlaybackNotice(err)
 }
@@ -270,8 +282,8 @@ private fun GlassIcon(icon: ImageVector, desc: String, size: Int, tint: Color, o
 }
 
 @Composable
-private fun GlassAction(icon: ImageVector, label: String, tint: Color, onClick: () -> Unit) =
-    Column(Modifier.clip(RoundedCornerShape(8.dp)).clickable(onClick = onClick).padding(horizontal = 12.dp, vertical = 4.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+private fun GlassAction(icon: ImageVector, label: String, tint: Color, modifier: Modifier = Modifier, onClick: () -> Unit) =
+    Column(modifier.clip(RoundedCornerShape(8.dp)).clickable(onClick = onClick).padding(horizontal = if (modifier == Modifier) 12.dp else 1.dp, vertical = 4.dp), horizontalAlignment = Alignment.CenterHorizontally) {
         Icon(icon, label, tint = tint, modifier = Modifier.size(22.dp))
         T(label, 12, C.Muted)
     }

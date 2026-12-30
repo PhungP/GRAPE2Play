@@ -49,10 +49,14 @@ object GlassTheme {
         if (sp != null) return
         val p = ctx.getSharedPreferences("glass", android.content.Context.MODE_PRIVATE)
         sp = p
+        classic.value = p.getBoolean("nowClassic", false)
         lite.value = if (p.contains("lite")) p.getBoolean("lite", false)
             else (ctx.getSystemService(android.content.Context.ACTIVITY_SERVICE) as? android.app.ActivityManager)?.isLowRamDevice == true
     }
     fun setLite(v: Boolean) { lite.value = v; sp?.edit()?.putBoolean("lite", v)?.apply() }
+    /** Điện thoại, máy tính bảng: màn Đang phát Classic (bố cục bản 3.9.3-rc11) thay cho mặc định (nút Bit-perfect trên thanh dock). */
+    val classic = androidx.compose.runtime.mutableStateOf(false)
+    fun setClassic(v: Boolean) { classic.value = v; sp?.edit()?.putBoolean("nowClassic", v)?.apply() }
     val palette: Palette get() = pal
     val base: Color get() = HiEnd.PureBlack
     val on: Boolean get() = Themes.style.value == ID

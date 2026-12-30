@@ -1,6 +1,27 @@
 package com.grape.play
 
 import android.content.Context
+import android.view.Gravity
+import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.layout.ColumnScope
+import androidx.compose.foundation.layout.size
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.GraphicEq
+import androidx.compose.material.icons.filled.VolumeUp
+import androidx.compose.material3.Icon
+import androidx.compose.material3.Switch
+import androidx.compose.material3.SwitchDefaults
+import androidx.compose.runtime.SideEffect
+import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalView
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.window.Dialog
+import androidx.compose.ui.window.DialogProperties
+import androidx.compose.ui.window.DialogWindowProvider
+import androidx.core.view.ViewCompat
+import androidx.core.view.WindowInsetsCompat
 import android.media.AudioDeviceCallback
 import android.media.AudioDeviceInfo
 import android.media.AudioManager
@@ -108,16 +129,110 @@ private fun ExclusiveBadge(modifier: Modifier) {
     val failed by ExclusiveUsb.enableError.collectAsState()
     var notice by remember { mutableStateOf<String?>(null) }
     Badge(modifier, bp, fmt != null) { if (bp) ExclusiveUsb.setBitPerfect(ctx, false) else confirm = true }
-    if (confirm) PromptDialog(
-        s("Bật Bit-perfect", "Turn on Bit-perfect"),
-        s("Âm lượng chỉnh bằng thanh trượt trên app.\nTháo tai nghe khỏi tai trước khi bật.\nDAC nóng hoặc rè thì rút ra ngay.",
-            "Volume is set with the slider in the app.\nTake headphones off your ears first.\nIf the DAC gets hot or distorts, unplug it."),
-        s("Đã hiểu, bật", "Understood, turn on"),
-        onAction = { confirm = false; notice = ExclusiveUsb.enableBitPerfect(ctx) },
-        onDismiss = { confirm = false },
-    )
+    if (confirm) EnableDialog({ confirm = false; notice = ExclusiveUsb.enableBitPerfect(ctx) }, { confirm = false })
     (notice ?: failed)?.let { Notice(it) { notice = null; ExclusiveUsb.enableError.value = null } }
 }
+
+/**
+ * Nút Bit-perfect trên thanh dock (giao diện mặc định). DAC đi đường độc quyền: đang tắt thì hỏi xác nhận để bật,
+ * đang bật thì mở cửa sổ chỉnh âm lượng. Không có DAC hoặc DAC không hỗ trợ: báo lý do. DAC dùng mixer của Android: cửa sổ bật/tắt.
+ */
+@Composable
+fun BitPerfectDockButton(anchor: Rect?, usb: Boolean, modifier: Modifier = Modifier) {
+    val ctx = LocalContext.current
+    val exclusive = usb && ExclusiveUsb.deviceSupported(ctx)
+    val bp by ExclusiveUsb.bitPerfect.collectAsState()
+    val fmt by Playback.level.exclusiveFmt.collectAsState()
+    val db by ExclusiveUsb.hwDb.collectAsState()
+    val info by UsbBitPerfect.info.collectAsState()
+    val failed by ExclusiveUsb.enableError.collectAsState()
+    var systemOn by remember { mutableStateOf(AudioSettings.usbBp) }
+    var confirm by remember { mutableStateOf(false) }
+    var panel by remember { mutableStateOf(false) }
+    var notice by remember { mutableStateOf<String?>(null) }
+    val devices = usbOutputIds()
+    if (usb && !exclusive) LaunchedEffect(devices) { withContext(Dispatchers.Default) { UsbBitPerfect.evaluate(apply = UsbBitPerfect.enabled) } }
+    val h = info.headline
+    val systemUsable = usb && !exclusive && h != Headline.API_UNAVAILABLE && h != Headline.NO_USB_ROUTE && h != Headline.NOT_SUPPORTED
+    val on = if (exclusive) bp else systemUsable && systemOn
+    val running = if (exclusive) fmt != null else on
+    val label = when { !on -> "Bit-perfect"; exclusive -> "$db dB"; else -> s("Đang bật", "On") }
+    val sh = RoundedCornerShape(12.dp)
+    val tint = if (on) C.Gold else C.Muted
+    Column(
+        modifier.clip(sh).then(if (on) Modifier.border(1.dp, C.Gold, sh) else Modifier).then(if (on && running) Modifier.background(C.Gold.copy(alpha = 0.18f)) else Modifier)
+            .clickable {
+                when {
+                    exclusive && !bp -> confirm = true
+                    exclusive || systemUsable -> panel = true
+                    else -> notice = if (!usb) s("Chưa cắm USB DAC.", "No USB DAC is connected.") else ExclusiveUsb.unsupportedReason(ctx)
+                }
+            }
+            .semantics { contentDescription = if (on) "Bit-perfect: bật" else "Bit-perfect: tắt" }
+            .padding(horizontal = 1.dp, vertical = 4.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+    ) {
+        Icon(Icons.Filled.GraphicEq, null, tint = tint, modifier = Modifier.size(22.dp))
+        T(label, 12, tint)
+    }
+    if (confirm) EnableDialog({ confirm = false; notice = ExclusiveUsb.enableBitPerfect(ctx) }, { confirm = false })
+    if (panel && (exclusive && bp || systemUsable)) AboveDock(anchor, { panel = false }) {
+        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+            Text("Bit-perfect", Modifier.weight(1f), color = C.Text, fontSize = 18.sp, fontWeight = FontWeight.Bold)
+            Switch(
+                checked = on,
+                onCheckedChange = { v -> if (exclusive) { panel = false; ExclusiveUsb.setBitPerfect(ctx, false) } else { systemOn = v; UsbBitPerfect.setEnabled(v) } },
+                colors = SwitchDefaults.colors(checkedThumbColor = Color(0xFF141006), checkedTrackColor = C.Gold),
+            )
+        }
+        if (exclusive) HardwareVolume(big = true)
+        else Text(s("DAC này dùng đường bit-perfect của Android.", "This DAC uses Android's bit-perfect path."), Modifier.fillMaxWidth(), color = C.Muted, fontSize = 14.sp, textAlign = TextAlign.Center)
+        Text(s("Chạm ra ngoài để đóng", "Tap outside to close"), Modifier.fillMaxWidth(), color = C.Muted, fontSize = 12.sp, textAlign = TextAlign.Center)
+    }
+    (notice ?: failed)?.let { Notice(it) { notice = null; ExclusiveUsb.enableError.value = null } }
+}
+
+/** Cửa sổ nằm ngay trên thanh dock, canh giữa theo dock, có mũi nhọn chỉ xuống nút ở giữa. */
+@Composable
+private fun AboveDock(anchor: Rect?, onDismiss: () -> Unit, content: @Composable ColumnScope.() -> Unit) {
+    val host = LocalView.current
+    val root = host.rootView
+    val navBar = ViewCompat.getRootWindowInsets(host)?.getInsets(WindowInsetsCompat.Type.navigationBars())?.bottom ?: 0
+    val gap = with(LocalDensity.current) { 4.dp.roundToPx() }
+    Dialog(onDismissRequest = onDismiss, properties = DialogProperties(usePlatformDefaultWidth = false)) {
+        DimBehind()
+        val view = LocalView.current
+        SideEffect {
+            val w = (view.parent as? DialogWindowProvider)?.window ?: return@SideEffect
+            if (anchor == null) return@SideEffect
+            w.setGravity(Gravity.BOTTOM or Gravity.CENTER_HORIZONTAL)
+            w.attributes = w.attributes.also {
+                it.x = (anchor.center.x - root.width / 2f).toInt()
+                it.y = (root.height - navBar - anchor.top).toInt().coerceAtLeast(0) + gap
+            }
+        }
+        val card = RoundedCornerShape(20.dp)
+        val fill = Color(0xFF15130E)
+        Column(Modifier.padding(horizontal = 20.dp).widthIn(max = 420.dp).fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
+            Column(
+                Modifier.fillMaxWidth().clip(card).background(fill).border(1.dp, C.Line, card).padding(horizontal = 24.dp, vertical = 16.dp),
+                verticalArrangement = Arrangement.spacedBy(8.dp), content = content,
+            )
+            Canvas(Modifier.size(18.dp, 9.dp)) {
+                drawPath(Path().apply { moveTo(0f, 0f); lineTo(size.width, 0f); lineTo(size.width / 2, size.height); close() }, fill)
+            }
+        }
+    }
+}
+
+@Composable
+private fun EnableDialog(onEnable: () -> Unit, onDismiss: () -> Unit) = PromptDialog(
+    s("Bật Bit-perfect", "Turn on Bit-perfect"),
+    s("Âm lượng chỉnh bằng thanh trượt trên app.\nTháo tai nghe khỏi tai trước khi bật.\nDAC nóng hoặc rè thì rút ra ngay.",
+        "Volume is set with the slider in the app.\nTake headphones off your ears first.\nIf the DAC gets hot or distorts, unplug it."),
+    s("Đã hiểu, bật", "Understood, turn on"),
+    onAction = onEnable, onDismiss = onDismiss,
+)
 
 private var dismissedNotice by mutableStateOf<String?>(null)
 
@@ -137,7 +252,7 @@ fun PlaybackNotice(message: String?) {
 
 /** Âm lượng trong DAC khi Bit-perfect. Vượt [ExclusiveLevel.HW_SAFE_DB] phải đồng ý một lần cho mỗi lần bật. */
 @Composable
-fun HardwareVolume() {
+fun HardwareVolume(big: Boolean = false) {
     val ctx = LocalContext.current
     val db by ExclusiveUsb.hwDb.collectAsState()
     var drag by remember { mutableStateOf<Float?>(null) }
@@ -145,8 +260,10 @@ fun HardwareVolume() {
     fun apply(want: Int) {
         if (ExclusiveUsb.needsLoudConsent(want)) ask = want else ExclusiveUsb.setHardwareDb(ctx, want)
     }
+    val shown = "${drag?.let { Math.round(it) } ?: db} dB"
+    if (big) Text(shown, Modifier.fillMaxWidth(), color = C.Gold, fontSize = 34.sp, fontWeight = FontWeight.Bold, textAlign = TextAlign.Center)
     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {
-        T("♪", 16, C.Muted)
+        if (big) Icon(Icons.Filled.VolumeUp, null, tint = C.Muted, modifier = Modifier.size(20.dp)) else T("♪", 16, C.Muted)
         Slider(
             value = drag ?: db.toFloat(), onValueChange = { drag = it },
             onValueChangeFinished = { drag?.let { apply(Math.round(it)) }; drag = null },
@@ -154,7 +271,7 @@ fun HardwareVolume() {
             colors = SliderDefaults.colors(thumbColor = C.Gold, activeTrackColor = C.Gold, inactiveTrackColor = C.Line),
             modifier = Modifier.weight(1f).semantics { contentDescription = "Âm lượng DAC" },
         )
-        Text("${drag?.let { Math.round(it) } ?: db} dB", color = C.Gold, fontSize = 14.sp, fontWeight = FontWeight.Bold, maxLines = 1)
+        if (!big) Text(shown, color = C.Gold, fontSize = 14.sp, fontWeight = FontWeight.Bold, maxLines = 1)
     }
     ask?.let { want ->
         PromptDialog(

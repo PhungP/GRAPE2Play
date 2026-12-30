@@ -97,7 +97,7 @@ fun ThemeCard() {
 /** Một nơi duy nhất chọn giao diện (Mặc định, Nhôm phay xước, Robot / Sci-Fi, Cổ điển) + thẻ tuỳ biến riêng của giao diện đó. */
 @Composable
 fun AppearanceCards() {
-    if (!Device.tv) { GlassStyleCard(); return }   // điện thoại: một giao diện duy nhất, không có lựa chọn quay lại cổ điển
+    if (!Device.tv) { NowLayoutCard(); GlassStyleCard(); return }   // điện thoại: một giao diện duy nhất, chỉ chọn bố cục màn Đang phát
     StyleCard()
     when (Themes.style.value) {
         4 -> AluStyleCard()
@@ -110,6 +110,19 @@ fun AppearanceCards() {
 
 @Composable
 private fun ThemeNone() {}
+
+@Composable
+private fun NowLayoutCard() {
+    val classic by GlassTheme.classic
+    Card {
+        T("MÀN ĐANG PHÁT", 13, C.Muted, spaced = true)
+        FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+            Opt("Mặc định", !classic) { GlassTheme.setClassic(false) }
+            Opt("Classic", classic) { GlassTheme.setClassic(true) }
+        }
+        T("Mặc định: nút Bit-perfect nằm trên thanh dưới, ảnh bìa lớn. Classic: huy hiệu Bit-perfect cạnh thông tin file, thanh âm lượng DAC hiện sẵn.", 14, C.Muted, lines = 3)
+    }
+}
 
 @Composable
 private fun GlassStyleCard() {
